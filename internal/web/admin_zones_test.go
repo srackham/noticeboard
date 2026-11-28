@@ -2,6 +2,7 @@ package web
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -9,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"noticeboard/internal/zones"
 
 	"noticeboard/internal/auditlog"
 )
@@ -109,8 +112,14 @@ func TestNewClockForm(t *testing.T) {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `hx-post="/admin/zones"`) || !strings.Contains(body, "New clock") {
-		t.Errorf("new clock form wrong:\n%s", body)
+	for _, want := range []string{
+		`hx-post="/admin/zones"`,
+		"New clock",
+		fmt.Sprintf(`maxlength="%d"`, zones.MaxLabelLength),
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("new clock form missing %q:\n%s", want, body)
+		}
 	}
 }
 

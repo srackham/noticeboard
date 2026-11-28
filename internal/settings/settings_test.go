@@ -34,11 +34,11 @@ func TestValidateTitle(t *testing.T) {
 		{name: "trimmed", title: "  Harbour  ", want: "Harbour"},
 		{name: "blank is allowed and hides the header", title: "", want: ""},
 		{name: "spaces only become blank", title: "   ", want: ""},
-		{name: "80 characters", title: strings.Repeat("a", 80), want: strings.Repeat("a", 80)},
-		{name: "80 multibyte characters", title: strings.Repeat("é", 80), want: strings.Repeat("é", 80)},
-		{name: "81 characters", title: strings.Repeat("a", 81), wantErr: true},
-		{name: "81 characters after trimming", title: "  " + strings.Repeat("a", 81) + "  ", wantErr: true},
-		{name: "spaces do not count towards the limit", title: strings.Repeat("a", 80) + "   ", want: strings.Repeat("a", 80)},
+		{name: "the maximum length", title: strings.Repeat("a", MaxTitleLength), want: strings.Repeat("a", MaxTitleLength)},
+		{name: "the maximum length in multibyte characters", title: strings.Repeat("é", MaxTitleLength), want: strings.Repeat("é", MaxTitleLength)},
+		{name: "one character too many", title: strings.Repeat("a", MaxTitleLength+1), wantErr: true},
+		{name: "one character too many after trimming", title: "  " + strings.Repeat("a", MaxTitleLength+1) + "  ", wantErr: true},
+		{name: "spaces do not count towards the limit", title: strings.Repeat("a", MaxTitleLength) + "   ", want: strings.Repeat("a", MaxTitleLength)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,7 +144,7 @@ func TestValidateColours(t *testing.T) {
 
 func TestValidateReportsEachField(t *testing.T) {
 	in := Settings{
-		Title:            strings.Repeat("x", 81),
+		Title:            strings.Repeat("x", MaxTitleLength+1),
 		RefreshSeconds:   0,
 		ColourBackground: "nope",
 		ColourLabel:      "#zzzzzz",

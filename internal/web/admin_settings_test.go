@@ -1,12 +1,15 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strings"
 	"testing"
+
+	"noticeboard/internal/settings"
 )
 
 // validSettingsForm is a submission that passes validation.
@@ -37,7 +40,7 @@ func TestDashboardShowsSettingsForm(t *testing.T) {
 		`id="settings"`,
 		`id="settings-form"`,
 		`hx-post="/admin/settings"`,
-		`name="title" type="text" maxlength="80" value="World Clocks"`,
+		fmt.Sprintf(`name="title" type="text" maxlength="%d" value="World Clocks"`, settings.MaxTitleLength),
 		`name="refresh_seconds" type="number" min="1" max="60" step="1" value="5"`,
 		`name="colour_background" type="color" value="#d9d9d9"`,
 		`name="colour_label" type="color" value="#4169e1"`,
@@ -104,7 +107,7 @@ func TestSaveSettingsRejectsInvalidInput(t *testing.T) {
 		{name: "refresh not a number", field: "refresh_seconds", value: "soon", wantError: "Refresh must be"},
 		{name: "background short form", field: "colour_background", value: "#abc", wantError: "Background colour must be"},
 		{name: "utc not a colour", field: "colour_utc", value: "red", wantError: "UTC colour must be"},
-		{name: "title too long", field: "title", value: strings.Repeat("x", 81), wantError: "Title must be 80 characters or fewer."},
+		{name: "title too long", field: "title", value: strings.Repeat("x", settings.MaxTitleLength+1), wantError: fmt.Sprintf("Title must be %d characters or fewer.", settings.MaxTitleLength)},
 		{name: "page size too small", field: "table_page_size", value: "4", wantError: "Rows per page must be"},
 		{name: "page size too large", field: "table_page_size", value: "101", wantError: "Rows per page must be"},
 		{name: "page size not a number", field: "table_page_size", value: "many", wantError: "Rows per page must be"},

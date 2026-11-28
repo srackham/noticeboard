@@ -104,7 +104,7 @@
   <h3>{{.Heading}}</h3>
   {{with .Error}}<p class="error" role="alert" data-testid="form-error">{{.}}</p>{{end}}
   <label for="label">Label</label>
-  <input id="label" name="label" type="text" maxlength="60" value="{{.Label}}" required>
+  <input id="label" name="label" type="text" maxlength="{{.MaxLabelLength}}" value="{{.Label}}" required>
   {{with index .Errors "label"}}<p class="field-error">{{.}}</p>{{end}}
   <label for="zone">Time zone</label>
   <select id="zone" name="zone" required>
@@ -142,7 +142,7 @@
     <legend>Clocks</legend>
     <div class="field">
       <label for="title">Title</label>
-      <input id="title" name="title" type="text" maxlength="80" value="{{.Title}}">
+      <input id="title" name="title" type="text" maxlength="{{.MaxTitleLength}}" value="{{.Title}}">
       <p class="hint">Leave blank to hide the header.</p>
       {{with index .Errors "title"}}<p class="field-error" data-testid="error-title">{{.}}</p>{{end}}
     </div>

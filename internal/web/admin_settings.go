@@ -26,6 +26,7 @@ type settingsFormView struct {
 	TablePageSize    string
 	LoginTimeout     string
 	Errors           settings.Errors // field messages, keyed by form field name
+	MaxTitleLength   int             // the HTML maxlength of the title field
 	Status           string          // the outcome of a save, shown in the status line
 	StatusClass      string          // the status line's colour class: "status-ok" or "status-error"
 }
@@ -41,6 +42,7 @@ func newSettingsView(in settings.Input, errs settings.Errors) settingsFormView {
 		ColourUTC:        in.ColourUTC,
 		TablePageSize:    in.TablePageSize,
 		LoginTimeout:     in.LoginTimeout,
+		MaxTitleLength:   settings.MaxTitleLength,
 		Errors:           errs,
 	}
 }

@@ -47,7 +47,7 @@ func TestParseInputReportsField(t *testing.T) {
 		{name: "refresh decimal", mutate: func(in *Input) { in.RefreshSeconds = "5.5" }, wantField: FieldRefreshSeconds},
 		{name: "refresh zero", mutate: func(in *Input) { in.RefreshSeconds = "0" }, wantField: FieldRefreshSeconds},
 		{name: "refresh too large", mutate: func(in *Input) { in.RefreshSeconds = "61" }, wantField: FieldRefreshSeconds},
-		{name: "title too long", mutate: func(in *Input) { in.Title = strings.Repeat("x", 81) }, wantField: FieldTitle},
+		{name: "title too long", mutate: func(in *Input) { in.Title = strings.Repeat("x", MaxTitleLength+1) }, wantField: FieldTitle},
 		{name: "background not a colour", mutate: func(in *Input) { in.ColourBackground = "grey" }, wantField: FieldColourBackground},
 		{name: "label short form", mutate: func(in *Input) { in.ColourLabel = "#abc" }, wantField: FieldColourLabel},
 		{name: "clock missing hash", mutate: func(in *Input) { in.ColourClock = "228b22" }, wantField: FieldColourClock},

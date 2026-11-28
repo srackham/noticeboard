@@ -14,6 +14,8 @@ import (
 
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+
+	"noticeboard/internal/settings"
 )
 
 // browserContext returns a context for a headless Chrome browser. The test is
@@ -355,8 +357,8 @@ func TestAdminSettingsStatusInBrowser(t *testing.T) {
 		t.Errorf("success colour = %q, want %q", colour, "rgb(46, 125, 50)")
 	}
 
-	// An 81-character title is rejected with 422, so the form comes back red.
-	if err := setField(ctx, "title", strings.Repeat("x", 81)); err != nil {
+	// A title over the length limit is rejected with 422, so the form comes back red.
+	if err := setField(ctx, "title", strings.Repeat("x", settings.MaxTitleLength+1)); err != nil {
 		t.Fatalf("set an invalid title: %v", err)
 	}
 	saveSettings(t, ctx)

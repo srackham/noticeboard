@@ -30,13 +30,14 @@ type zoneRow struct {
 
 // zoneFormView is the data for the new and edit clock form.
 type zoneFormView struct {
-	Heading string
-	Action  string // the URL the form posts to
-	Label   string
-	Zone    string
-	Errors  zones.Errors // field messages, keyed by "label" or "zone"
-	Error   string       // a message for the whole form, such as the clock limit
-	Groups  []zoneGroup  // the time zone drop-down, set by executeZoneForm
+	Heading        string
+	Action         string // the URL the form posts to
+	Label          string
+	Zone           string
+	Errors         zones.Errors // field messages, keyed by "label" or "zone"
+	Error          string       // a message for the whole form, such as the clock limit
+	Groups         []zoneGroup  // the time zone drop-down, set by executeZoneForm
+	MaxLabelLength int          // the HTML maxlength of the label field
 }
 
 // zoneGroup is one optgroup of the drop-down: the zones of one region, such as "Europe".
@@ -52,6 +53,7 @@ func zoneGroups(names []string, current string) []zoneGroup {
 // executeZoneForm renders the clock form with its time zone drop-down filled in.
 func (s *Server) executeZoneForm(w http.ResponseWriter, r *http.Request, v zoneFormView, status int) {
 	v.Groups = zoneGroups(zones.Names(), v.Zone)
+	v.MaxLabelLength = zones.MaxLabelLength
 	s.execute(w, r, "zone-form", v, status)
 }
 
