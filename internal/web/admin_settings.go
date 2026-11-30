@@ -25,6 +25,10 @@ type settingsFormView struct {
 	ColourUTC        string
 	TablePageSize    string
 	LoginTimeout     string
+	BaseCurrency     string
+	CurrencyCodes    string
+	XratesSchedule   string
+	HasRatesKey      bool            // an Open Exchange Rates app ID is stored
 	Errors           settings.Errors // field messages, keyed by form field name
 	MaxTitleLength   int             // the HTML maxlength of the title field
 	Status           string          // the outcome of a save, shown in the status line
@@ -32,7 +36,7 @@ type settingsFormView struct {
 }
 
 // newSettingsView builds the form data from the typed values.
-func newSettingsView(in settings.Input, errs settings.Errors) settingsFormView {
+func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool) settingsFormView {
 	return settingsFormView{
 		Title:            in.Title,
 		RefreshSeconds:   in.RefreshSeconds,
@@ -42,6 +46,10 @@ func newSettingsView(in settings.Input, errs settings.Errors) settingsFormView {
 		ColourUTC:        in.ColourUTC,
 		TablePageSize:    in.TablePageSize,
 		LoginTimeout:     in.LoginTimeout,
+		BaseCurrency:     in.BaseCurrency,
+		CurrencyCodes:    in.CurrencyCodes,
+		XratesSchedule:   in.XratesSchedule,
+		HasRatesKey:      hasRatesKey,
 		MaxTitleLength:   settings.MaxTitleLength,
 		Errors:           errs,
 	}
@@ -58,6 +66,9 @@ func inputFrom(st settings.Settings) settings.Input {
 		ColourUTC:        st.ColourUTC,
 		TablePageSize:    strconv.Itoa(st.TablePageSize),
 		LoginTimeout:     strconv.FormatFloat(st.LoginTimeout, 'g', -1, 64),
+		BaseCurrency:     st.BaseCurrency,
+		CurrencyCodes:    st.CurrencyCodes,
+		XratesSchedule:   st.XratesSchedule,
 	}
 }
 
@@ -75,7 +86,7 @@ func (s *Server) renderDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	view := dashboardView{
 		Clocks:      clocks,
-		Settings:    newSettingsView(inputFrom(st), nil),
+		Settings:    newSettingsView(inputFrom(st), nil, st.RatesKey != ""),
 		IdleTimeout: st.LoginTimeoutSeconds(),
 	}
 	s.execute(w, r, "admin-page", view, http.StatusOK)
@@ -98,21 +109,45 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		ColourUTC:        r.PostForm.Get("colour_utc"),
 		TablePageSize:    r.PostForm.Get("table_page_size"),
 		LoginTimeout:     r.PostForm.Get("login_timeout"),
+		BaseCurrency:     r.PostForm.Get("base_currency"),
+		CurrencyCodes:    r.PostForm.Get("currency_codes"),
+		XratesSchedule:   r.PostForm.Get("xrates_schedule"),
 	}
 
 	clean, errs := settings.ParseInput(in)
 	if len(errs) > 0 {
-		view := newSettingsView(in, errs)
+		current, err := settings.Get(r.Context(), s.db)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		view := newSettingsView(in, errs, current.RatesKey != "")
 		view.Status, view.StatusClass = "Failed to save settings", "status-error"
 		s.execute(w, r, "settings-form", view, http.StatusUnprocessableEntity)
 		return
 	}
-	stored, err := settings.Update(r.Context(), s.db, clean)
+	if _, err := settings.Update(r.Context(), s.db, clean); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	stored, err := settings.Get(r.Context(), s.db)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	view := newSettingsView(inputFrom(stored), nil)
-	view.Status, view.StatusClass = "Settings saved", "status-ok"
+	view := newSettingsView(inputFrom(stored), nil, stored.RatesKey != "")
+	switch {
+	case r.PostForm.Get("update_rates") == "1":
+		updatedAt, err := s.rates.Update(r.Context())
+		if err != nil {
+			view.Status = "Settings saved: rates update failed: " + err.Error()
+			view.StatusClass = "status-error"
+		} else {
+			view.Status = "Settings saved: rates updated at " + updatedAt.UTC().Format("2006-01-02 15:04:05 UTC")
+			view.StatusClass = "status-ok"
+		}
+	default:
+		view.Status, view.StatusClass = "Settings saved", "status-ok"
+	}
 	s.execute(w, r, "settings-form", view, http.StatusOK)
 }

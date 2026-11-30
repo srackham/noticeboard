@@ -3,6 +3,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"fmt"
 	"html/template"
@@ -13,15 +14,17 @@ import (
 
 	"noticeboard/internal/admintable"
 	"noticeboard/internal/auditlog"
+	"noticeboard/internal/xrates"
 )
 
-// Server serves the public clocks page and the administration pages.
+// Server serves the public clocks and exchange rates pages and the administration pages.
 type Server struct {
 	db        *sql.DB
 	templates *template.Template
 	static    fs.FS
 	audit     *auditlog.Logger   // nil disables audit logging
 	tables    []admintable.Table // the registered table pages; tests may replace them
+	rates     *xrates.Updater    // fetches and stores exchange rates
 	now       func() time.Time   // injected by tests
 }
 
@@ -43,6 +46,7 @@ func New(db *sql.DB, assets fs.FS, audit *auditlog.Logger) (*Server, error) {
 		static:    static,
 		audit:     audit,
 		tables:    admintable.All(db),
+		rates:     xrates.New(db),
 		now:       time.Now,
 	}, nil
 }
@@ -61,6 +65,7 @@ func (s *Server) Handler() http.Handler {
 	// An HTMX poll of /clocks gets the clock grid fragment instead of the full page.
 	mux.HandleFunc("GET /{$}", s.handleRootRedirect)
 	mux.HandleFunc("GET /clocks", s.handleClocks)
+	mux.HandleFunc("GET /xrates", s.handleXrates)
 	mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(s.static)))
 
@@ -96,6 +101,12 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/admin/", s.requireSession(http.NotFoundHandler()))
 
 	return securityHeaders(limitBody(s.auditLog(mux)))
+}
+
+// RunRatesScheduler updates the exchange rates at the configured times until
+// ctx is cancelled.
+func (s *Server) RunRatesScheduler(ctx context.Context) {
+	s.rates.RunScheduler(ctx)
 }
 
 // execute renders the named template into a buffer and writes it with the given

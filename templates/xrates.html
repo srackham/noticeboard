@@ -1,0 +1,41 @@
+{{define "xrates-page"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <div id="xrates" data-testid="xrates"
+       style="--colour-background:{{.ColourBackground}}; --colour-label:{{.ColourLabel}}; --colour-clock:{{.ColourClock}}; --colour-utc:{{.ColourUTC}}">
+    <h1 class="title">{{.Title}}</h1>
+    {{- if .Rows}}
+    <div class="table-wrap">
+      <table data-testid="xrates-table">
+        <colgroup>
+          <col>
+          <col>
+          <col>
+        </colgroup>
+        <thead>
+          <tr><th>Currency</th><th>Rate</th><th>{{.BaseCurrency}}</th></tr>
+        </thead>
+        <tbody>
+          {{- range .Rows}}
+          <tr data-testid="xrate-row" data-currency="{{.CurrencyCode}}">
+            <td class="code">{{.CurrencyCode}}</td>
+            <td class="rate">{{.Rate}}</td>
+            <td class="value">{{.Value}}</td>
+          </tr>
+          {{- end}}
+        </tbody>
+      </table>
+    </div>
+    {{- else}}
+    <p class="empty" data-testid="xrates-empty">No exchange rates available.</p>
+    {{- end}}
+  </div>
+</body>
+</html>
+{{end}}

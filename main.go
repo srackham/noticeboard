@@ -1,6 +1,6 @@
-// Command noticeboard serves world clocks on a public clocks page and provides an
-// administration dashboard for managing them. Its open command launches an
-// already-running clocks page in a browser window.
+// Command noticeboard serves world clocks and exchange rates on public pages
+// and provides an administration dashboard for managing them. Its open command
+// launches an already-running clocks page in a browser window.
 package main
 
 import (
@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // embeds the IANA zone database, so zones load without system tzdata (Windows)
@@ -23,6 +24,7 @@ import (
 	"noticeboard/internal/auditlog"
 	"noticeboard/internal/auth"
 	"noticeboard/internal/db"
+	"noticeboard/internal/settings"
 	"noticeboard/internal/web"
 )
 
@@ -39,6 +41,7 @@ const topUsage = `Usage:
   noticeboard serve [--addr ADDR] [--db FILE] [--log FILE] [--launch]
   noticeboard open <address>
   noticeboard set admin <username> [--db FILE]
+  noticeboard set rates-key <app-id> [--db FILE]
   noticeboard --help
 
 Commands:
@@ -70,12 +73,14 @@ for example 127.0.0.1:8080. A full http:// or https:// URL is also accepted.
 
 const setUsage = `Usage:
   noticeboard set admin <username> [--db FILE]
+  noticeboard set rates-key <app-id> [--db FILE]
 
 Set configuration parameters.
 
 Subcommands:
-  admin    Create or replace the administrator account. The password is
-           prompted for without echo; it is never taken from the command line.
+  admin      Create or replace the administrator account. The password is
+             prompted for without echo; it is never taken from the command line.
+  rates-key  Set the Open Exchange Rates app ID. An empty <app-id> clears it.
 
 Run 'noticeboard set <subcommand> --help' for subcommand options.
 `
@@ -85,6 +90,16 @@ const setAdminUsage = `Usage:
 
 Create or replace the administrator account. The password is prompted for
 without echo; it is never taken from the command line.
+
+Options:
+  --db FILE    SQLite database file (default ./noticeboard.db)
+`
+
+const setRatesKeyUsage = `Usage:
+  noticeboard set rates-key <app-id> [--db FILE]
+
+Set the Open Exchange Rates app ID. An empty <app-id> (for example "")
+clears the stored key.
 
 Options:
   --db FILE    SQLite database file (default ./noticeboard.db)
@@ -191,6 +206,8 @@ func runSet(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "admin":
 		return runSetAdmin(args[1:], stdout, stderr)
+	case "rates-key":
+		return runSetRatesKey(args[1:], stdout, stderr)
 	default:
 		return usageFail(stderr, setUsage, fmt.Sprintf("unknown set subcommand %q", args[0]))
 	}
@@ -218,6 +235,46 @@ func runSetAdmin(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "noticeboard: administrator account saved for %s; existing sessions ended\n",
 		auth.NormaliseUsername(positional[0]))
+	return 0
+}
+
+func runSetRatesKey(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("set rates-key", flag.ContinueOnError)
+	dbPath := fs.String("db", defaultDB, "SQLite database file")
+
+	positional, code, ok := parseCommand(fs, setRatesKeyUsage, args, stdout, stderr)
+	if !ok {
+		return code
+	}
+	switch {
+	case len(positional) == 0:
+		return usageFail(stderr, setRatesKeyUsage, "missing <app-id>")
+	case len(positional) > 1:
+		return usageFail(stderr, setRatesKeyUsage, fmt.Sprintf("unexpected argument %q", positional[1]))
+	}
+
+	key := strings.TrimSpace(positional[0])
+	if strings.ContainsAny(key, " \t\r\n") {
+		fmt.Fprintln(stderr, "noticeboard: the app ID must not contain white space")
+		return 1
+	}
+
+	sqlDB, err := db.Open(*dbPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "noticeboard: %v\n", err)
+		return 1
+	}
+	defer sqlDB.Close()
+
+	if err := settings.SetRatesKey(context.Background(), sqlDB, key); err != nil {
+		fmt.Fprintf(stderr, "noticeboard: %v\n", err)
+		return 1
+	}
+	if key == "" {
+		fmt.Fprintln(stdout, "noticeboard: Open Exchange Rates app ID cleared")
+	} else {
+		fmt.Fprintln(stdout, "noticeboard: Open Exchange Rates app ID saved")
+	}
 	return 0
 }
 
@@ -304,6 +361,17 @@ func serveHTTP(addr string, sqlDB *sql.DB, audit *auditlog.Logger, stdout io.Wri
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	schedulerCtx, stopScheduler := context.WithCancel(ctx)
+	schedulerDone := make(chan struct{})
+	go func() {
+		defer close(schedulerDone)
+		site.RunRatesScheduler(schedulerCtx)
+	}()
+	defer func() {
+		stopScheduler()
+		<-schedulerDone
+	}()
 
 	if onListen != nil {
 		onListen(clocksURL(ln.Addr().String()))

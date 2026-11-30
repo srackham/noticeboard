@@ -20,15 +20,17 @@ Reference mock-up: [`docs/time-display.png`](time-display.png)
 
 - A public home page showing a fixed 3×3 grid of world clocks (at most nine enabled clocks), in 24-hour `HH:MM` format.
 - The UTC clock is shown in red; all other clocks are shown in green.
+- A public exchange rates page showing the base-currency value of each configured currency, using rates from Open Exchange Rates.
 - An administration dashboard, protected by login, for managing:
   - the clocks (add, edit, enable/disable, reorder, delete);
-  - the clock display settings (title, colours, refresh interval) and the table page size;
-  - the `timezones` table through a paginated explorer with its raw columns, Edit and Delete per row, built on a generic table layer (section 5.3).
+  - the clock display settings (title, colours, refresh interval), the exchange-rate settings, and the table page size;
+  - the `timezones` and `xrates` tables through a paginated explorer with their raw columns, Edit and Delete per row, built on a generic table layer (section 5.3).
+- Scheduled exchange rate updates and an Update Now action on the dashboard.
 - Run as a web server, or as a desktop-style app window with `serve --launch`; `open <address>` opens an already-running clocks page without starting a server.
 
 **Out of scope (for now)**
 
-- Notices or messages other than clocks. The project README mentions the original GSM_Display application; this version is clocks only.
+- Notices or messages other than clocks and exchange rates. The project README mentions the original GSM_Display application; this version covers those two displays.
 - Localisation. The UI is English only.
 - Functional (end-to-end) tests. The markup is made Playwright-friendly, but no Playwright tests are written in this phase.
 - TLS, login throttling and multiple users. The app runs on a VPN (section 4.3).
@@ -40,7 +42,7 @@ A single Go binary using only the standard library for HTTP and `database/sql` f
 - **Routing:** the standard `ServeMux` (Go 1.22 method patterns, such as `POST /admin/zones/{id}`) serves all routes. Handlers render `html/template` fragments, and HTMX swaps them into the page.
 - **SQLite:** `database/sql` with `modernc.org/sqlite`, a pure-Go translation of SQLite. The driver is imported blank and opened as `"sqlite"`. The data file is `./noticeboard.db` by default (`--db`), opened with the rollback journal (`journal_mode=DELETE`, not WAL) and a 5-second busy timeout so that `set admin` can run while the server is running.
 - **No CGO:** no C compiler is needed. The binary builds with `CGO_ENABLED=0`, and cross-compiles with `GOOS`/`GOARCH` alone.
-- **Schema migrations:** numbered SQL files in `migrations/`, embedded and applied in order, each in its own transaction. The applied version is stored in `PRAGMA user_version`. Migrations are forward-only: after a deployment, a schema change goes in a new numbered file. Before the first deployment, earlier migrations may be folded into `0001_init.sql`; that has happened here, so `0001_init.sql` is currently the only migration. Startup refuses a database whose `user_version` is higher than the newest migration the binary knows.
+- **Schema migrations:** numbered SQL files in `migrations/`, embedded and applied in order, each in its own transaction. The applied version is stored in `PRAGMA user_version`. Migrations are forward-only: after a deployment, a schema change goes in a new numbered file. Before the first deployment, earlier migrations may be folded into `0001_init.sql`; that holds the initial schema, and `0002_xrates.sql` adds the exchange-rate cache and settings. Startup refuses a database whose `user_version` is higher than the newest migration the binary knows.
 - **Authentication:** one admin account in the database, passwords hashed with bcrypt, and server-side sessions (section 4).
 - **Logging:** an audit log of logins and mutating admin requests, in a text file (section 4.4).
 - **Embedded assets:** templates, CSS, JavaScript, `htmx.min.js` and the DSEG7 font are embedded with `go:embed`, so the binary is self-contained.
@@ -51,7 +53,7 @@ A single Go binary using only the standard library for HTTP and `database/sql` f
 
 ```
 noticeboard/
-├── main.go                 # subcommands: serve [--addr --db --log --launch], open <address>, set admin [--db]; --help
+├── main.go                 # subcommands: serve [--addr --db --log --launch], open <address>, set admin/rates-key [--db]; --help
 ├── launch.go               # desktop mode: browser app-mode
 ├── assets.go               # go:embed for templates/ and static/
 ├── internal/
@@ -59,24 +61,27 @@ noticeboard/
 │   ├── clock/              # pure time logic: format time, colour class (no I/O)
 │   ├── zones/              # timezones table: repository and validation
 │   ├── settings/           # settings singleton: read, validate, update
+│   ├── xrates/             # Open Exchange Rates fetch, cache, page and scheduler
 │   ├── paging/             # page arithmetic: Clamp, LastPage (no I/O)
 │   ├── admintable/         # generic table pages: contract, registry, adapters
 │   │   ├── table.go        # Table interface and its types
 │   │   ├── errors.go       # ErrNotFound, ErrUnknownAction, ErrBadDirection, FieldErrors, Refused
 │   │   ├── region.go       # zone drop-down grouped by region
 │   │   ├── registry.go     # All(db): the registered tables
-│   │   └── timezones.go    # the timezones adapter over internal/zones
+│   │   ├── timezones.go    # the timezones adapter over internal/zones
+│   │   └── xrates.go       # the xrates adapter over internal/xrates
 │   ├── auth/               # admin account, password hashing, sessions
 │   ├── auditlog/           # text audit log, capped at 1000 lines
 │   └── web/                # HTTP handlers and rendering
 │       ├── clocks.go       # GET /clocks (page or poll fragment), GET / (redirect)
+│       ├── xrates.go       # GET /xrates
 │       ├── admin_auth.go   # login, logout, session middleware
 │       ├── admin_zones.go  # zone CRUD, toggle, move (dashboard clock list)
 │       ├── admin_table.go  # generic table pages: /admin/tables/{table}
 │       ├── admin_settings.go
 │       └── middleware.go   # security headers, body size limit, audit logging
 ├── migrations/             # numbered schema migrations; migrations.go embeds them
-├── templates/              # html/template files (embedded), including tables.html
+├── templates/              # html/template files (embedded), including tables.html and xrates.html
 ├── static/
 │   ├── fonts/              # DSEG7Classic-Bold.woff2, DSEG-LICENSE.txt
 │   ├── css/app.css
@@ -94,6 +99,7 @@ noticeboard/
 ### 2.2 Server behaviour
 
 - **Startup:** open the database (creating and migrating it if absent) and the audit log, then listen. Once listening, delete every session, so an admin login from a previous run does not survive a restart. A listen failure (for example, port in use) exits with status 1 and leaves the running server's sessions alone.
+- **Exchange rate updates:** after listening, a scheduler checks the configured local `HH:MM` times and refreshes the cache when due; the dashboard's Update Now action refreshes it on demand. The scheduler stops during graceful shutdown.
 - **Shutdown:** on SIGINT or SIGTERM, stop accepting connections, let in-flight requests finish for up to 5 seconds, then exit with status 0.
 - **Timeouts:** `http.Server` sets `ReadHeaderTimeout` to 10 seconds.
 - **Body size:** request bodies are limited to 64 KiB with `http.MaxBytesReader`.
@@ -136,9 +142,14 @@ A singleton: exactly one row, enforced by `CHECK (id = 1)` and created by the in
 | `colour_utc`        | TEXT    | `#b22222`      | `#rrggbb` (UTC clock)                                      |
 | `table_page_size`   | INTEGER | `20`           | 5–100 (`CHECK`); rows per page in the administration tables |
 | `login_timeout`     | REAL    | `15`           | 0.1–1440 (`CHECK`); minutes without user activity before the admin pages sign out |
+| `base_currency`     | TEXT    | `NZD`          | ISO 4217 code the displayed amounts are calculated against |
+| `currency_codes`    | TEXT    | `USD,AUD,CNY,EUR,JPY` | comma-separated codes, in display order |
+| `xrates_schedule`   | TEXT    | `01:00`        | comma-separated `HH:MM` local times; empty disables automatic updates |
+| `rates_key`         | TEXT    | `''`           | Open Exchange Rates app ID; set only by `noticeboard set rates-key` |
 
 - `table_page_size` applies to every administration table page (section 5.3). It is edited on the dashboard, in the settings form's "Tables" fieldset.
 - `login_timeout` is the idle log-out period of the admin pages (section 4.2). It is edited on the dashboard, in the settings form's "General" fieldset, and may be fractional, such as `1.5` minutes. The pages receive it in whole seconds as `data-idle-timeout`.
+- `base_currency`, `currency_codes` and `xrates_schedule` are edited in the dashboard's "Exchange Rates" fieldset. `rates_key` is never rendered and is changed only from the command line.
 - Colours are accepted in either case and stored in lowercase.
 - Label text is fixed white. It is not a setting.
 - The colour defaults are approximations taken by eye from the mock-up and must be checked on the real display.
@@ -186,6 +197,23 @@ The initial migration (`0001_init.sql`) creates:
 The mock-up labels the red clock "G.M.T.". This design uses "UTC" to match the requirement.
 
 The mock-up is a single moment, not a specification. Zones are IANA IDs, so daylight saving applies automatically. The mock-up matches Vancouver only during PDT (UTC−7) and Kyiv only during summer time (UTC+3). New Zealand (+12) and Sydney (+10) are on standard time. The values therefore correspond to a date between about April and September. The Canada zone is an assumption.
+
+### 3.6 `xrates`
+
+A cache of the latest Open Exchange Rates data. The updater clears the table and inserts one row for each configured currency plus the base currency. The `id` column exists so the generic administration table layer can address a row; the rate logic uses `currency_code`.
+
+| Field           | Type    | Constraints |
+| --------------- | ------- | ----------- |
+| `id`            | INTEGER | primary key, autoincrement (used by the administration table page) |
+| `updated_at`    | TEXT    | required; the fetch time in RFC3339 UTC |
+| `rate`          | REAL    | required, positive; units of `currency_code` per 1 USD |
+| `currency_code` | TEXT    | required, unique; three uppercase letters |
+
+- The public page lists the configured currencies in `settings.currency_codes` order.
+- Column 2 is `rate[currency] / rate[base]`; column 3 is `rate[base] / rate[currency]`.
+- A configured currency with no stored row shows `—`.
+- A failed fetch leaves the previous rows untouched. A successful fetch replaces every row.
+- Manual edits through `/admin/tables/xrates` are temporary: the next update clears them.
 
 ## 4. Administration and authentication
 
@@ -253,6 +281,7 @@ The application runs on a VPN, so the design relies on the network for protectio
 | ------ | ---------- | --------------------------------------------------------------------- |
 | GET    | `/`        | Redirects to `/clocks`                                                |
 | GET    | `/clocks`  | Full page: HTML shell, styles, font, HTMX, `app.js`; embeds the clock grid. An `HX-Request` poll gets just the clock grid fragment |
+| GET    | `/xrates`  | Full page showing the configured exchange rates |
 | GET    | `/favicon.ico` | Empty `204 No Content`, so the browser's automatic icon request is not an error |
 | GET    | `/static/` | Embedded CSS, JavaScript and font files                               |
 
@@ -275,7 +304,7 @@ The application runs on a VPN, so the design relies on the network for protectio
 
 **Responses**
 
-- **Success:** create, edit, toggle, move and delete return the updated clock list (`#zones`) and an empty form region, as out-of-band swaps. A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
+- **Success:** create, edit, toggle, move and delete return the updated clock list (`#zones`) and an empty form region, as out-of-band swaps. A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now button saves the form and then fetches rates: a successful fetch gives "Settings saved: rates updated at … UTC"; a failure gives "Settings saved: rates update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
 - **Validation failure:** HTTP 422 with the form re-rendered, containing the error messages, in its own region. HTMX does not swap 4xx responses by default, so `app.js` enables the swap for 422 (section 6.5).
 - **Unknown clock `{id}`:** 404. Invalid `dir`: 400.
 - **Login and logout:** as section 4.2.
@@ -284,7 +313,7 @@ The dashboard is a full page. Its regions are `#zones` (clock list), the form re
 
 ### 5.3 Administration table pages
 
-The table pages are generic. `{table}` is a registered slug (`admintable.All`), and `timezones` is the one registered now. An unknown slug gives 404. The slug is never used to build SQL.
+The table pages are generic. `{table}` is a registered slug (`admintable.All`); `timezones` and `xrates` are registered. An unknown slug gives 404. The slug is never used to build SQL.
 
 | Method | Path                                               | Purpose                                                    |
 | ------ | -------------------------------------------------- | ---------------------------------------------------------- |
@@ -295,13 +324,13 @@ The table pages are generic. `{table}` is a registered slug (`admintable.All`), 
 | POST   | `/admin/tables/{table}/{id}?page=N`                | Update every editable field                                |
 | DELETE | `/admin/tables/{table}/{id}?page=N`                | Delete (after `hx-confirm`)                                |
 
-- **Grid:** the table's own columns, in schema order, with raw values, and an Actions column holding Edit and Delete only. For `timezones` that is `id`, `label`, `zone`, `enabled` (`1`/`0`), `sort`. The adapter's `List` decides the order; `timezones` uses `sort` ascending.
+- **Grid:** the table's own columns, in schema order, with raw values, and an Actions column holding Edit and Delete only. For `timezones` that is `id`, `label`, `zone`, `enabled` (`1`/`0`), `sort`; for `xrates` it is `id`, `updated_at`, `rate`, `currency_code`. The adapter's `List` decides the order; `timezones` uses `sort` ascending, and `xrates` uses `currency_code` ascending.
 - **Search:** a search box sits to the left of Add record; pressing Enter applies the search. `q` keeps only the records with a value containing the text in any column (`LIKE`, so without case for ASCII; `%` and `_` are literal). The total, pages and clamping use the filtered set, and `q` is kept in the pager and Edit/Delete URLs. The box is an `<input type="search">`, so the browser's own clear (x) removes the filter and reloads the grid unfiltered. No match shows "No records found.".
-- **Form:** every column except the ID, so `enabled` and `sort` are edited here as well as `label` and `zone`. A new record is prefilled from the adapter's defaults; for `timezones` that is `enabled = 1` and `sort = max + 1`. `sort` must be unique, and enabling a tenth clock is refused, both with 422 messages.
+- **Form:** every column except the ID, so `enabled` and `sort` are edited here as well as `label` and `zone`. For `xrates` the fields are `updated_at` (RFC3339), `rate` (positive number) and `currency_code` (three uppercase letters, unique). A new record is prefilled from the adapter's defaults; for `timezones` that is `enabled = 1` and `sort = max + 1`, and for `xrates` it is the current UTC time and rate `1`. `sort` must be unique, and enabling a tenth clock is refused, both with 422 messages.
 - **Paging:** `page` is 1-based; missing means page 1; anything else that is not a positive whole number gives 400; a page past the end shows the last page. The count and rows are read in one transaction, and the clamping rule is `internal/paging.Clamp`. `List(ctx, pg, search)` applies the search before counting.
 - **Regions:** `#table-grid` and `#table-form`. Responses are out-of-band swaps of the grid and the form, as for the clock list.
 - **Errors:** a refusal gives 422 with the message in the form region, and a stale `{id}` gives 404 with the refreshed grid and "That record no longer exists.".
-- **Sidebar menu:** both admin pages (`/admin` and `/admin/tables/{table}`) share a fixed vertical menu in a left sidebar, which does not scroll with the page: `Administration` (`/admin`), `Clocks` (`/clocks`), `Tables` (a heading, not a link) with the indented `timezones` link (`/admin/tables/timezones`) and `Log out` (the `POST /admin/logout` form). All items are bold dark grey and look the same; the current page's item also carries `aria-current="page"` for assistive technology.
+- **Sidebar menu:** both admin pages (`/admin` and `/admin/tables/{table}`) share a fixed vertical menu in a left sidebar, which does not scroll with the page: `Administration` (`/admin`), `Clocks` (`/clocks`), `Exchange Rates` (`/xrates`), `Tables` (a heading, not a link) with the indented `timezones` (`/admin/tables/timezones`) and `xrates` (`/admin/tables/xrates`) links, and `Log out` (the `POST /admin/logout` form). All items are bold dark grey and look the same; the current page's item also carries `aria-current="page"` for assistive technology.
 - **Adding a table:** an adapter in `internal/admintable` plus one line in `All`. No handler, route or template changes.
 
 ## 6. Clock display
@@ -366,7 +395,7 @@ Each poll replaces the entire wrapper. A change to the title, colours or refresh
 
 ## 8. Configuration
 
-The clocks page is configured entirely from the admin dashboard. There are no environment variables or config files. The command-line options are:
+The clocks and exchange rates pages are configured from the admin dashboard. There are no environment variables or config files. The command-line options are:
 
 | Command / flag          | Default             | Purpose                                                                                           |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
@@ -377,6 +406,8 @@ The clocks page is configured entirely from the admin dashboard. There are no en
 | `open <address>`        | —                   | Open an already-running board in an app-mode window; does not start a server (section 9)          |
 | `set admin <username>`  | —                   | Create or replace the admin account; prompts for password (section 4.1)                           |
 | `set admin --db`        | `./noticeboard.db`  | Same file as `serve --db`; created and migrated if absent                                         |
+| `set rates-key <app-id>`| —                   | Set the Open Exchange Rates app ID; an empty value clears it                                      |
+| `set rates-key --db`    | `./noticeboard.db`  | Same file as `serve --db`                                                                          |
 
 **Usage and exit codes**
 
@@ -387,6 +418,7 @@ The clocks page is configured entirely from the admin dashboard. There are no en
 
 - **Clocks:** the `timezones` table.
 - **Clock display settings:** the `settings` singleton (section 3.2).
+- **Exchange rates:** the `xrates` cache, refreshed from Open Exchange Rates at the configured local times or with Update Now (section 3.6).
 
 ## 9. Desktop mode
 
@@ -456,6 +488,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 8. **Settings UI:** form with colour pickers, number inputs and validation messages.
 9. **Desktop mode:** `serve --launch` and `open <address>`.
 10. **Polish:** test IDs, README run instructions (including the PocketBase reference, which is now wrong), mise tasks, the DSEG7 side-by-side check.
+11. **Exchange rates:** `internal/xrates` fetch, cache and scheduler; `settings` exchange-rate fields; `set rates-key`; the dashboard fieldset and Update Now; the public `/xrates` page; and the `/admin/tables/xrates` adapter.
 
 ## 13. Decisions and assumptions
 
@@ -496,7 +529,12 @@ Per the project guidelines. Every test builds its own database and server, so th
 | CLI                         | `--help` exits 0; usage errors exit 2; runtime errors exit 1                                                                                               |
 | Desktop mode                | Browser app-mode via `serve --launch` or `open <address>`; no webview library; `serve` runs until Ctrl-C/SIGTERM                                           |
 | Font                        | DSEG7 Classic Bold, self-hosted WOFF2, OFL                                                                                                                 |
-| Scope                       | Clocks only; English only                                                                                                                                  |
+| Exchange rates              | `xrates` cache from Open Exchange Rates `latest.json`; `updated_at` is the fetch time; rows are replaced only after a successful fetch                     |
+| Exchange rate settings      | `settings.base_currency`, `currency_codes`, `xrates_schedule`; app ID in `settings.rates_key`, set with `set rates-key`                                      |
+| Exchange rate schedule      | Local server time, default `01:00`, comma-separated `HH:MM`; empty disables automatic updates                                                               |
+| Exchange rate display       | Public `/xrates`, static page; column 3 is the base-currency value of one unit of column 1; missing rows show `—`                                            |
+| xrates admin table          | Generic `/admin/tables/xrates`; the table has an `id` for the generic layer; manual edits are overwritten by the next rate update                            |
+| Scope                       | Clocks and exchange rates; English only                                                                                                                    |
 | UTC label                   | "UTC" (mock-up says "G.M.T.")                                                                                                                              |
 | Canada zone                 | `America/Vancouver` (matches the mock-up during PDT; an assumption)                                                                                        |
 | Repository                  | `.gitignore` covers the binary, database and journal files, audit log, and `sessions/`                                                                     |

@@ -1,16 +1,19 @@
-// Package settings reads, validates and updates the clock display settings, the single
-// row of the settings table (DESIGN.md section 3.2).
+// Package settings reads, validates and updates the settings singleton, which
+// holds the clock display, exchange rate and administration configuration
+// (DESIGN.md section 3.2).
 package settings
 
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -35,6 +38,10 @@ type Settings struct {
 	ColourUTC        string
 	TablePageSize    int     // rows per page in the administration table pages
 	LoginTimeout     float64 // minutes without user activity before the admin pages sign out
+	BaseCurrency     string  // ISO 4217 code the exchange rates are calculated against
+	CurrencyCodes    string  // comma-separated codes, in display order
+	XratesSchedule   string  // comma-separated HH:MM times; empty disables automatic updates
+	RatesKey         string  // Open Exchange Rates app ID; set from the CLI only
 }
 
 // LoginTimeoutSeconds returns the login timeout in whole seconds, as the admin
@@ -53,6 +60,9 @@ const (
 	FieldColourUTC        = "colour_utc"
 	FieldTablePageSize    = "table_page_size"
 	FieldLoginTimeout     = "login_timeout"
+	FieldBaseCurrency     = "base_currency"
+	FieldCurrencyCodes    = "currency_codes"
+	FieldXratesSchedule   = "xrates_schedule"
 )
 
 // Errors maps a field name to a message for the user. It is returned as an
@@ -106,6 +116,23 @@ func Validate(s Settings) (Settings, Errors) {
 		fail(FieldLoginTimeout, loginTimeoutMessage())
 	}
 
+	s.BaseCurrency = strings.ToUpper(strings.TrimSpace(s.BaseCurrency))
+	if s.BaseCurrency == "" {
+		fail(FieldBaseCurrency, "Base currency is required.")
+	}
+
+	if codes, err := ParseCurrencyCodes(s.CurrencyCodes); err != nil {
+		fail(FieldCurrencyCodes, err.Error())
+	} else {
+		s.CurrencyCodes = strings.Join(codes, ",")
+	}
+
+	if times, err := ParseSchedule(s.XratesSchedule); err != nil {
+		fail(FieldXratesSchedule, err.Error())
+	} else {
+		s.XratesSchedule = strings.Join(times, ",")
+	}
+
 	colours := []struct {
 		field string
 		label string
@@ -133,10 +160,10 @@ func Get(ctx context.Context, db *sql.DB) (Settings, error) {
 	var s Settings
 	err := db.QueryRowContext(ctx, `
 		SELECT title, refresh_seconds, colour_background, colour_label, colour_clock, colour_utc,
-		       table_page_size, login_timeout
+		       table_page_size, login_timeout, base_currency, currency_codes, xrates_schedule, rates_key
 		FROM settings WHERE id = 1`).Scan(
 		&s.Title, &s.RefreshSeconds, &s.ColourBackground, &s.ColourLabel, &s.ColourClock, &s.ColourUTC,
-		&s.TablePageSize, &s.LoginTimeout,
+		&s.TablePageSize, &s.LoginTimeout, &s.BaseCurrency, &s.CurrencyCodes, &s.XratesSchedule, &s.RatesKey,
 	)
 	if err != nil {
 		return Settings{}, fmt.Errorf("read settings: %w", err)
@@ -156,16 +183,25 @@ func Update(ctx context.Context, db *sql.DB, s Settings) (Settings, error) {
 		UPDATE settings SET
 			title = ?, refresh_seconds = ?, colour_background = ?,
 			colour_label = ?, colour_clock = ?, colour_utc = ?, table_page_size = ?,
-			login_timeout = ?
+			login_timeout = ?, base_currency = ?, currency_codes = ?, xrates_schedule = ?
 		WHERE id = 1`,
 		clean.Title, clean.RefreshSeconds, clean.ColourBackground,
 		clean.ColourLabel, clean.ColourClock, clean.ColourUTC, clean.TablePageSize,
-		clean.LoginTimeout,
+		clean.LoginTimeout, clean.BaseCurrency, clean.CurrencyCodes, clean.XratesSchedule,
 	)
 	if err != nil {
 		return s, fmt.Errorf("update settings: %w", err)
 	}
 	return clean, nil
+}
+
+// SetRatesKey stores the Open Exchange Rates app ID. An empty key clears it.
+func SetRatesKey(ctx context.Context, db *sql.DB, key string) error {
+	_, err := db.ExecContext(ctx, `UPDATE settings SET rates_key = ? WHERE id = 1`, key)
+	if err != nil {
+		return fmt.Errorf("set rates key: %w", err)
+	}
+	return nil
 }
 
 // Input holds the settings as typed in the form. Every value is a string, so
@@ -179,6 +215,9 @@ type Input struct {
 	ColourUTC        string
 	TablePageSize    string
 	LoginTimeout     string
+	BaseCurrency     string
+	CurrencyCodes    string
+	XratesSchedule   string
 }
 
 // ParseInput parses and validates a form submission. It returns the normalised
@@ -192,6 +231,9 @@ func ParseInput(in Input) (Settings, Errors) {
 		ColourLabel:      in.ColourLabel,
 		ColourClock:      in.ColourClock,
 		ColourUTC:        in.ColourUTC,
+		BaseCurrency:     in.BaseCurrency,
+		CurrencyCodes:    in.CurrencyCodes,
+		XratesSchedule:   in.XratesSchedule,
 	}
 	var errs Errors
 	fail := func(field, msg string) {
@@ -227,6 +269,62 @@ func ParseInput(in Input) (Settings, Errors) {
 		}
 	}
 	return clean, errs
+}
+
+// ParseCurrencyCodes splits a comma-separated list, trims and uppercases each
+// code, drops empty entries and duplicates, and keeps the entered order. The
+// Open Exchange Rates response is the authority on whether a code exists.
+func ParseCurrencyCodes(s string) ([]string, error) {
+	var codes []string
+	seen := make(map[string]bool)
+	for _, part := range strings.Split(s, ",") {
+		code := strings.ToUpper(strings.TrimSpace(part))
+		if code == "" || seen[code] {
+			continue
+		}
+		seen[code] = true
+		codes = append(codes, code)
+	}
+	if len(codes) == 0 {
+		return nil, errors.New("Currencies must list at least one currency code.")
+	}
+	return codes, nil
+}
+
+// ParseSchedule splits a comma-separated list of HH:MM times, normalises them,
+// drops duplicates and sorts them. An empty list is allowed and disables
+// automatic updates.
+func ParseSchedule(s string) ([]string, error) {
+	var times []string
+	seen := make(map[string]bool)
+	for _, part := range strings.Split(s, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		t, err := time.Parse("15:04", part)
+		if err != nil {
+			return nil, errors.New("Schedule must be a comma-separated list of times in HH:MM format.")
+		}
+		hhmm := t.Format("15:04")
+		if seen[hhmm] {
+			continue
+		}
+		seen[hhmm] = true
+		times = append(times, hhmm)
+	}
+	sort.Strings(times)
+	return times, nil
+}
+
+// CurrencyCodeList returns the stored currency codes in display order.
+func (s Settings) CurrencyCodeList() ([]string, error) {
+	return ParseCurrencyCodes(s.CurrencyCodes)
+}
+
+// ScheduleList returns the stored automatic update times.
+func (s Settings) ScheduleList() ([]string, error) {
+	return ParseSchedule(s.XratesSchedule)
 }
 
 // refreshMessage is the message for an invalid refresh interval.

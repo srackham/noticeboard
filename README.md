@@ -6,8 +6,11 @@ A Web application written in Go + HTMX + SQLite to mimic the functionality of th
 
 - A public clocks page showing up to nine world clocks in a 3×3 grid, in 24-hour `HH:MM` time. The UTC clock is red and the other clocks are green. The colours can be changed.
 - Live updates: the clocks page refreshes itself at a configurable interval, and shows a STALE indicator if an update fails.
-- An administration dashboard, protected by login, for managing the clocks (add, edit, enable or disable, reorder, delete) and the settings (title, colours, refresh interval, table page size, login timeout).
+- An administration dashboard, protected by login, for managing the clocks (add, edit, enable or disable, reorder, delete) and the settings (title, colours, refresh interval, exchange rate settings, table page size, login timeout).
+- A public exchange rates page showing the base-currency value of each configured currency, with rates from Open Exchange Rates.
+- Scheduled exchange rate updates, plus an Update Now button on the administration dashboard.
 - A paginated, searchable administration table for the `timezones` records behind the clocks, with Edit and Delete per row.
+- A paginated, searchable administration table for the cached `xrates` records.
 - Each clock's time zone is chosen from a list of IANA zones, so daylight saving is applied automatically.
 - Desktop mode: `serve --launch` opens the clocks page in a browser app-mode window, and `open <address>` opens a clocks page that is already running.
 - A single self-contained binary. Data is kept in one SQLite file, and building needs no C compiler.
@@ -45,6 +48,14 @@ Download `noticeboard-<release_tag>-windows-amd64.exe` executable from the [Gith
 
 The username must be one or more printable characters with no spaces. The password is requested twice. It is not echoed, and it is never taken from the command line. Running `set admin` replaces the existing account and ends all existing logins.
 
+### Set the Open Exchange Rates app ID
+
+```sh
+./noticeboard set rates-key <app-id>
+```
+
+The exchange rates page is updated from <https://openexchangerates.org/>. Use an empty app ID to clear it: `./noticeboard set rates-key ""`.
+
 ### Start the server
 
 ```sh
@@ -54,6 +65,7 @@ The username must be one or more printable characters with no spaces. The passwo
 The server listens on `127.0.0.1:8080` by default. Then open:
 
 - the clocks page at <http://127.0.0.1:8080/clocks>
+- the exchange rates page at <http://127.0.0.1:8080/xrates>
 - the administration pages at <http://127.0.0.1:8080/admin/login>
 
 Stop the server with Ctrl+c.
@@ -98,6 +110,7 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 | `serve`      | `--log FILE`  | `./noticeboard.log` | Audit log file.                                                                                                                        |
 | `serve`      | `--launch`    | off                 | Open the board in an app-mode browser window. If the address is already in use, open the board at that address and exit with status 0. |
 | `set admin`  | `--db FILE`   | `./noticeboard.db`  | Database file to create or update.                                                                                                     |
+| `set rates-key` | `--db FILE` | `./noticeboard.db` | Database file holding the Open Exchange Rates app ID. An empty app ID clears the key. |
 
 `open` takes the target address as an argument and has no options.
 

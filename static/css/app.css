@@ -120,6 +120,85 @@ body {
   display: none;
 }
 
+/* Exchange rates page. The mock-up's layout, with the colours coming from the
+   settings row through the custom properties on #xrates. */
+#xrates {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 1vh 1vw;
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--colour-background);
+}
+
+#xrates .title {
+  margin-bottom: 4vh;
+}
+
+/* Allow a long currency list to scroll instead of being clipped. */
+#xrates .table-wrap {
+  max-height: calc(100% - 8vh);
+  overflow-y: auto;
+}
+
+#xrates table {
+  margin: 0 auto;
+  border-collapse: separate;
+  border-spacing: 0.75rem 0;
+  table-layout: fixed;
+}
+
+#xrates table col:nth-child(1) {
+  width: 10rem;
+}
+
+#xrates table col:nth-child(2),
+#xrates table col:nth-child(3) {
+  width: 9rem;
+}
+
+#xrates th,
+#xrates td {
+  padding: 0.5rem 1rem;
+  line-height: 1.4;
+}
+
+#xrates thead th {
+  font-weight: 700;
+  font-size: 3vh;
+  color: #fff;
+  text-align: center;
+  background: var(--colour-label);
+}
+
+#xrates tbody td {
+  font-size: 3.4vh;
+}
+
+#xrates tbody td.code {
+  font-weight: 700;
+  text-align: center;
+  color: #666;
+}
+
+#xrates tbody td.rate,
+#xrates tbody td.value {
+  text-align: right;
+}
+
+#xrates tbody td.rate {
+  color: var(--colour-utc);
+}
+
+#xrates tbody td.value {
+  color: var(--colour-clock);
+}
+
+#xrates .empty {
+  margin: 4vh auto 0;
+  text-align: center;
+  font-size: 3vh;
+}
+
 /* Administration pages. These override the full-screen clocks layout above. */
 html.admin,
 html.admin body {
@@ -329,6 +408,24 @@ button:disabled {
   margin: 0;
   font-size: 0.85rem;
   color: #666;
+}
+
+/* The schedule input and its Update Now button. */
+.settings-form .field-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-form .field-row input {
+  flex: 1;
+}
+
+.settings-form .field-row button {
+  font: inherit;
+  padding: 0.3rem 0.6rem;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 /* The settings form's save outcome, rendered by the server after the status

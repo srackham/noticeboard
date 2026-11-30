@@ -7,5 +7,6 @@ import "database/sql"
 func All(db *sql.DB) []Table {
 	return []Table{
 		NewTimezones(db),
+		NewXrates(db),
 	}
 }
