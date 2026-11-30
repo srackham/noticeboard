@@ -13,7 +13,12 @@ import (
 // immediately and then every 20 seconds, so a schedule change takes effect
 // without a restart. A minute is run at most once.
 func (u *Updater) RunScheduler(ctx context.Context) {
-	ticker := time.NewTicker(20 * time.Second)
+	u.runScheduler(ctx, 20*time.Second)
+}
+
+// runScheduler is RunScheduler with a testable interval.
+func (u *Updater) runScheduler(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	var last string

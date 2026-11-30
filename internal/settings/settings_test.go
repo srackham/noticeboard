@@ -21,6 +21,9 @@ func validSettings() Settings {
 		ColourUTC:        "#b22222",
 		TablePageSize:    20,
 		LoginTimeout:     15,
+		BaseCurrency:     "NZD",
+		CurrencyCodes:    "USD,AUD,CNY,EUR,JPY",
+		XratesSchedule:   "01:00",
 	}
 }
 
@@ -152,12 +155,110 @@ func TestValidateReportsEachField(t *testing.T) {
 		ColourUTC:        "",
 		TablePageSize:    0,
 		LoginTimeout:     0,
+		BaseCurrency:     "",
+		CurrencyCodes:    "",
+		XratesSchedule:   "25:00",
 	}
 	_, errs := Validate(in)
-	for _, field := range []string{"title", "refresh_seconds", "colour_background", "colour_label", "colour_clock", "colour_utc", "table_page_size", "login_timeout"} {
+	for _, field := range []string{
+		"title", "refresh_seconds", "colour_background", "colour_label", "colour_clock", "colour_utc",
+		"table_page_size", "login_timeout", "base_currency", "currency_codes", "xrates_schedule",
+	} {
 		if _, ok := errs[field]; !ok {
 			t.Errorf("missing error for %s: %v", field, errs)
 		}
+	}
+}
+
+func TestParseCurrencyCodes(t *testing.T) {
+	tests := []struct {
+		name    string
+		in      string
+		want    []string
+		wantErr bool
+	}{
+		{name: "trims, uppercases and keeps order", in: " usd, aud ,USD, eur ", want: []string{"USD", "AUD", "EUR"}},
+		{name: "drops empty entries", in: "USD,,AUD,", want: []string{"USD", "AUD"}},
+		{name: "empty", in: "", wantErr: true},
+		{name: "only separators", in: " , , ", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseCurrencyCodes(tt.in)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("ParseCurrencyCodes(%q) = %v, want an error", tt.in, got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ParseCurrencyCodes(%q): %v", tt.in, err)
+			}
+			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+				t.Errorf("ParseCurrencyCodes(%q) = %v, want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseSchedule(t *testing.T) {
+	tests := []struct {
+		name    string
+		in      string
+		want    []string
+		wantErr bool
+	}{
+		{name: "normalises, dedupes and sorts", in: " 13:00, 01:00, 13:00 ", want: []string{"01:00", "13:00"}},
+		{name: "bounds", in: "23:59,00:00", want: []string{"00:00", "23:59"}},
+		{name: "empty is allowed", in: "", want: nil},
+		{name: "separators only is allowed", in: " , ", want: nil},
+		{name: "hour out of range", in: "24:00", wantErr: true},
+		{name: "minute out of range", in: "13:60", wantErr: true},
+		{name: "not a time", in: "soon", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseSchedule(tt.in)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("ParseSchedule(%q) = %v, want an error", tt.in, got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ParseSchedule(%q): %v", tt.in, err)
+			}
+			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+				t.Errorf("ParseSchedule(%q) = %v, want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSetRatesKey(t *testing.T) {
+	database := openTestDB(t)
+	ctx := context.Background()
+
+	if err := SetRatesKey(ctx, database, "app-id"); err != nil {
+		t.Fatalf("SetRatesKey: %v", err)
+	}
+	got, err := Get(ctx, database)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.RatesKey != "app-id" {
+		t.Errorf("RatesKey = %q, want app-id", got.RatesKey)
+	}
+
+	if err := SetRatesKey(ctx, database, ""); err != nil {
+		t.Fatalf("clear SetRatesKey: %v", err)
+	}
+	got, err = Get(ctx, database)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.RatesKey != "" {
+		t.Errorf("RatesKey = %q after clear, want empty", got.RatesKey)
 	}
 }
 
@@ -197,12 +298,18 @@ func TestUpdateStoresNormalisedValues(t *testing.T) {
 	in.Title = "  Ports  "
 	in.RefreshSeconds = 10
 	in.ColourBackground = "#FFFFFF"
+	in.BaseCurrency = " usd "
+	in.CurrencyCodes = " usd, aud, usd "
+	in.XratesSchedule = " 13:00, 01:00 "
 	stored, err := Update(ctx, database, in)
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 	if stored.Title != "Ports" || stored.ColourBackground != "#ffffff" {
 		t.Errorf("Update returned %+v, want trimmed title and lowercase colour", stored)
+	}
+	if stored.BaseCurrency != "USD" || stored.CurrencyCodes != "USD,AUD" || stored.XratesSchedule != "01:00,13:00" {
+		t.Errorf("Update returned %+v, want normalised exchange-rate settings", stored)
 	}
 
 	got, err := Get(ctx, database)

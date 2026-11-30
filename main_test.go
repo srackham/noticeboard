@@ -1,14 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"noticeboard/internal/auth"
 	"noticeboard/internal/db"
+	"noticeboard/internal/settings"
 )
 
 // fakePrompt answers each prompt with the next value in answers.
@@ -105,5 +108,62 @@ func TestAdminInitReplacesAccountAndEndsSessions(t *testing.T) {
 	}
 	if ok, _ := auth.Authenticate(ctx, sqlDB, "admin@example.com", "new pw"); !ok {
 		t.Error("new password does not work")
+	}
+}
+
+func TestSetRatesKeyStoresAndClears(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "noticeboard.db")
+	var stdout, stderr bytes.Buffer
+
+	if code := run([]string{"set", "rates-key", "test-app", "--db", path}, &stdout, &stderr); code != 0 {
+		t.Fatalf("set rates-key exited %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "app ID saved") {
+		t.Errorf("stdout = %q, want a saved message", stdout.String())
+	}
+
+	sqlDB := openDB(t, path)
+	st, err := settings.Get(context.Background(), sqlDB)
+	if err != nil {
+		t.Fatalf("settings.Get: %v", err)
+	}
+	if st.RatesKey != "test-app" {
+		t.Errorf("RatesKey = %q, want test-app", st.RatesKey)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"set", "rates-key", "", "--db", path}, &stdout, &stderr); code != 0 {
+		t.Fatalf("clear rates-key exited %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "app ID cleared") {
+		t.Errorf("stdout = %q, want a cleared message", stdout.String())
+	}
+	st, err = settings.Get(context.Background(), sqlDB)
+	if err != nil {
+		t.Fatalf("settings.Get after clear: %v", err)
+	}
+	if st.RatesKey != "" {
+		t.Errorf("RatesKey = %q after clear, want empty", st.RatesKey)
+	}
+}
+
+func TestSetRatesKeyRejectsBadInput(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want int
+	}{
+		{name: "missing argument", args: []string{"set", "rates-key"}, want: 2},
+		{name: "too many arguments", args: []string{"set", "rates-key", "one", "two"}, want: 2},
+		{name: "internal whitespace", args: []string{"set", "rates-key", "bad key"}, want: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := run(tt.args, &stdout, &stderr); code != tt.want {
+				t.Errorf("run(%v) = %d, want %d:\n%s", tt.args, code, tt.want, stderr.String())
+			}
+		})
 	}
 }

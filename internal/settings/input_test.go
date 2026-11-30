@@ -17,6 +17,9 @@ func validInput() Input {
 		ColourUTC:        "#ffffff",
 		TablePageSize:    " 25 ",
 		LoginTimeout:     " 15 ",
+		BaseCurrency:     " nzd ",
+		CurrencyCodes:    " usd, aud, USD ",
+		XratesSchedule:   " 13:00, 01:00 ",
 	}
 }
 
@@ -33,6 +36,9 @@ func TestParseInputAcceptsAndNormalises(t *testing.T) {
 	}
 	if s.LoginTimeout != 15 {
 		t.Errorf("LoginTimeout = %v, want 15", s.LoginTimeout)
+	}
+	if s.BaseCurrency != "NZD" || s.CurrencyCodes != "USD,AUD" || s.XratesSchedule != "01:00,13:00" {
+		t.Errorf("exchange-rate settings = %+v, want normalised values", s)
 	}
 }
 
@@ -60,6 +66,9 @@ func TestParseInputReportsField(t *testing.T) {
 		{name: "login timeout not a number", mutate: func(in *Input) { in.LoginTimeout = "soon" }, wantField: FieldLoginTimeout},
 		{name: "login timeout too small", mutate: func(in *Input) { in.LoginTimeout = "0.05" }, wantField: FieldLoginTimeout},
 		{name: "login timeout too large", mutate: func(in *Input) { in.LoginTimeout = "1441" }, wantField: FieldLoginTimeout},
+		{name: "base currency empty", mutate: func(in *Input) { in.BaseCurrency = "" }, wantField: FieldBaseCurrency},
+		{name: "currencies empty", mutate: func(in *Input) { in.CurrencyCodes = "" }, wantField: FieldCurrencyCodes},
+		{name: "schedule invalid", mutate: func(in *Input) { in.XratesSchedule = "25:00" }, wantField: FieldXratesSchedule},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -100,6 +109,18 @@ func TestParseInputAcceptsFractionalLoginTimeout(t *testing.T) {
 	}
 	if got := s.LoginTimeoutSeconds(); got != 90 {
 		t.Errorf("LoginTimeoutSeconds = %d, want 90", got)
+	}
+}
+
+func TestParseInputAcceptsEmptySchedule(t *testing.T) {
+	form := validInput()
+	form.XratesSchedule = "  "
+	s, errs := ParseInput(form)
+	if len(errs) != 0 {
+		t.Fatalf("unexpected errors: %v", errs)
+	}
+	if s.XratesSchedule != "" {
+		t.Errorf("XratesSchedule = %q, want empty", s.XratesSchedule)
 	}
 }
 

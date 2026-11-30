@@ -101,6 +101,66 @@ func TestAdminTableHasUsernameNotEmail(t *testing.T) {
 	}
 }
 
+func TestXratesSchemaAndDefaults(t *testing.T) {
+	sqlDB, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer sqlDB.Close()
+
+	var base, codes, schedule, key string
+	if err := sqlDB.QueryRow(`SELECT base_currency, currency_codes, xrates_schedule, rates_key FROM settings WHERE id = 1`).
+		Scan(&base, &codes, &schedule, &key); err != nil {
+		t.Fatalf("read settings: %v", err)
+	}
+	if base != "NZD" || codes != "USD,AUD,CNY,EUR,JPY" || schedule != "01:00" || key != "" {
+		t.Errorf("settings = %q, %q, %q, %q; want the exchange-rate defaults", base, codes, schedule, key)
+	}
+
+	rows, err := sqlDB.Query(`PRAGMA table_info(xrates)`)
+	if err != nil {
+		t.Fatalf("table_info: %v", err)
+	}
+	defer rows.Close()
+	columns := map[string]bool{}
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, typ string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			t.Fatalf("scan column: %v", err)
+		}
+		columns[name] = true
+	}
+	for _, want := range []string{"id", "updated_at", "rate", "currency_code"} {
+		if !columns[want] {
+			t.Errorf("xrates columns = %v, want %q", columns, want)
+		}
+	}
+}
+
+func TestXratesCheckConstraints(t *testing.T) {
+	sqlDB, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer sqlDB.Close()
+
+	if _, err := sqlDB.Exec(`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01T14:05:00Z', 1.5, 'NZD')`); err != nil {
+		t.Fatalf("valid insert: %v", err)
+	}
+	for _, bad := range []string{
+		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01T14:05:00Z', 2, 'NZD')`,
+		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01T14:05:00Z', 0, 'AUD')`,
+		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01T14:05:00Z', 1, 'aud')`,
+		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('', 1, 'AUD')`,
+	} {
+		if _, err := sqlDB.Exec(bad); err == nil {
+			t.Errorf("insert was accepted, want a constraint failure: %s", bad)
+		}
+	}
+}
+
 // TestSettingsRejectBadTablePageSize checks the CHECK constraint on the new
 // column, which holds even when the row is written by an external client.
 func TestSettingsRejectBadTablePageSize(t *testing.T) {

@@ -23,6 +23,9 @@ func validSettingsForm() url.Values {
 		"colour_utc":        {"#b22222"},
 		"table_page_size":   {"20"},
 		"login_timeout":     {"15"},
+		"base_currency":     {"NZD"},
+		"currency_codes":    {"USD,AUD,CNY,EUR,JPY"},
+		"xrates_schedule":   {"01:00"},
 	}
 }
 
@@ -52,8 +55,16 @@ func TestDashboardShowsSettingsForm(t *testing.T) {
 		`Login time out in minutes`,
 		`data-idle-timeout="900"`,
 		`<legend>Clocks</legend>`,
+		`<legend>Exchange Rates</legend>`,
+		`name="base_currency" type="text" maxlength="3" value="NZD"`,
+		`name="currency_codes" type="text" value="USD,AUD,CNY,EUR,JPY"`,
+		`name="xrates_schedule" type="text" value="01:00"`,
+		`data-testid="update-rates"`,
+		`data-testid="rates-key-hint"`,
 		`<legend>Tables</legend>`,
 		`data-testid="menu-timezones"`,
+		`data-testid="menu-xrates"`,
+		`data-testid="menu-xrates-table"`,
 		`data-testid="menu-administration"`,
 		`aria-current="page">Administration</a>`,
 	} {
@@ -220,7 +231,7 @@ func TestAdminMenuOrder(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	want := []string{"Administration", "Clocks", "Tables", "timezones", "Log out"}
+	want := []string{"Administration", "Clocks", "Exchange Rates", "Tables", "timezones", "xrates", "Log out"}
 	for _, page := range []string{"/admin", timezonesPath} {
 		body := tableFullPage(t, h, c, page)
 		got := menuLinks(t, body)
