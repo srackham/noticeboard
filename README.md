@@ -40,10 +40,10 @@ Download `noticeboard-<release_tag>-windows-amd64.exe` executable from the [Gith
 ### Create the administrator account
 
 ```sh
-./noticeboard admin init <username>
+./noticeboard set admin <username>
 ```
 
-The username must be one or more printable characters with no spaces. The password is requested twice. It is not echoed, and it is never taken from the command line. Running `admin init` replaces the existing account and ends all existing logins.
+The username must be one or more printable characters with no spaces. The password is requested twice. It is not echoed, and it is never taken from the command line. Running `set admin` replaces the existing account and ends all existing logins.
 
 ### Start the server
 
@@ -87,7 +87,7 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 | ------- | ----------------------------------------------------- |
 | `serve` | Run the web server (public board and admin dashboard) |
 | `open`  | Open the board in an app-mode browser window          |
-| `admin` | Administration commands                               |
+| `set`   | Set configuration parameters                          |
 
 ### Options
 
@@ -97,7 +97,7 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 | `serve`      | `--db FILE`   | `./noticeboard.db`  | SQLite database file. It is created if absent.                                                                                         |
 | `serve`      | `--log FILE`  | `./noticeboard.log` | Audit log file.                                                                                                                        |
 | `serve`      | `--launch`    | off                 | Open the board in an app-mode browser window. If the address is already in use, open the board at that address and exit with status 0. |
-| `admin init` | `--db FILE`   | `./noticeboard.db`  | Database file to create or update.                                                                                                     |
+| `set admin`  | `--db FILE`   | `./noticeboard.db`  | Database file to create or update.                                                                                                     |
 
 `open` takes the target address as an argument and has no options.
 

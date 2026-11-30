@@ -24,7 +24,7 @@ import (
 // migration. Opening a database that is still in WAL mode converts it.
 //
 // The busy timeout makes a writer wait for the other process instead of failing
-// at once, so `admin init` can run while the server is up. With the rollback
+// at once, so `set admin` can run while the server is up. With the rollback
 // journal a writer must wait for readers, so these waits are common. _txlock=immediate
 // takes the write lock when a transaction begins, so two migrators cannot
 // interleave.

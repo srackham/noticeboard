@@ -38,7 +38,7 @@ Reference mock-up: [`docs/time-display.png`](time-display.png)
 A single Go binary using only the standard library for HTTP and `database/sql` for storage. There is no web framework and no PocketBase.
 
 - **Routing:** the standard `ServeMux` (Go 1.22 method patterns, such as `POST /admin/zones/{id}`) serves all routes. Handlers render `html/template` fragments, and HTMX swaps them into the page.
-- **SQLite:** `database/sql` with `modernc.org/sqlite`, a pure-Go translation of SQLite. The driver is imported blank and opened as `"sqlite"`. The data file is `./noticeboard.db` by default (`--db`), opened with the rollback journal (`journal_mode=DELETE`, not WAL) and a 5-second busy timeout so that `admin init` can run while the server is running.
+- **SQLite:** `database/sql` with `modernc.org/sqlite`, a pure-Go translation of SQLite. The driver is imported blank and opened as `"sqlite"`. The data file is `./noticeboard.db` by default (`--db`), opened with the rollback journal (`journal_mode=DELETE`, not WAL) and a 5-second busy timeout so that `set admin` can run while the server is running.
 - **No CGO:** no C compiler is needed. The binary builds with `CGO_ENABLED=0`, and cross-compiles with `GOOS`/`GOARCH` alone.
 - **Schema migrations:** numbered SQL files in `migrations/`, embedded and applied in order, each in its own transaction. The applied version is stored in `PRAGMA user_version`. Migrations are forward-only: after a deployment, a schema change goes in a new numbered file. Before the first deployment, earlier migrations may be folded into `0001_init.sql`; that has happened here, so `0001_init.sql` is currently the only migration. Startup refuses a database whose `user_version` is higher than the newest migration the binary knows.
 - **Authentication:** one admin account in the database, passwords hashed with bcrypt, and server-side sessions (section 4).
@@ -51,7 +51,7 @@ A single Go binary using only the standard library for HTTP and `database/sql` f
 
 ```
 noticeboard/
-├── main.go                 # subcommands: serve [--addr --db --log --launch], open <address>, admin init [--db]; --help
+├── main.go                 # subcommands: serve [--addr --db --log --launch], open <address>, set admin [--db]; --help
 ├── launch.go               # desktop mode: browser app-mode
 ├── assets.go               # go:embed for templates/ and static/
 ├── internal/
@@ -146,7 +146,7 @@ A singleton: exactly one row, enforced by `CHECK (id = 1)` and created by the in
 
 ### 3.3 `admins`
 
-The single administrator account (section 4.1). `CHECK (id = 1)` limits the table to one row. It is created or replaced only by the `noticeboard admin init` command, never through the UI.
+The single administrator account (section 4.1). `CHECK (id = 1)` limits the table to one row. It is created or replaced only by the `noticeboard set admin` command, never through the UI.
 
 | Field           | Type    | Constraints                                                                                                                            |
 | --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -195,12 +195,12 @@ The mock-up is a single moment, not a specification. Zones are IANA IDs, so dayl
 - The operator creates or replaces it from the command line:
 
   ```
-  noticeboard admin init <username>
+  noticeboard set admin <username>
   ```
 
-  The username is the login identifier, and the operator chooses it. A valid username is a string of printable characters with no white space: one or more characters, each one printable, and none of them a space, tab, line break or other white-space character. Non-ASCII letters are allowed, and so is an email address such as `joe@example.com`. Surrounding white space is trimmed, and the username is lower-cased, before it is stored. The login form normalises input the same way, so usernames are not case-sensitive. `admin init` rejects an invalid username before it asks for the password.
+  The username is the login identifier, and the operator chooses it. A valid username is a string of printable characters with no white space: one or more characters, each one printable, and none of them a space, tab, line break or other white-space character. Non-ASCII letters are allowed, and so is an email address such as `joe@example.com`. Surrounding white space is trimmed, and the username is lower-cased, before it is stored. The login form normalises input the same way, so usernames are not case-sensitive. `set admin` rejects an invalid username before it asks for the password.
 
-- `admin init` creates the database file and runs migrations if the file does not exist (section 8).
+- `set admin` creates the database file and runs migrations if the file does not exist (section 8).
 - Replacing the account deletes all of its sessions, so existing logins end.
 - The command prompts for the password. Input is not echoed (`golang.org/x/term`), and the password must be entered twice to confirm. If the two entries differ, the command exits with status 1 and changes nothing. The password is never a command-line argument, so it does not appear in shell history.
 - The password must not be empty. It is hashed with bcrypt (`golang.org/x/crypto/bcrypt`) at `bcrypt.DefaultCost`. bcrypt uses only the first 72 bytes, so the command rejects passwords longer than 72 bytes (bytes, not characters).
@@ -375,8 +375,8 @@ The clocks page is configured entirely from the admin dashboard. There are no en
 | `serve --log`           | `./noticeboard.log` | Audit log file (section 4.4)                                                                      |
 | `serve --launch`        | off                 | Open the board in an app-mode window (section 9)                                                  |
 | `open <address>`        | —                   | Open an already-running board in an app-mode window; does not start a server (section 9)          |
-| `admin init <username>` | —                   | Create or replace the admin account; prompts for password (section 4.1)                           |
-| `admin init --db`       | `./noticeboard.db`  | Same file as `serve --db`; created and migrated if absent                                         |
+| `set admin <username>`  | —                   | Create or replace the admin account; prompts for password (section 4.1)                           |
+| `set admin --db`        | `./noticeboard.db`  | Same file as `serve --db`; created and migrated if absent                                         |
 
 **Usage and exit codes**
 
@@ -446,12 +446,12 @@ Per the project guidelines. Every test builds its own database and server, so th
 
 ## 12. Implementation plan
 
-1. **Skeleton:** `go mod init`, `mise.toml`, `.gitignore`, `main.go` with `serve` and `admin` flags, `--help` and usage errors, embedded assets, placeholder `/`, `build` task.
+1. **Skeleton:** `go mod init`, `mise.toml`, `.gitignore`, `main.go` with `serve` and `set` flags, `--help` and usage errors, embedded assets, placeholder `/`, `build` task.
 2. **Database:** `internal/db` (open SQLite with the rollback journal, not WAL, apply migrations by `user_version`); `0001_init.sql` creating the four tables with `CHECK`, `UNIQUE` and `PRIMARY KEY` constraints, plus the settings and zone seeds.
 3. **`internal/clock`:** time formatting and colour-class logic, test-first.
 4. **`internal/settings`:** read, validate and update the singleton, with tests.
 5. **Clocks page:** layout, clock grid fragment for polls, polling wrapper, CSS variables, font embedding, `app.js` (422 swap and stale indicator), `httptest` rendering tests.
-6. **Admin authentication:** `admin init` command with bcrypt and username validation and normalisation; login against `admins` with the dummy-hash comparison; `sessions` rows and cookie handling; HTMX forms and `HX-Redirect`; middleware; logout; `HX-Request` check; login hint when no admin exists; `internal/auditlog` and request logging; tests against a temporary database.
+6. **Admin authentication:** `set admin` command with bcrypt and username validation and normalisation; login against `admins` with the dummy-hash comparison; `sessions` rows and cookie handling; HTMX forms and `HX-Redirect`; middleware; logout; `HX-Request` check; login hint when no admin exists; `internal/auditlog` and request logging; tests against a temporary database.
 7. **Clock management:** `internal/zones` repository and validation; list, add, edit, enable/disable, move, delete with `hx-confirm`; uniqueness, the nine-enabled limit, and validation messages.
 8. **Settings UI:** form with colour pickers, number inputs and validation messages.
 9. **Desktop mode:** `serve --launch` and `open <address>`.
@@ -465,7 +465,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Database                    | SQLite via `database/sql` and `modernc.org/sqlite` (pure Go, no CGO); file `./noticeboard.db`, rollback journal (WAL disabled), 5 s busy timeout           |
 | Schema migrations           | Embedded SQL files, each in a transaction, applied in order; version in `PRAGMA user_version`; forward-only; newer database refused                        |
 | Time zone data              | Embedded with `time/tzdata`                                                                                                                                |
-| Admin account               | Single row in `admins`; no seeded account; created with `noticeboard admin init <username>`, which creates the database if absent and deletes all sessions |
+| Admin account               | Single row in `admins`; no seeded account; created with `noticeboard set admin <username>`, which creates the database if absent and deletes all sessions |
 | Login identifier            | Admin username: one or more printable characters with no white space; trimmed and lower-cased; not case-sensitive                                          |
 | Password storage            | bcrypt, `DefaultCost` (`golang.org/x/crypto/bcrypt`); non-empty, at most 72 bytes                                                                          |
 | Admin password entry        | Interactive no-echo prompt, entered twice (`golang.org/x/term`); never a command-line argument                                                             |

@@ -38,13 +38,13 @@ const (
 const topUsage = `Usage:
   noticeboard serve [--addr ADDR] [--db FILE] [--log FILE] [--launch]
   noticeboard open <address>
-  noticeboard admin init <username> [--db FILE]
+  noticeboard set admin <username> [--db FILE]
   noticeboard --help
 
 Commands:
   serve    Run the web server (public board and admin dashboard)
   open     Open the board in an app-mode browser window
-  admin    Administration commands
+  set      Set configuration parameters
 
 Run 'noticeboard <command> --help' for command options.
 `
@@ -68,20 +68,23 @@ Open the board in an app-mode browser window. The address is a host and port,
 for example 127.0.0.1:8080. A full http:// or https:// URL is also accepted.
 `
 
-const adminUsage = `Usage:
-  noticeboard admin init <username> [--db FILE]
+const setUsage = `Usage:
+  noticeboard set admin <username> [--db FILE]
+
+Set configuration parameters.
+
+Subcommands:
+  admin    Create or replace the administrator account. The password is
+           prompted for without echo; it is never taken from the command line.
+
+Run 'noticeboard set <subcommand> --help' for subcommand options.
+`
+
+const setAdminUsage = `Usage:
+  noticeboard set admin <username> [--db FILE]
 
 Create or replace the administrator account. The password is prompted for
 without echo; it is never taken from the command line.
-
-Options:
-  --db FILE    SQLite database file (default ./noticeboard.db)
-`
-
-const adminInitUsage = `Usage:
-  noticeboard admin init <username> [--db FILE]
-
-Create or replace the administrator account.
 
 Options:
   --db FILE    SQLite database file (default ./noticeboard.db)
@@ -106,8 +109,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runServe(args[1:], stdout, stderr)
 	case "open":
 		return runOpen(args[1:], stdout, stderr)
-	case "admin":
-		return runAdmin(args[1:], stdout, stderr)
+	case "set":
+		return runSet(args[1:], stdout, stderr)
 	default:
 		return usageFail(stderr, topUsage, fmt.Sprintf("unknown command %q", args[0]))
 	}
@@ -178,34 +181,34 @@ func runOpen(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func runAdmin(args []string, stdout, stderr io.Writer) int {
+func runSet(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		return usageFail(stderr, adminUsage, "missing admin subcommand")
+		return usageFail(stderr, setUsage, "missing set subcommand")
 	}
 	switch args[0] {
 	case "-h", "-help", "--help":
-		fmt.Fprint(stdout, adminUsage)
+		fmt.Fprint(stdout, setUsage)
 		return 0
-	case "init":
-		return runAdminInit(args[1:], stdout, stderr)
+	case "admin":
+		return runSetAdmin(args[1:], stdout, stderr)
 	default:
-		return usageFail(stderr, adminUsage, fmt.Sprintf("unknown admin subcommand %q", args[0]))
+		return usageFail(stderr, setUsage, fmt.Sprintf("unknown set subcommand %q", args[0]))
 	}
 }
 
-func runAdminInit(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("admin init", flag.ContinueOnError)
+func runSetAdmin(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("set admin", flag.ContinueOnError)
 	dbPath := fs.String("db", defaultDB, "SQLite database file")
 
-	positional, code, ok := parseCommand(fs, adminInitUsage, args, stdout, stderr)
+	positional, code, ok := parseCommand(fs, setAdminUsage, args, stdout, stderr)
 	if !ok {
 		return code
 	}
 	switch {
 	case len(positional) == 0:
-		return usageFail(stderr, adminInitUsage, "missing <username>")
+		return usageFail(stderr, setAdminUsage, "missing <username>")
 	case len(positional) > 1:
-		return usageFail(stderr, adminInitUsage, fmt.Sprintf("unexpected argument %q", positional[1]))
+		return usageFail(stderr, setAdminUsage, fmt.Sprintf("unexpected argument %q", positional[1]))
 	}
 
 	prompt := func(p string) (string, error) { return promptPassword(stderr, p) }
