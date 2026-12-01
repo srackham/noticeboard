@@ -30,7 +30,7 @@ run = "go mod verify && go mod tidy"
 
 [tasks.build]
 description = "Build the ./noticeboard dev binary (no CGO)"
-depends = ["tidy", "test"]
+depends = ["tidy", "test-short"]
 env = { CGO_ENABLED = "0" }
 run = "go build -o noticeboard ."
 

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -143,7 +144,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			view.Status = "Settings saved: rates update failed: " + err.Error()
 			view.StatusClass = "status-error"
 		} else {
-			view.Status = "Settings saved: rates updated at " + updatedAt.UTC().Format("2006-01-02 15:04:05 UTC")
+			local := updatedAt.Local()
+			view.Status = fmt.Sprintf("Settings saved: rates updated at %d:%02d", local.Hour(), local.Minute())
 			view.StatusClass = "status-ok"
 		}
 	default:

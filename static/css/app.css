@@ -199,6 +199,31 @@ body {
   font-size: 3vh;
 }
 
+/* ADMIN and the update status at the bottom left of the exchange rates page. */
+.xrates-footer {
+  position: fixed;
+  bottom: 1vh;
+  left: 1vw;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.xrates-footer .admin-link {
+  position: static;
+}
+
+.xrates-updated {
+  padding: 0.3em 0.6em;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  color: #444;
+  background: transparent;
+}
+
 /* Administration pages. These override the full-screen clocks layout above. */
 html.admin,
 html.admin body {

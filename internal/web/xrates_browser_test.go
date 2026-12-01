@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -34,7 +35,7 @@ func TestUpdateNowInBrowser(t *testing.T) {
 	if err := chromedp.Do(ctx, chromedp.Click(`[data-testid="update-rates"]`)); err != nil {
 		t.Fatalf("click Update Now: %v", err)
 	}
-	want := "Settings saved: rates updated at 2024-06-01 14:05:00 UTC"
+	want := fmt.Sprintf("Settings saved: rates updated at %d:%02d", fixedNow.Local().Hour(), fixedNow.Local().Minute())
 	if err := waitFor(ctx, settingsStatus("status-ok", want)); err != nil {
 		t.Fatalf("Update Now status not shown: %v", err)
 	}

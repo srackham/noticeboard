@@ -13,6 +13,7 @@ const xratesTitle = "Currency Exchange Rates"
 type xratesPageView struct {
 	Title            string
 	BaseCurrency     string
+	UpdatedAt        string
 	ColourBackground string
 	ColourLabel      string
 	ColourClock      string
@@ -35,6 +36,7 @@ func (s *Server) handleXrates(w http.ResponseWriter, r *http.Request) {
 	view := xratesPageView{
 		Title:            xratesTitle,
 		BaseCurrency:     page.BaseCurrency,
+		UpdatedAt:        page.UpdatedAt,
 		ColourBackground: st.ColourBackground,
 		ColourLabel:      st.ColourLabel,
 		ColourClock:      st.ColourClock,

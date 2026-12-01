@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -140,9 +141,10 @@ func TestUpdateNowUpdatesRates(t *testing.T) {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
+	wantUpdated := fmt.Sprintf("Settings saved: rates updated at %d:%02d", fixedNow.Local().Hour(), fixedNow.Local().Minute())
 	for _, want := range []string{
 		`class="hint status-ok"`,
-		`Settings saved: rates updated at 2024-06-01 14:05:00 UTC`,
+		wantUpdated,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("response missing %q:\n%s", want, body)

@@ -36,6 +36,10 @@
     <p class="empty" data-testid="xrates-empty">No exchange rates available.</p>
     {{- end}}
   </div>
+  <div class="xrates-footer">
+    <a href="/admin" class="admin-link" data-testid="admin-link">ADMIN</a>
+    {{with .UpdatedAt}}<span class="xrates-updated" data-testid="xrates-updated">Updated at: {{.}}</span>{{end}}
+  </div>
 </body>
 </html>
 {{end}}

@@ -3,8 +3,10 @@ package xrates
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"noticeboard/internal/settings"
 )
@@ -19,6 +21,7 @@ type Row struct {
 // Display is the data for the public exchange rates page.
 type Display struct {
 	BaseCurrency string
+	UpdatedAt    string // the newest fetch time, formatted for display; empty if none
 	Rows         []Row
 }
 
@@ -38,6 +41,18 @@ func DisplayPage(ctx context.Context, db *sql.DB, st settings.Settings) (Display
 		return Display{BaseCurrency: base}, nil
 	}
 
+	var newest time.Time
+	for _, r := range rates {
+		if t, err := time.Parse(time.RFC3339, r.UpdatedAt); err == nil && t.After(newest) {
+			newest = t
+		}
+	}
+	updatedAt := ""
+	if !newest.IsZero() {
+		t := newest.Local()
+		updatedAt = fmt.Sprintf("%d:%02d %s", t.Hour(), t.Minute(), t.Format("02-Jan-2006"))
+	}
+
 	baseRate, hasBase := rates[base]
 	rows := make([]Row, 0, len(codes))
 	for _, code := range codes {
@@ -52,7 +67,7 @@ func DisplayPage(ctx context.Context, db *sql.DB, st settings.Settings) (Display
 		}
 		rows = append(rows, row)
 	}
-	return Display{BaseCurrency: base, Rows: rows}, nil
+	return Display{BaseCurrency: base, UpdatedAt: updatedAt, Rows: rows}, nil
 }
 
 // formatAmount formats a displayed rate to four decimal places.
