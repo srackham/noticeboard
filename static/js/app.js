@@ -108,4 +108,14 @@
       }
     }
   });
+  // The table search box's own clear (x) fires "search". Submit the form then
+  // so the grid reloads without the filter instead of only emptying the input.
+  var tableSearch = document.getElementById("table-search-input");
+  if (tableSearch) {
+    tableSearch.addEventListener("search", function () {
+      if (tableSearch.value === "" && tableSearch.form && tableSearch.form.requestSubmit) {
+        tableSearch.form.requestSubmit();
+      }
+    });
+  }
 })();
