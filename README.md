@@ -9,8 +9,8 @@ A Web application written in Go + HTMX + SQLite to mimic the functionality of th
 - An administration dashboard, protected by login, for managing the clocks (add, edit, enable or disable, reorder, delete) and the settings (title, colours, refresh interval, exchange rate settings, table page size, login timeout).
 - A public exchange rates page showing the base-currency value of each configured currency, with rates from Open Exchange Rates.
 - Scheduled exchange rate updates, plus an Update Now button on the administration dashboard.
-- A paginated, searchable administration table for the `timezones` records behind the clocks, with Edit and Delete per row.
-- A paginated, searchable administration table for the cached `xrates` records.
+- A paginated, searchable administration table for the `timezones` records behind the clocks, with Edit, Delete, and CSV/JSON export.
+- A paginated, searchable administration table for the cached `xrates` records, with Edit, Delete, and CSV/JSON export.
 - Each clock's time zone is chosen from a list of IANA zones, so daylight saving is applied automatically.
 - Desktop mode: `serve --launch` opens the clocks page in a browser app-mode window, and `open <address>` opens a clocks page that is already running.
 - A single self-contained binary. Data is kept in one SQLite file, and building needs no C compiler.

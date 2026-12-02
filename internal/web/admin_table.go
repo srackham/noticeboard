@@ -1,6 +1,9 @@
 package web
 
 import (
+	"bytes"
+	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -38,6 +41,9 @@ type tableView struct {
 	NextURL  string
 	Previous bool // there is a previous page
 	Next     bool // there is a next page
+
+	ExportCSVURL  string
+	ExportJSONURL string
 }
 
 // tableRow is one record in the grid. The URLs are built here so the template
@@ -165,6 +171,9 @@ func newTableView(slug string, p admintable.Page, search string) tableView {
 		NextURL:  tableURL(slug, p.Number+1, search),
 		Previous: p.Number > 1,
 		Next:     p.Number < p.Pages,
+
+		ExportCSVURL:  tableExportURL(slug, "csv", search),
+		ExportJSONURL: tableExportURL(slug, "json", search),
 	}
 	for i, row := range p.Rows {
 		view.Rows[i] = tableRow{
@@ -243,8 +252,112 @@ func (s *Server) handleTablePage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	view := tablePageView{Slug: t.Slug(), Title: t.Title(), Grid: grid, IdleTimeout: st.LoginTimeoutSeconds()}
+	view := tablePageView{
+		Slug:        t.Slug(),
+		Title:       t.Title(),
+		Grid:        grid,
+		IdleTimeout: st.LoginTimeoutSeconds(),
+	}
 	s.execute(w, r, "table-page", view, http.StatusOK)
+}
+
+// tableExportURL is the download URL for a table and format, keeping the active search.
+func tableExportURL(slug, format, search string) string {
+	v := url.Values{"format": {format}}
+	if search != "" {
+		v.Set("q", search)
+	}
+	return "/admin/tables/" + slug + "/export?" + v.Encode()
+}
+
+// handleTableExport downloads every matching row as CSV or JSON. The search
+// filter is applied, so the download matches the grid's filtered set.
+func (s *Server) handleTableExport(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.tableFor(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	format := r.URL.Query().Get("format")
+	if format != "csv" && format != "json" {
+		http.Error(w, "format must be csv or json", http.StatusBadRequest)
+		return
+	}
+
+	search := searchFor(r)
+	first, err := t.List(r.Context(), admintable.Paging{Page: 1, Size: 1}, search)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	size := first.Total
+	if size < 1 {
+		size = 1
+	}
+	page, err := t.List(r.Context(), admintable.Paging{Page: 1, Size: size}, search)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+
+	switch format {
+	case "csv":
+		s.exportCSV(w, r, t, page.Rows)
+	case "json":
+		s.exportJSON(w, r, t, page.Rows)
+	}
+}
+
+// exportCSV writes a table's columns and rows as a CSV download.
+func (s *Server) exportCSV(w http.ResponseWriter, r *http.Request, t admintable.Table, rows []admintable.Row) {
+	var buf bytes.Buffer
+	cw := csv.NewWriter(&buf)
+	if err := cw.Write(t.Columns()); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	for _, row := range rows {
+		if err := cw.Write(row.Cells); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
+	cw.Flush()
+	if err := cw.Error(); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	writeDownload(w, t.Slug()+".csv", "text/csv; charset=utf-8", buf.Bytes())
+}
+
+// exportJSON writes a table's rows as an array of objects keyed by column name.
+func (s *Server) exportJSON(w http.ResponseWriter, r *http.Request, t admintable.Table, rows []admintable.Row) {
+	columns := t.Columns()
+	records := make([]map[string]string, len(rows))
+	for i, row := range rows {
+		record := make(map[string]string, len(columns))
+		for j, column := range columns {
+			if j < len(row.Cells) {
+				record[column] = row.Cells[j]
+			}
+		}
+		records[i] = record
+	}
+	body, err := json.MarshalIndent(records, "", "  ")
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	body = append(body, '\n')
+	writeDownload(w, t.Slug()+".json", "application/json; charset=utf-8", body)
+}
+
+// writeDownload sends an attachment with the given filename and content type.
+func writeDownload(w http.ResponseWriter, filename, contentType string, body []byte) {
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.WriteHeader(http.StatusOK)
+	w.Write(body)
 }
 
 // handleTableNew serves the new-record form, filled with the adapter's defaults.

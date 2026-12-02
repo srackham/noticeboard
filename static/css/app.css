@@ -319,6 +319,7 @@ body.admin.with-sidebar .admin-main {
 
 .panel-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -559,8 +560,30 @@ button:disabled {
 
 .panel-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+}
+
+/* Export links look like the panel's buttons. */
+.table-export {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.table-export .button {
+  font: inherit;
+  padding: 0.3rem 0.6rem;
+  white-space: nowrap;
+  color: #000;
+  text-decoration: none;
+  background: #efefef;
+  border: 1px solid #767676;
+  border-radius: 2px;
+  box-sizing: border-box;
+  cursor: pointer;
 }
 
 .table-search {

@@ -42,6 +42,10 @@
 {{end}}
 
 {{define "table-grid-body"}}
+<div class="table-export">
+  <a class="button" href="{{.ExportCSVURL}}" data-testid="export-csv">Export CSV</a>
+  <a class="button" href="{{.ExportJSONURL}}" data-testid="export-json">Export JSON</a>
+</div>
 {{- if .Total}}
 <p class="count" data-testid="table-count">Showing {{.First}}–{{.Last}} of {{.Total}} records.</p>
 <table class="zones" data-testid="table-table">

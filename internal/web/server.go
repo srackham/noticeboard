@@ -92,6 +92,7 @@ func (s *Server) Handler() http.Handler {
 	// unknown one gives 404. Every change needs a session and HX-Request.
 	// The grid shows the table's columns; the form edits all but the ID.
 	mux.Handle("GET /admin/tables/{table}", s.requireSession(http.HandlerFunc(s.handleTablePage)))
+	mux.Handle("GET /admin/tables/{table}/export", s.requireSession(http.HandlerFunc(s.handleTableExport)))
 	mux.Handle("GET /admin/tables/{table}/new", s.requireSession(http.HandlerFunc(s.handleTableNew)))
 	mux.Handle("POST /admin/tables/{table}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableCreate))))
 	mux.Handle("GET /admin/tables/{table}/{id}/edit", s.requireSession(http.HandlerFunc(s.handleTableEdit)))
