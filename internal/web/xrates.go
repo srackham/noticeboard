@@ -43,5 +43,10 @@ func (s *Server) handleXrates(w http.ResponseWriter, r *http.Request) {
 		ColourUTC:        st.ColourUTC,
 		Rows:             page.Rows,
 	}
+	w.Header().Set("Vary", "HX-Request")
+	if isHTMX(r) {
+		s.execute(w, r, "xrates-fragment", view, http.StatusOK)
+		return
+	}
 	s.execute(w, r, "xrates-page", view, http.StatusOK)
 }

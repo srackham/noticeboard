@@ -141,11 +141,11 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	case r.PostForm.Get("update_rates") == "1":
 		updatedAt, err := s.rates.Update(r.Context())
 		if err != nil {
-			view.Status = "Settings saved: rates update failed: " + err.Error()
+			view.Status = "Rates update failed: " + err.Error()
 			view.StatusClass = "status-error"
 		} else {
 			local := updatedAt.Local()
-			view.Status = fmt.Sprintf("Settings saved: rates updated at %d:%02d", local.Hour(), local.Minute())
+			view.Status = fmt.Sprintf("Rates updated at %d:%02d", local.Hour(), local.Minute())
 			view.StatusClass = "status-ok"
 		}
 	default:

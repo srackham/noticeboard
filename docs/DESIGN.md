@@ -214,6 +214,7 @@ A cache of the latest Open Exchange Rates data. The updater clears the table and
 - A configured currency with no stored row shows `—`.
 - A failed fetch leaves the previous rows untouched. A successful fetch replaces every row.
 - Manual edits through `/admin/tables/xrates` are temporary: the next update clears them.
+- The public page polls `/xrates` every 60 seconds, so a scheduled update refreshes both the table and the `Updated at` status. The status is swapped out of band.
 
 ## 4. Administration and authentication
 
@@ -281,7 +282,7 @@ The application runs on a VPN, so the design relies on the network for protectio
 | ------ | ---------- | --------------------------------------------------------------------- |
 | GET    | `/`        | Redirects to `/clocks`                                                |
 | GET    | `/clocks`  | Full page: HTML shell, styles, font, HTMX, `app.js`; embeds the clock grid. An `HX-Request` poll gets just the clock grid fragment |
-| GET    | `/xrates`  | Full page showing the configured exchange rates |
+| GET    | `/xrates`  | Full page, or the live fragment with `HX-Request`; polls every 60 seconds and updates the table plus the `Updated at` status |
 | GET    | `/favicon.ico` | Empty `204 No Content`, so the browser's automatic icon request is not an error |
 | GET    | `/static/` | Embedded CSS, JavaScript and font files                               |
 
@@ -304,7 +305,7 @@ The application runs on a VPN, so the design relies on the network for protectio
 
 **Responses**
 
-- **Success:** create, edit, toggle, move and delete return the updated clock list (`#zones`) and an empty form region, as out-of-band swaps. A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now button saves the form and then fetches rates: a successful fetch gives "Settings saved: rates updated at … UTC"; a failure gives "Settings saved: rates update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
+- **Success:** create, edit, toggle, move and delete return the updated clock list (`#zones`) and an empty form region, as out-of-band swaps. A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now button saves the form and then fetches rates: a successful fetch gives "Rates updated at … UTC"; a failure gives "Rates update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
 - **Validation failure:** HTTP 422 with the form re-rendered, containing the error messages, in its own region. HTMX does not swap 4xx responses by default, so `app.js` enables the swap for 422 (section 6.5).
 - **Unsaved changes:** `app.js` compares the settings form with its state after the last successful save. Leaving or reloading `/admin` with unsaved edits cancels `beforeunload` and sets the message "Discard unsaved changes?". A 200 response resets the saved state; a 422 does not. Modern browsers show their own generic wording with Leave and Cancel buttons.
 - **Unknown clock `{id}`:** 404. Invalid `dir`: 400.

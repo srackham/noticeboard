@@ -224,6 +224,10 @@ body {
   background: transparent;
 }
 
+.xrates-updated[hidden] {
+  display: none;
+}
+
 /* Administration pages. These override the full-screen clocks layout above. */
 html.admin,
 html.admin body {

@@ -96,6 +96,56 @@ func TestXratesPageShowsConfiguredRows(t *testing.T) {
 	}
 }
 
+func TestXratesPagePollsAndUpdatesStatus(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	seedRates(t, sqlDB)
+
+	full := serve(h, httptest.NewRequest(http.MethodGet, "/xrates", nil))
+	if full.Code != http.StatusOK {
+		t.Fatalf("full page status = %d, want 200", full.Code)
+	}
+	fullBody := full.Body.String()
+	for _, want := range []string{
+		`<script src="/static/js/htmx.min.js" defer></script>`,
+		`hx-get="/xrates" hx-trigger="every 60s" hx-swap="outerHTML"`,
+		`id="xrates-updated"`,
+		`Updated at:`,
+	} {
+		if !strings.Contains(fullBody, want) {
+			t.Errorf("full xrates page missing %q:\n%s", want, fullBody)
+		}
+	}
+	if strings.Contains(fullBody, `hx-swap-oob="true"`) {
+		t.Error("full page should not contain the out-of-band status element")
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/xrates", nil)
+	req.Header.Set("HX-Request", "true")
+	rec := serve(h, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("fragment status = %d, want 200", rec.Code)
+	}
+	if got := rec.Header().Get("Vary"); got != "HX-Request" {
+		t.Errorf("Vary = %q, want HX-Request", got)
+	}
+	fragment := rec.Body.String()
+	for _, want := range []string{
+		`id="xrates"`,
+		`hx-get="/xrates" hx-trigger="every 60s" hx-swap="outerHTML"`,
+		`id="xrates-updated"`,
+		`hx-swap-oob="true"`,
+		`Updated at:`,
+	} {
+		if !strings.Contains(fragment, want) {
+			t.Errorf("xrates fragment missing %q:\n%s", want, fragment)
+		}
+	}
+	if strings.Contains(fragment, "<!DOCTYPE html>") {
+		t.Error("fragment should not be a full page")
+	}
+}
+
 func TestXratesPageEmpty(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
@@ -141,7 +191,7 @@ func TestUpdateNowUpdatesRates(t *testing.T) {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	wantUpdated := fmt.Sprintf("Settings saved: rates updated at %d:%02d", fixedNow.Local().Hour(), fixedNow.Local().Minute())
+	wantUpdated := fmt.Sprintf("Rates updated at %d:%02d", fixedNow.Local().Hour(), fixedNow.Local().Minute())
 	for _, want := range []string{
 		`class="hint status-ok"`,
 		wantUpdated,
@@ -185,7 +235,7 @@ func TestUpdateNowWithoutKey(t *testing.T) {
 	}
 	body := rec.Body.String()
 	if !strings.Contains(body, `class="hint status-error"`) ||
-		!strings.Contains(body, "Settings saved: rates update failed: no Open Exchange Rates app ID is set") {
+		!strings.Contains(body, "Rates update failed: no Open Exchange Rates app ID is set") {
 		t.Errorf("failure status missing:\n%s", body)
 	}
 	if !strings.Contains(body, `data-testid="rates-key-hint"`) {
@@ -212,7 +262,7 @@ func TestUpdateNowReportsAPIFailure(t *testing.T) {
 	form := validSettingsForm()
 	form.Set("update_rates", "1")
 	body := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c)).Body.String()
-	if !strings.Contains(body, "Settings saved: rates update failed: Open Exchange Rates rejected the app ID") {
+	if !strings.Contains(body, "Rates update failed: Open Exchange Rates rejected the app ID") {
 		t.Errorf("API failure status missing:\n%s", body)
 	}
 	if n := countRows(t, sqlDB, "xrates"); n != 0 {

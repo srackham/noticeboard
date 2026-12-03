@@ -1,3 +1,44 @@
+{{define "xrates"}}
+<div id="xrates" data-testid="xrates"
+     hx-get="/xrates" hx-trigger="every 60s" hx-swap="outerHTML"
+     style="--colour-background:{{.ColourBackground}}; --colour-label:{{.ColourLabel}}; --colour-clock:{{.ColourClock}}; --colour-utc:{{.ColourUTC}}">
+  <h1 class="title">{{.Title}}</h1>
+  {{- if .Rows}}
+  <div class="table-wrap">
+    <table data-testid="xrates-table">
+      <colgroup>
+        <col>
+        <col>
+        <col>
+      </colgroup>
+      <thead>
+        <tr><th>Currency</th><th>Rate</th><th>{{.BaseCurrency}}</th></tr>
+      </thead>
+      <tbody>
+        {{- range .Rows}}
+        <tr data-testid="xrate-row" data-currency="{{.CurrencyCode}}">
+          <td class="code">{{.CurrencyCode}}</td>
+          <td class="rate">{{.Rate}}</td>
+          <td class="value">{{.Value}}</td>
+        </tr>
+        {{- end}}
+      </tbody>
+    </table>
+  </div>
+  {{- else}}
+  <p class="empty" data-testid="xrates-empty">No exchange rates available.</p>
+  {{- end}}
+</div>
+{{end}}
+
+{{define "xrates-status"}}
+<span id="xrates-updated" class="xrates-updated" data-testid="xrates-updated"{{if not .UpdatedAt}} hidden{{end}}>Updated at: {{.UpdatedAt}}</span>
+{{end}}
+
+{{define "xrates-status-oob"}}
+<span id="xrates-updated" class="xrates-updated" data-testid="xrates-updated" hx-swap-oob="true"{{if not .UpdatedAt}} hidden{{end}}>Updated at: {{.UpdatedAt}}</span>
+{{end}}
+
 {{define "xrates-page"}}<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,41 +46,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Title}}</title>
   <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/htmx.min.js" defer></script>
 </head>
 <body>
-  <div id="xrates" data-testid="xrates"
-       style="--colour-background:{{.ColourBackground}}; --colour-label:{{.ColourLabel}}; --colour-clock:{{.ColourClock}}; --colour-utc:{{.ColourUTC}}">
-    <h1 class="title">{{.Title}}</h1>
-    {{- if .Rows}}
-    <div class="table-wrap">
-      <table data-testid="xrates-table">
-        <colgroup>
-          <col>
-          <col>
-          <col>
-        </colgroup>
-        <thead>
-          <tr><th>Currency</th><th>Rate</th><th>{{.BaseCurrency}}</th></tr>
-        </thead>
-        <tbody>
-          {{- range .Rows}}
-          <tr data-testid="xrate-row" data-currency="{{.CurrencyCode}}">
-            <td class="code">{{.CurrencyCode}}</td>
-            <td class="rate">{{.Rate}}</td>
-            <td class="value">{{.Value}}</td>
-          </tr>
-          {{- end}}
-        </tbody>
-      </table>
-    </div>
-    {{- else}}
-    <p class="empty" data-testid="xrates-empty">No exchange rates available.</p>
-    {{- end}}
-  </div>
+  {{template "xrates" .}}
   <div class="xrates-footer">
     <a href="/admin" class="admin-link" data-testid="admin-link">ADMIN</a>
-    {{with .UpdatedAt}}<span class="xrates-updated" data-testid="xrates-updated">Updated at: {{.}}</span>{{end}}
+    {{template "xrates-status" .}}
   </div>
 </body>
 </html>
+{{end}}
+
+{{define "xrates-fragment"}}
+{{template "xrates" .}}
+{{template "xrates-status-oob" .}}
 {{end}}
