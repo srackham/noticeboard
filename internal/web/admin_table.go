@@ -244,7 +244,7 @@ func (s *Server) handleTablePage(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Vary", "HX-Request")
 	if isHTMX(r) {
-		s.execute(w, r, "table-grid", grid, http.StatusOK)
+		s.execute(w, r, "table-grid-response", grid, http.StatusOK)
 		return
 	}
 	st, err := settings.Get(r.Context(), s.db)

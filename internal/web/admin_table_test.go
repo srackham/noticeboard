@@ -681,7 +681,7 @@ func TestTablePagerURLs(t *testing.T) {
 	}
 }
 
-func TestTableSearchFormIsLeftOfAddRecord(t *testing.T) {
+func TestTableSearchFormIsBeforeAddRecord(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
@@ -693,7 +693,7 @@ func TestTableSearchFormIsLeftOfAddRecord(t *testing.T) {
 		t.Fatalf("search form or Add record missing")
 	}
 	if searchAt > addAt {
-		t.Error("the search form should come before the Add record button")
+		t.Error("the search form should come before the Add Record button")
 	}
 	for _, want := range []string{
 		`id="table-search-input" name="q" type="search"`,

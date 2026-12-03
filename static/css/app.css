@@ -558,22 +558,26 @@ button:disabled {
   font-weight: 400;
 }
 
-.panel-actions {
+/* The search box sits above the table actions and spans their width. */
+.table-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.table-actions {
+  display: flex;
   align-items: center;
   gap: 0.75rem;
 }
 
-/* Export links look like the panel's buttons. */
-.table-export {
+.table-export-links {
   display: flex;
-  justify-content: flex-end;
   gap: 0.75rem;
-  margin-top: 0.5rem;
 }
 
-.table-export .button {
+/* Export links look like the panel's buttons. */
+.table-export-links .button {
   font: inherit;
   padding: 0.3rem 0.6rem;
   white-space: nowrap;
@@ -590,11 +594,14 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  width: 100%;
 }
 
 .table-search input[type="search"] {
   font: inherit;
-  width: 14rem;
+  flex: 1;
+  width: auto;
+  min-width: 0;
   padding: 0.3rem 0.5rem;
 }
 

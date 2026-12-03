@@ -29,6 +29,22 @@ func TestTablePageShowsExportLinks(t *testing.T) {
 			}
 		}
 	}
+
+	// Add Record is immediately to the left of the export buttons.
+	addAt := strings.Index(body, `data-testid="add-record"`)
+	csvAt := strings.Index(body, `data-testid="export-csv"`)
+	jsonAt := strings.Index(body, `data-testid="export-json"`)
+	if addAt < 0 || csvAt < 0 || jsonAt < 0 || !(addAt < csvAt && csvAt < jsonAt) {
+		t.Errorf("Add Record and export buttons are out of order:\n%s", body)
+	}
+	if !strings.Contains(body, `>Add Record</button>`) {
+		t.Error("the button text should be Add Record")
+	}
+
+	// The grid fragment refreshes the export links out of band.
+	if !strings.Contains(fragment, `hx-swap-oob="true"`) {
+		t.Errorf("grid fragment does not refresh the export links:\n%s", fragment)
+	}
 }
 
 func TestTableExportCSV(t *testing.T) {

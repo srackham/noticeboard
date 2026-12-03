@@ -148,8 +148,9 @@
     </div>
 
     <div class="field">
-      <label for="refresh_seconds">Refresh interval (seconds)</label>
+      <label for="refresh_seconds">Refresh interval</label>
       <input id="refresh_seconds" name="refresh_seconds" type="number" min="1" max="60" step="1" value="{{.RefreshSeconds}}">
+      <p class="hint">Clocks update interval in seconds</p>
       {{with index .Errors "refresh_seconds"}}<p class="field-error" data-testid="error-refresh_seconds">{{.}}</p>{{end}}
     </div>
   </fieldset>
