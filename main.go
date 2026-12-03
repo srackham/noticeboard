@@ -39,9 +39,9 @@ const (
 
 const topUsage = `Usage:
   noticeboard serve [--addr ADDR] [--db FILE] [--log FILE] [--launch]
-  noticeboard open <address>
-  noticeboard set admin <username> [--db FILE]
-  noticeboard set rates-key <app-id> [--db FILE]
+  noticeboard open [--addr ADDR]
+  noticeboard set admin USERNAME [--db FILE]
+  noticeboard set rates-key RATES_KEY [--db FILE]
   noticeboard --help
 
 Commands:
@@ -65,28 +65,32 @@ Options:
 `
 
 const openUsage = `Usage:
-  noticeboard open <address>
+  noticeboard open [--addr ADDR]
 
-Open the board in an app-mode browser window. The address is a host and port,
-for example 127.0.0.1:8080. A full http:// or https:// URL is also accepted.
+Open the board in an app-mode browser window. The address is optional and
+defaults to 127.0.0.1:8080. It is a host and port, for example dell7090:8080,
+or a full http:// or https:// URL.
+
+Options:
+  --addr ADDR  address of the running board (default 127.0.0.1:8080)
 `
 
 const setUsage = `Usage:
-  noticeboard set admin <username> [--db FILE]
-  noticeboard set rates-key <app-id> [--db FILE]
+  noticeboard set admin USERNAME [--db FILE]
+  noticeboard set rates-key RATES_KEY [--db FILE]
 
 Set configuration parameters.
 
 Subcommands:
   admin      Create or replace the administrator account. The password is
              prompted for without echo; it is never taken from the command line.
-  rates-key  Set the Open Exchange Rates app ID. An empty <app-id> clears it.
+  rates-key  Set the Open Exchange Rates app ID. An empty RATES_KEY clears it.
 
 Run 'noticeboard set <subcommand> --help' for subcommand options.
 `
 
 const setAdminUsage = `Usage:
-  noticeboard set admin <username> [--db FILE]
+  noticeboard set admin USERNAME [--db FILE]
 
 Create or replace the administrator account. The password is prompted for
 without echo; it is never taken from the command line.
@@ -96,9 +100,9 @@ Options:
 `
 
 const setRatesKeyUsage = `Usage:
-  noticeboard set rates-key <app-id> [--db FILE]
+  noticeboard set rates-key RATES_KEY [--db FILE]
 
-Set the Open Exchange Rates app ID. An empty <app-id> (for example "")
+Set the Open Exchange Rates app ID. An empty RATES_KEY (for example "")
 clears the stored key.
 
 Options:
@@ -180,19 +184,17 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 
 func runOpen(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("open", flag.ContinueOnError)
+	addr := fs.String("addr", defaultAddr, "address of the running board")
 
 	positional, code, ok := parseCommand(fs, openUsage, args, stdout, stderr)
 	if !ok {
 		return code
 	}
-	switch {
-	case len(positional) == 0:
-		return usageFail(stderr, openUsage, "missing address")
-	case len(positional) > 1:
-		return usageFail(stderr, openUsage, fmt.Sprintf("unexpected argument %q", positional[1]))
+	if len(positional) > 0 {
+		return usageFail(stderr, openUsage, fmt.Sprintf("unexpected argument %q", positional[0]))
 	}
 
-	openWindow(openURL(positional[0]), stdout, stderr)
+	openWindow(openURL(*addr), stdout, stderr)
 	return 0
 }
 
@@ -223,7 +225,7 @@ func runSetAdmin(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case len(positional) == 0:
-		return usageFail(stderr, setAdminUsage, "missing <username>")
+		return usageFail(stderr, setAdminUsage, "missing USERNAME")
 	case len(positional) > 1:
 		return usageFail(stderr, setAdminUsage, fmt.Sprintf("unexpected argument %q", positional[1]))
 	}
@@ -248,7 +250,7 @@ func runSetRatesKey(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case len(positional) == 0:
-		return usageFail(stderr, setRatesKeyUsage, "missing <app-id>")
+		return usageFail(stderr, setRatesKeyUsage, "missing RATES_KEY")
 	case len(positional) > 1:
 		return usageFail(stderr, setRatesKeyUsage, fmt.Sprintf("unexpected argument %q", positional[1]))
 	}

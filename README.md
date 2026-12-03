@@ -12,7 +12,7 @@ A Web application written in Go + HTMX + SQLite to mimic the functionality of th
 - A paginated, searchable administration table for the `timezones` records behind the clocks, with Edit, Delete, and CSV/JSON export.
 - A paginated, searchable administration table for the cached `xrates` records, with Edit, Delete, and CSV/JSON export.
 - Each clock's time zone is chosen from a list of IANA zones, so daylight saving is applied automatically.
-- Desktop mode: `serve --launch` opens the clocks page in a browser app-mode window, and `open <address>` opens a clocks page that is already running.
+- Desktop mode: `serve --launch` opens the clocks page in a browser app-mode window, and `open [--addr ADDR]` opens a clocks page that is already running.
 - A single self-contained binary. Data is kept in one SQLite file, and building needs no C compiler.
 - An audit log of logins and changes made in the administration pages.
 
@@ -43,7 +43,7 @@ Download `noticeboard-<release_tag>-windows-amd64.exe` executable from the [Gith
 ### Create the administrator account
 
 ```sh
-./noticeboard set admin <username>
+./noticeboard set admin USERNAME
 ```
 
 The username must be one or more printable characters with no spaces. The password is requested twice. It is not echoed, and it is never taken from the command line. Running `set admin` replaces the existing account and ends all existing logins.
@@ -51,7 +51,7 @@ The username must be one or more printable characters with no spaces. The passwo
 ### Set the Open Exchange Rates app ID
 
 ```sh
-./noticeboard set rates-key <app-id>
+./noticeboard set rates-key RATES_KEY
 ```
 
 The exchange rates page is updated from <https://openexchangerates.org/>. Use an empty app ID to clear it: `./noticeboard set rates-key ""`.
@@ -62,13 +62,9 @@ The exchange rates page is updated from <https://openexchangerates.org/>. Use an
 ./noticeboard serve
 ```
 
-The server listens on `127.0.0.1:8080` by default. Then open:
+The server listens on `127.0.0.1:8080` by default. Then open the application in a Web browser at `http://127.0.0.1:8080/`. Stop the server with `Ctrl+c`.
 
-- the clocks page at <http://127.0.0.1:8080/clocks>
-- the exchange rates page at <http://127.0.0.1:8080/xrates>
-- the administration pages at <http://127.0.0.1:8080/admin/login>
-
-Stop the server with Ctrl+c.
+Use the `0.0.0.0` "any" IP address to allow other machines on the network to access the server, for example `./noticeboard serve --addr 0.0.0.0:8080`.
 
 ### Desktop app mode
 
@@ -78,14 +74,12 @@ To open the clocks page in a local app-mode browser window:
 ./noticeboard serve --launch
 ```
 
-To open a clocks page that is already running, for example on another host machine:
+If the server is already running, open the desktop app with the `open` command, e.g.
 
 ```sh
-./noticeboard open dell7090:8080
+./noticeboard open                                  # default 127.0.0.1:8080
+./noticeboard open --addr dell7090:8080
 ```
-
-> [!NOTE]
-> Use the `0.0.0.0` "any" address to allow other machines on the network to access the server, for example `./noticeboard serve --addr 0.0.0.0:8080`.
 
 ## CLI
 
@@ -103,16 +97,17 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 
 ### Options
 
-| Command      | Option        | Default             | Purpose                                                                                                                                |
-| ------------ | ------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `serve`      | `--addr ADDR` | `127.0.0.1:8080`    | Listen address. Use a VPN address to reach the board from other machines.                                                              |
-| `serve`      | `--db FILE`   | `./noticeboard.db`  | SQLite database file. It is created if absent.                                                                                         |
-| `serve`      | `--log FILE`  | `./noticeboard.log` | Audit log file.                                                                                                                        |
-| `serve`      | `--launch`    | off                 | Open the board in an app-mode browser window. If the address is already in use, open the board at that address and exit with status 0. |
-| `set admin`  | `--db FILE`   | `./noticeboard.db`  | Database file to create or update.                                                                                                     |
-| `set rates-key` | `--db FILE` | `./noticeboard.db` | Database file holding the Open Exchange Rates app ID. An empty app ID clears the key. |
+| Command         | Option        | Default             | Purpose                                                                                                                                |
+| --------------- | ------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `serve`         | `--addr ADDR` | `127.0.0.1:8080`    | Listen address. Use a VPN address to reach the board from other machines.                                                              |
+| `serve`         | `--db FILE`   | `./noticeboard.db`  | SQLite database file. It is created if absent.                                                                                         |
+| `serve`         | `--log FILE`  | `./noticeboard.log` | Audit log file.                                                                                                                        |
+| `serve`         | `--launch`    | off                 | Open the board in an app-mode browser window. If the address is already in use, open the board at that address and exit with status 0. |
+| `open`          | `--addr ADDR` | `127.0.0.1:8080` | Address of the running board. A host and port or a full URL. |
+| `set admin`     | `--db FILE`   | `./noticeboard.db`  | Database file to create or update.                                                                                                     |
+| `set rates-key` | `--db FILE`   | `./noticeboard.db`  | Database file holding the Open Exchange Rates app ID. An empty app ID clears the key.                                                  |
 
-`open` takes the target address as an argument and has no options.
+`open` takes no positional arguments; `--addr` defaults to `127.0.0.1:8080`.
 
 ## Routes
 

@@ -105,7 +105,7 @@ func TestLoginPageHintOnlyWithoutAdmin(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 
 	body := serve(h, httptest.NewRequest(http.MethodGet, "/admin/login", nil)).Body.String()
-	if !strings.Contains(body, "noticeboard set admin &lt;username&gt;") {
+	if !strings.Contains(body, "noticeboard set admin USERNAME") {
 		t.Errorf("hint missing with no admin:\n%s", body)
 	}
 

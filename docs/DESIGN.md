@@ -26,7 +26,7 @@ Reference mock-up: [`docs/time-display.png`](time-display.png)
   - the clock display settings (title, colours, refresh interval), the exchange-rate settings, and the table page size;
   - the `timezones` and `xrates` tables through a paginated explorer with their raw columns, Edit and Delete per row, built on a generic table layer (section 5.3).
 - Scheduled exchange rate updates and an Update Now action on the dashboard.
-- Run as a web server, or as a desktop-style app window with `serve --launch`; `open <address>` opens an already-running clocks page without starting a server.
+- Run as a web server, or as a desktop-style app window with `serve --launch`; `open [--addr ADDR]` opens an already-running clocks page without starting a server.
 
 **Out of scope (for now)**
 
@@ -53,7 +53,7 @@ A single Go binary using only the standard library for HTTP and `database/sql` f
 
 ```
 noticeboard/
-├── main.go                 # subcommands: serve [--addr --db --log --launch], open <address>, set admin/rates-key [--db]; --help
+├── main.go                 # subcommands: serve [--addr --db --log --launch], open [--addr], set admin/rates-key [--db]; --help
 ├── launch.go               # desktop mode: browser app-mode
 ├── assets.go               # go:embed for templates/ and static/
 ├── internal/
@@ -224,7 +224,7 @@ A cache of the latest Open Exchange Rates data. The updater clears the table and
 - The operator creates or replaces it from the command line:
 
   ```
-  noticeboard set admin <username>
+  noticeboard set admin USERNAME
   ```
 
   The username is the login identifier, and the operator chooses it. A valid username is a string of printable characters with no white space: one or more characters, each one printable, and none of them a space, tab, line break or other white-space character. Non-ASCII letters are allowed, and so is an email address such as `joe@example.com`. Surrounding white space is trimmed, and the username is lower-cased, before it is stored. The login form normalises input the same way, so usernames are not case-sensitive. `set admin` rejects an invalid username before it asks for the password.
@@ -407,10 +407,10 @@ The clocks and exchange rates pages are configured from the admin dashboard. The
 | `serve --db`            | `./noticeboard.db`  | SQLite file; created and migrated on start                                                        |
 | `serve --log`           | `./noticeboard.log` | Audit log file (section 4.4)                                                                      |
 | `serve --launch`        | off                 | Open the board in an app-mode window (section 9)                                                  |
-| `open <address>`        | —                   | Open an already-running board in an app-mode window; does not start a server (section 9)          |
-| `set admin <username>`  | —                   | Create or replace the admin account; prompts for password (section 4.1)                           |
+| `open --addr ADDR`   | `127.0.0.1:8080`    | Open an already-running board in an app-mode window; does not start a server (section 9)          |
+| `set admin USERNAME`    | —                   | Create or replace the admin account; prompts for password (section 4.1)                           |
 | `set admin --db`        | `./noticeboard.db`  | Same file as `serve --db`; created and migrated if absent                                         |
-| `set rates-key <app-id>`| —                   | Set the Open Exchange Rates app ID; an empty value clears it                                      |
+| `set rates-key RATES_KEY`  | —                   | Set the Open Exchange Rates app ID; an empty value clears it                                      |
 | `set rates-key --db`    | `./noticeboard.db`  | Same file as `serve --db`                                                                          |
 
 **Usage and exit codes**
@@ -427,7 +427,7 @@ The clocks and exchange rates pages are configured from the admin dashboard. The
 ## 9. Desktop mode
 
 - `noticeboard serve --launch` starts the HTTP server, and once it is listening, opens `/clocks` (the clocks page) in a browser app-mode window.
-- `noticeboard open <address>` opens an already-running clocks page at that address in a browser app-mode window. It does not start a server. The address is a host and port, or a full URL.
+- `noticeboard open [--addr ADDR]` opens an already-running clocks page in a browser app-mode window. It does not start a server. The address is optional and defaults to `127.0.0.1:8080`; it is a host and port, or a full URL.
 - The launcher tries, in order, Edge or Chrome in app mode on Windows; Chrome, Chromium, Brave or `xdg-open` on Linux; and Chrome or `open` on macOS.
 - It requires no webview library. The launcher is plain Go, and the binary needs no CGO (section 2).
 
@@ -438,7 +438,7 @@ The clocks and exchange rates pages are configured from the admin dashboard. The
 - Chromium-family browsers are given a dedicated profile directory under the OS temporary directory, so app mode opens even when that browser is already running.
 - If no browser is found, the URL is printed to stdout; `serve` keeps running. On Windows the search is for Edge or Chrome, on PATH or at their standard install locations, and there is no fallback to the default browser.
 - The window opens only after the server is listening. A listen failure other than an address already in use exits with status 1 and no window opens.
-- An address whose host is unspecified (`0.0.0.0` or `::`) is opened as `127.0.0.1`.
+- An unspecified server address defaults to `127.0.0.1`.
 - If the listen address is in use, `serve` exits with status 1 and no window opens, unless `--launch` is given. With `--launch`, a message is printed and the clocks page is opened in a browser window, and the command exits with status 0. The address is assumed to be a running noticeboard. The command does not check this.
 
 ## 10. Build, run and tasks
@@ -493,7 +493,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 6. **Admin authentication:** `set admin` command with bcrypt and username validation and normalisation; login against `admins` with the dummy-hash comparison; `sessions` rows and cookie handling; HTMX forms and `HX-Redirect`; middleware; logout; `HX-Request` check; login hint when no admin exists; `internal/auditlog` and request logging; tests against a temporary database.
 7. **Clock management:** `internal/zones` repository and validation; list, add, edit, enable/disable, move, delete with `hx-confirm`; uniqueness, the nine-enabled limit, and validation messages.
 8. **Settings UI:** form with colour pickers, number inputs and validation messages.
-9. **Desktop mode:** `serve --launch` and `open <address>`.
+9. **Desktop mode:** `serve --launch` and `open [--addr ADDR]`.
 10. **Polish:** test IDs, README run instructions (including the PocketBase reference, which is now wrong), mise tasks, the DSEG7 side-by-side check.
 11. **Exchange rates:** `internal/xrates` fetch, cache and scheduler; `settings` exchange-rate fields; `set rates-key`; the dashboard fieldset and Update Now; the public `/xrates` page; and the `/admin/tables/xrates` adapter.
 
@@ -505,7 +505,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Database                    | SQLite via `database/sql` and `modernc.org/sqlite` (pure Go, no CGO); file `./noticeboard.db`, rollback journal (WAL disabled), 5 s busy timeout           |
 | Schema migrations           | Embedded SQL files, each in a transaction, applied in order; version in `PRAGMA user_version`; forward-only; newer database refused                        |
 | Time zone data              | Embedded with `time/tzdata`                                                                                                                                |
-| Admin account               | Single row in `admins`; no seeded account; created with `noticeboard set admin <username>`, which creates the database if absent and deletes all sessions |
+| Admin account               | Single row in `admins`; no seeded account; created with `noticeboard set admin USERNAME`, which creates the database if absent and deletes all sessions |
 | Login identifier            | Admin username: one or more printable characters with no white space; trimmed and lower-cased; not case-sensitive                                          |
 | Password storage            | bcrypt, `DefaultCost` (`golang.org/x/crypto/bcrypt`); non-empty, at most 72 bytes                                                                          |
 | Admin password entry        | Interactive no-echo prompt, entered twice (`golang.org/x/term`); never a command-line argument                                                             |
@@ -534,7 +534,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Table page size             | `settings.table_page_size`, 5–100, default 20, set on the dashboard; the count and rows are read in one transaction (section 3.2)                           |
 | Stale table record          | 404 with the refreshed grid and a message; swapped because the response is `text/html`                                                                      |
 | CLI                         | `--help` exits 0; usage errors exit 2; runtime errors exit 1                                                                                               |
-| Desktop mode                | Browser app-mode via `serve --launch` or `open <address>`; no webview library; `serve` runs until Ctrl-C/SIGTERM                                           |
+| Desktop mode                | Browser app-mode via `serve --launch` or `open [--addr ADDR]`; no webview library; `serve` runs until Ctrl-C/SIGTERM                                           |
 | Font                        | DSEG7 Classic Bold, self-hosted WOFF2, OFL                                                                                                                 |
 | Exchange rates              | `xrates` cache from Open Exchange Rates `latest.json`; `updated_at` is the fetch time; rows are replaced only after a successful fetch                     |
 | Exchange rate settings      | `settings.base_currency`, `currency_codes`, `xrates_schedule`; app ID in `settings.rates_key`, set with `set rates-key`                                      |

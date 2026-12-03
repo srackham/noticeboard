@@ -28,7 +28,7 @@
   <button type="submit">Log in</button>
   <a class="button" href="/clocks" data-testid="login-cancel">Cancel</a>
   {{if .NoAdmin}}<p class="hint" data-testid="admin-hint">No administrator account exists yet. Create one from the command line:
-    <code>noticeboard set admin &lt;username&gt;</code></p>{{end}}
+    <code>noticeboard set admin USERNAME</code></p>{{end}}
 </form>
 {{end}}
 
@@ -183,7 +183,7 @@
       {{with index .Errors "xrates_schedule"}}<p class="field-error" data-testid="error-xrates_schedule">{{.}}</p>{{end}}
     </div>
 
-    {{if not .HasRatesKey}}<p class="hint" data-testid="rates-key-hint">No Open Exchange Rates app ID is set. Run <code>noticeboard set rates-key &lt;app-id&gt;</code>.</p>{{end}}
+    {{if not .HasRatesKey}}<p class="hint" data-testid="rates-key-hint">No Open Exchange Rates app ID is set. Run <code>noticeboard set rates-key RATES_KEY</code>.</p>{{end}}
   </fieldset>
 
   <fieldset class="settings-group colour-fields">

@@ -167,3 +167,27 @@ func TestSetRatesKeyRejectsBadInput(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenHelpAndUsage(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"open", "--help"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("open --help exited %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "noticeboard open [--addr ADDR]") {
+		t.Errorf("open usage = %q", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"open", "extra"}, &stdout, &stderr); code != 2 {
+		t.Errorf("open extra exited %d, want 2", code)
+	}
+	if !strings.Contains(stderr.String(), `unexpected argument "extra"`) {
+		t.Errorf("open extra error = %q", stderr.String())
+	}
+
+	stderr.Reset()
+	if code := run([]string{"open", "--addr"}, &stdout, &stderr); code != 2 {
+		t.Errorf("open --addr without a value exited %d, want 2", code)
+	}
+}

@@ -11,7 +11,7 @@ var (
 	// ErrNotFound means no rate has the given ID.
 	ErrNotFound = errors.New("exchange rate not found")
 	// ErrNoAppID means no Open Exchange Rates app ID is configured.
-	ErrNoAppID = errors.New("no Open Exchange Rates app ID is set; run: noticeboard set rates-key <app-id>")
+	ErrNoAppID = errors.New("no Open Exchange Rates app ID is set; run: noticeboard set rates-key RATES_KEY")
 	// ErrBusy means an update is already in progress.
 	ErrBusy = errors.New("an exchange rate update is already in progress")
 )

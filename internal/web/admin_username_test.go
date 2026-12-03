@@ -31,7 +31,7 @@ func TestHintShowsUsernameCommand(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
 	body := serve(h, httptest.NewRequest(http.MethodGet, "/admin/login", nil)).Body.String()
-	if !strings.Contains(body, "noticeboard set admin &lt;username&gt;") {
+	if !strings.Contains(body, "noticeboard set admin USERNAME") {
 		t.Errorf("hint does not name the username command:\n%s", body)
 	}
 }

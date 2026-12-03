@@ -1,7 +1,7 @@
 package main
 
-// Desktop mode (DESIGN.md section 9): serve --launch and open <address> open the
-// clocks page in a browser app-mode window.
+// Desktop mode (DESIGN.md section 9): serve --launch and open [--addr ADDR]
+// open the clocks page in a browser app-mode window.
 // It is plain Go, so the binary needs no webview library and no CGO.
 
 import (
