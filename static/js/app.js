@@ -99,6 +99,14 @@
   // region ID; without a value it means the dashboard's clock form.
   document.body.addEventListener("click", function (evt) {
     var target = evt.target;
+    var back = target && target.closest && target.closest("[data-history-back]");
+    if (back) {
+      if (window.history.length > 1) {
+        evt.preventDefault();
+        window.history.back();
+      }
+      return;
+    }
     var trigger = target && target.closest && target.closest("[data-clear-form]");
     if (trigger) {
       var id = trigger.getAttribute("data-clear-form") || "clock-form";
