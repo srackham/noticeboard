@@ -221,8 +221,8 @@ func TestAdminLoginInBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the admin menu: %v", err)
 	}
-	if menu != "Administration" {
-		t.Errorf("menu item = %q, want %q", menu, "Administration")
+	if menu != "Settings" {
+		t.Errorf("menu item = %q, want %q", menu, "Settings")
 	}
 	if n := countRows(t, sqlDB, "sessions"); n != 1 {
 		t.Errorf("sessions rows = %d, want 1", n)
@@ -612,7 +612,7 @@ func TestAdminMenuNavigationInBrowser(t *testing.T) {
 
 	if _, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
 		`document.querySelector('[data-testid="menu-administration"]').click(), true`)); err != nil {
-		t.Fatalf("click the Administration menu item: %v", err)
+		t.Fatalf("click the Settings menu item: %v", err)
 	}
 	if err := waitFor(ctx, `location.pathname === "/admin" &&
 		document.querySelector('#settings-form') !== null`); err != nil {
@@ -620,7 +620,7 @@ func TestAdminMenuNavigationInBrowser(t *testing.T) {
 	}
 	if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
 		`document.querySelector('[data-testid="menu-administration"]').getAttribute("aria-current") === "page"`)); err != nil || !ok {
-		t.Errorf("the Administration item is not marked current (%v)", err)
+		t.Errorf("the Settings item is not marked current (%v)", err)
 	}
 }
 

@@ -86,7 +86,7 @@ func TestXratesStatusUpdatesInBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse updated_at: %v", err)
 	}
-	want := fmt.Sprintf("Updated at: %d:%02d %s",
+	want := fmt.Sprintf("Rates updated at: %d:%02d %s",
 		updated.Local().Hour(), updated.Local().Minute(), updated.Local().Format("02-Jan-2006"))
 	if err := waitFor(ctx, fmt.Sprintf(
 		`document.getElementById("xrates-updated").textContent.trim() === %q`, want)); err != nil {

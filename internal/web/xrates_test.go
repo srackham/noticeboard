@@ -110,7 +110,7 @@ func TestXratesPagePollsAndUpdatesStatus(t *testing.T) {
 		`<script src="/static/js/htmx.min.js" defer></script>`,
 		`hx-get="/xrates" hx-trigger="every 60s" hx-swap="outerHTML"`,
 		`id="xrates-updated"`,
-		`Updated at:`,
+		`Rates updated at:`,
 	} {
 		if !strings.Contains(fullBody, want) {
 			t.Errorf("full xrates page missing %q:\n%s", want, fullBody)
@@ -135,7 +135,7 @@ func TestXratesPagePollsAndUpdatesStatus(t *testing.T) {
 		`hx-get="/xrates" hx-trigger="every 60s" hx-swap="outerHTML"`,
 		`id="xrates-updated"`,
 		`hx-swap-oob="true"`,
-		`Updated at:`,
+		`Rates updated at:`,
 	} {
 		if !strings.Contains(fragment, want) {
 			t.Errorf("xrates fragment missing %q:\n%s", want, fragment)

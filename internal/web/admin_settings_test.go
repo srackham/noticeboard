@@ -65,8 +65,9 @@ func TestDashboardShowsSettingsForm(t *testing.T) {
 		`data-testid="menu-timezones"`,
 		`data-testid="menu-xrates"`,
 		`data-testid="menu-xrates-table"`,
+		`data-testid="menu-applications"`,
 		`data-testid="menu-administration"`,
-		`aria-current="page">Administration</a>`,
+		`aria-current="page">Settings</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dashboard missing %q", want)
@@ -231,7 +232,7 @@ func TestAdminMenuOrder(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	want := []string{"Administration", "Clocks", "Exchange Rates", "Tables", "timezones", "xrates", "Log out"}
+	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "timezones", "xrates", "Settings", "Log out"}
 	for _, page := range []string{"/admin", timezonesPath} {
 		body := tableFullPage(t, h, c, page)
 		got := menuLinks(t, body)

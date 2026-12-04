@@ -32,11 +32,11 @@
 {{end}}
 
 {{define "xrates-status"}}
-<span id="xrates-updated" class="xrates-updated" data-testid="xrates-updated"{{if not .UpdatedAt}} hidden{{end}}>Updated at: {{.UpdatedAt}}</span>
+<span id="xrates-updated" class="xrates-updated" data-testid="xrates-updated"{{if not .UpdatedAt}} hidden{{end}}>Rates updated at: {{.UpdatedAt}}</span>
 {{end}}
 
 {{define "xrates-status-oob"}}
-<span id="xrates-updated" class="xrates-updated" data-testid="xrates-updated" hx-swap-oob="true"{{if not .UpdatedAt}} hidden{{end}}>Updated at: {{.UpdatedAt}}</span>
+<span id="xrates-updated" class="xrates-updated" data-testid="xrates-updated" hx-swap-oob="true"{{if not .UpdatedAt}} hidden{{end}}>Rates updated at: {{.UpdatedAt}}</span>
 {{end}}
 
 {{define "xrates-page"}}<!DOCTYPE html>
@@ -51,7 +51,7 @@
 <body>
   {{template "xrates" .}}
   <div class="xrates-footer">
-    <a href="/admin" class="admin-link" data-testid="admin-link">ADMIN</a>
+    <a href="/admin" class="admin-link" data-testid="admin-link">Settings</a>
     {{template "xrates-status" .}}
   </div>
 </body>
