@@ -76,7 +76,7 @@ func TestTablePageShowsRawColumns(t *testing.T) {
 		t.Errorf("rows = %d, want 9", n)
 	}
 	// The seed's first row is shown with its raw values.
-	row := `<td>1</td><td>UTC</td><td>UTC</td><td>1</td><td>1</td>`
+	row := `<td>1</td><td>UTC</td><td>UTC</td><td>1</td><td>10</td>`
 	if !strings.Contains(body, row) {
 		t.Errorf("raw UTC row %q missing:\n%s", row, body)
 	}
@@ -193,7 +193,7 @@ func TestTableNewFormDefaults(t *testing.T) {
 		`name="label"`,
 		`name="zone"`,
 		`name="enabled" type="text" value="1"`,
-		`name="sort" type="text" value="10"`,
+		`name="sort" type="text" value="91"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("new form missing %q:\n%s", want, body)
@@ -239,7 +239,7 @@ func TestTableCreateShowsLastPage(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	setPageSize(t, h, c, "5")
 
-	form := url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"42"}}
+	form := url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"99"}}
 	body := serve(h, adminRequest(http.MethodPost, timezonesPath, form, c)).Body.String()
 	if !strings.Contains(body, "Page 2 of 2") || !strings.Contains(body, "Honolulu") {
 		t.Errorf("create should show the last page with the new record:\n%s", body)
@@ -265,7 +265,7 @@ func TestTableCreateValidation(t *testing.T) {
 		},
 		{
 			name:     "clashing sort",
-			form:     url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"1"}},
+			form:     url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"10"}},
 			wantText: "That sort value is already used by another clock.",
 		},
 		{
@@ -331,7 +331,7 @@ func TestTableEditFormShowsAllEditableFields(t *testing.T) {
 		`value="Melbourne/Sydney"`,
 		`<option value="Australia/Sydney" selected>Australia/Sydney</option>`,
 		`name="enabled" type="text" value="1"`,
-		`name="sort" type="text" value="4"`,
+		`name="sort" type="text" value="40"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("edit form missing %q:\n%s", want, body)
@@ -389,7 +389,7 @@ func TestTableUpdateValidation(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	id := clockID(t, sqlDB, "Asia/Kolkata")
 
-	form := url.Values{"label": {"Delhi"}, "zone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"2"}}
+	form := url.Values{"label": {"Delhi"}, "zone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"20"}}
 	rec := serve(h, adminRequest(http.MethodPost, timezonesPath+"/"+id+"?page=1", form, c))
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422", rec.Code)

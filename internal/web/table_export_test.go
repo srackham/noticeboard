@@ -75,7 +75,7 @@ func TestTableExportCSV(t *testing.T) {
 	if !slices.Equal(rows[0], header) {
 		t.Errorf("CSV header = %v, want %v", rows[0], header)
 	}
-	if !slices.Equal(rows[1], []string{"1", "UTC", "UTC", "1", "1"}) {
+	if !slices.Equal(rows[1], []string{"1", "UTC", "UTC", "1", "10"}) {
 		t.Errorf("first CSV row = %v, want the UTC clock", rows[1])
 	}
 
@@ -120,7 +120,7 @@ func TestTableExportJSON(t *testing.T) {
 	if len(records) != 9 {
 		t.Fatalf("JSON records = %d, want 9", len(records))
 	}
-	want := map[string]string{"id": "1", "label": "UTC", "zone": "UTC", "enabled": "1", "sort": "1"}
+	want := map[string]string{"id": "1", "label": "UTC", "zone": "UTC", "enabled": "1", "sort": "10"}
 	for key, value := range want {
 		if records[0][key] != value {
 			t.Errorf("first JSON record[%s] = %q, want %q", key, records[0][key], value)

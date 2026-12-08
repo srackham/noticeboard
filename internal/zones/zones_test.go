@@ -128,8 +128,8 @@ func TestCreateAddsClockAtEndWhenRoomAvailable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	if z.Label != "Harbour" || z.Zone != "Asia/Tokyo" || !z.Enabled || z.Sort != 10 {
-		t.Errorf("Create = %+v, want trimmed, enabled, sort 10", z)
+	if z.Label != "Harbour" || z.Zone != "Asia/Tokyo" || !z.Enabled || z.Sort != 91 {
+		t.Errorf("Create = %+v, want trimmed, enabled, sort 91", z)
 	}
 }
 
@@ -322,8 +322,8 @@ func TestNextSort(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NextSort: %v", err)
 	}
-	if next != 10 {
-		t.Errorf("NextSort = %d, want 10", next)
+	if next != 91 {
+		t.Errorf("NextSort = %d, want 91", next)
 	}
 }
 
@@ -340,7 +340,7 @@ func TestCreateWithExplicitValues(t *testing.T) {
 	}
 
 	// A sort value in use by another clock is refused.
-	_, err = CreateWith(ctx, sqlDB, Values{Label: "Suva", Zone: "Pacific/Fiji", Enabled: false, Sort: 1})
+	_, err = CreateWith(ctx, sqlDB, Values{Label: "Suva", Zone: "Pacific/Fiji", Enabled: false, Sort: 10})
 	if fields := errorFields(t, err); len(fields) != 1 || fields[0] != FieldSort {
 		t.Errorf("clashing sort fields = %v, want [sort]", fields)
 	}
@@ -375,7 +375,7 @@ func TestUpdateWithExplicitValues(t *testing.T) {
 	}
 
 	// A sort value in use is refused.
-	_, err = UpdateWith(ctx, sqlDB, id, Values{Label: "Delhi", Zone: "Asia/Kolkata", Enabled: true, Sort: 2})
+	_, err = UpdateWith(ctx, sqlDB, id, Values{Label: "Delhi", Zone: "Asia/Kolkata", Enabled: true, Sort: 20})
 	if fields := errorFields(t, err); len(fields) != 1 || fields[0] != FieldSort {
 		t.Errorf("clashing sort fields = %v, want [sort]", fields)
 	}

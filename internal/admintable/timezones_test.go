@@ -74,8 +74,8 @@ func TestTimezonesDefaults(t *testing.T) {
 	if values["enabled"] != "1" {
 		t.Errorf("default enabled = %q, want 1", values["enabled"])
 	}
-	if values["sort"] != "10" {
-		t.Errorf("default sort = %q, want 10 (after the nine seed clocks)", values["sort"])
+	if values["sort"] != "91" {
+		t.Errorf("default sort = %q, want 91 (after the nine seed clocks)", values["sort"])
 	}
 }
 
@@ -93,7 +93,7 @@ func TestTimezonesListShowsRawColumns(t *testing.T) {
 		t.Fatalf("rows = %d, want 4", len(p.Rows))
 	}
 	utc := rowByCell(t, p, "UTC")
-	want := []string{"1", "UTC", "UTC", "1", "1"}
+	want := []string{"1", "UTC", "UTC", "1", "10"}
 	for i := range want {
 		if utc.Cells[i] != want[i] {
 			t.Errorf("UTC cells = %v, want %v", utc.Cells, want)
@@ -120,7 +120,7 @@ func TestTimezonesListSearch(t *testing.T) {
 	if p.Total != 3 || len(p.Rows) != 3 {
 		t.Fatalf("search Asia = %d rows, total %d; want 3", len(p.Rows), p.Total)
 	}
-	want := []string{"3", "India", "Asia/Kolkata", "1", "3"}
+	want := []string{"3", "India", "Asia/Kolkata", "1", "30"}
 	for i := range want {
 		if p.Rows[0].Cells[i] != want[i] {
 			t.Errorf("first match cells = %v, want %v", p.Rows[0].Cells, want)
@@ -149,7 +149,7 @@ func TestTimezonesLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	want := Values{"label": "UTC", "zone": "UTC", "enabled": "1", "sort": "1"}
+	want := Values{"label": "UTC", "zone": "UTC", "enabled": "1", "sort": "10"}
 	for name, v := range want {
 		if values[name] != v {
 			t.Errorf("Load[%s] = %q, want %q", name, values[name], v)
@@ -191,7 +191,7 @@ func TestTimezonesCreateAndUpdate(t *testing.T) {
 		t.Fatalf("disable UTC: %v", err)
 	}
 	honolulu := rowByCell(t, p, "Honolulu")
-	edit := Values{"label": "Hawaii", "zone": "Pacific/Honolulu", "enabled": "1", "sort": "50"}
+	edit := Values{"label": "Hawaii", "zone": "Pacific/Honolulu", "enabled": "1", "sort": "95"}
 	if err := tbl.Update(ctx, honolulu.ID, edit); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
@@ -201,8 +201,8 @@ func TestTimezonesCreateAndUpdate(t *testing.T) {
 		Scan(&label, &enabled, &sort); err != nil {
 		t.Fatalf("read updated clock: %v", err)
 	}
-	if label != "Hawaii" || !enabled || sort != 50 {
-		t.Errorf("updated clock = %q, enabled %v, sort %d; want Hawaii, enabled, 50", label, enabled, sort)
+	if label != "Hawaii" || !enabled || sort != 95 {
+		t.Errorf("updated clock = %q, enabled %v, sort %d; want Hawaii, enabled, 95", label, enabled, sort)
 	}
 
 	if err := tbl.Delete(ctx, honolulu.ID); err != nil {
@@ -237,7 +237,7 @@ func TestTimezonesCreateValidation(t *testing.T) {
 		},
 		{
 			name:      "duplicate sort",
-			values:    Values{"label": "Honolulu", "zone": "Pacific/Honolulu", "enabled": "0", "sort": "1"},
+			values:    Values{"label": "Honolulu", "zone": "Pacific/Honolulu", "enabled": "0", "sort": "10"},
 			wantField: "sort",
 			wantText:  "already used",
 		},
@@ -286,7 +286,7 @@ func TestTimezonesUpdateValidation(t *testing.T) {
 	india := rowByCell(t, p, "India")
 
 	// A sort value in use by another clock is refused.
-	err = tbl.Update(ctx, india.ID, Values{"label": "India", "zone": "Asia/Kolkata", "enabled": "1", "sort": "2"})
+	err = tbl.Update(ctx, india.ID, Values{"label": "India", "zone": "Asia/Kolkata", "enabled": "1", "sort": "20"})
 	fieldErrs, ok := err.(FieldErrors)
 	if !ok || !strings.Contains(fieldErrs["sort"], "already used") {
 		t.Errorf("clashing sort = %v, want a sort field error", err)
