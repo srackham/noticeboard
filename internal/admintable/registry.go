@@ -6,7 +6,7 @@ import "database/sql"
 // means adding it here and writing its adapter.
 func All(db *sql.DB) []Table {
 	return []Table{
-		NewTimezones(db),
+		NewClocks(db),
 		NewXrates(db),
 		NewShips(db),
 	}

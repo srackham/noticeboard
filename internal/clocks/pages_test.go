@@ -1,4 +1,4 @@
-package zones
+package clocks
 
 import (
 	"database/sql"
@@ -31,16 +31,16 @@ func TestListPage(t *testing.T) {
 	if first.Number != 1 || first.Pages != 3 || first.Total != 9 {
 		t.Errorf("page = %+v, want page 1 of 3, total 9", first)
 	}
-	if len(first.Zones) != 4 || first.Zones[0].Label != "UTC" {
-		t.Errorf("first page zones = %v, want four rows starting with UTC", first.Zones)
+	if len(first.Clocks) != 4 || first.Clocks[0].Label != "UTC" {
+		t.Errorf("first page clocks = %v, want four rows starting with UTC", first.Clocks)
 	}
 
 	last, err := ListPage(ctx, sqlDB, 3, 4, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage page 3: %v", err)
 	}
-	if len(last.Zones) != 1 || last.Zones[0].Label != "Ukraine" {
-		t.Errorf("last page = %v, want the single Ukraine row", last.Zones)
+	if len(last.Clocks) != 1 || last.Clocks[0].Label != "Ukraine" {
+		t.Errorf("last page = %v, want the single Ukraine row", last.Clocks)
 	}
 
 	// A page past the end is clamped, and the page shown is returned.
@@ -48,34 +48,34 @@ func TestListPage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPage page 99: %v", err)
 	}
-	if over.Number != 3 || len(over.Zones) != 1 {
+	if over.Number != 3 || len(over.Clocks) != 1 {
 		t.Errorf("clamped page = %+v, want the last page", over)
 	}
 
 	// Disabled clocks are counted and listed.
-	z := first.Zones[1]
-	if _, err := UpdateWith(ctx, sqlDB, z.ID, Values{Label: z.Label, Zone: z.Zone, Enabled: false, Sort: z.Sort}); err != nil {
+	c := first.Clocks[1]
+	if _, err := UpdateWith(ctx, sqlDB, c.ID, Values{Label: c.Label, Timezone: c.Timezone, Enabled: false, Sort: c.Sort}); err != nil {
 		t.Fatalf("disable a clock: %v", err)
 	}
 	p, err := ListPage(ctx, sqlDB, 1, 4, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
-	if p.Total != 9 || len(p.Zones) != 4 || p.Zones[1].Enabled {
+	if p.Total != 9 || len(p.Clocks) != 4 || p.Clocks[1].Enabled {
 		t.Errorf("page with a disabled clock = %+v", p)
 	}
 }
 
 func TestListPageEmpty(t *testing.T) {
 	sqlDB := openPagesDB(t)
-	if _, err := sqlDB.Exec(`DELETE FROM timezones`); err != nil {
+	if _, err := sqlDB.Exec(`DELETE FROM clocks`); err != nil {
 		t.Fatalf("delete clocks: %v", err)
 	}
 	p, err := ListPage(t.Context(), sqlDB, 5, 20, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
-	if p.Number != 1 || p.Pages != 1 || p.Total != 0 || len(p.Zones) != 0 {
+	if p.Number != 1 || p.Pages != 1 || p.Total != 0 || len(p.Clocks) != 0 {
 		t.Errorf("empty table = %+v, want page 1 of 1 with no rows", p)
 	}
 }
@@ -85,18 +85,18 @@ func TestListPageFollowsSortOrder(t *testing.T) {
 	ctx := t.Context()
 
 	var id int64
-	if err := sqlDB.QueryRow(`SELECT id FROM timezones WHERE zone = 'UTC'`).Scan(&id); err != nil {
+	if err := sqlDB.QueryRow(`SELECT id FROM clocks WHERE timezone = 'UTC'`).Scan(&id); err != nil {
 		t.Fatalf("find UTC: %v", err)
 	}
-	if _, err := UpdateWith(ctx, sqlDB, id, Values{Label: "UTC", Zone: "UTC", Enabled: true, Sort: 25}); err != nil {
+	if _, err := UpdateWith(ctx, sqlDB, id, Values{Label: "UTC", Timezone: "UTC", Enabled: true, Sort: 25}); err != nil {
 		t.Fatalf("set UTC's sort: %v", err)
 	}
 	p, err := ListPage(ctx, sqlDB, 1, 2, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
-	if len(p.Zones) != 2 || p.Zones[0].Zone != "Pacific/Auckland" || p.Zones[1].Zone != "UTC" {
-		t.Errorf("order = %v, want the moved clock second", p.Zones)
+	if len(p.Clocks) != 2 || p.Clocks[0].Timezone != "Pacific/Auckland" || p.Clocks[1].Timezone != "UTC" {
+		t.Errorf("order = %v, want the moved clock second", p.Clocks)
 	}
 }
 
@@ -104,15 +104,15 @@ func TestListPageSearch(t *testing.T) {
 	sqlDB := openPagesDB(t)
 	ctx := t.Context()
 
-	// Matches the zone of India, China and the Philippines.
+	// Matches the time zone of India, China and the Philippines.
 	p, err := ListPage(ctx, sqlDB, 1, 20, "Asia", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
-	if p.Total != 3 || len(p.Zones) != 3 || p.Pages != 1 {
-		t.Errorf("search Asia = %d rows, total %d, pages %d; want 3, 3, 1", len(p.Zones), p.Total, p.Pages)
+	if p.Total != 3 || len(p.Clocks) != 3 || p.Pages != 1 {
+		t.Errorf("search Asia = %d rows, total %d, pages %d; want 3, 3, 1", len(p.Clocks), p.Total, p.Pages)
 	}
-	if got := labelsOf(p.Zones); strings.Join(got, "|") != "India|China|Philippines" {
+	if got := labelsOf(p.Clocks); strings.Join(got, "|") != "India|China|Philippines" {
 		t.Errorf("search Asia labels = %v", got)
 	}
 
@@ -130,8 +130,8 @@ func TestListPageSearch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
-	if byID.Total != 1 || byID.Zones[0].Label != "UTC" {
-		t.Errorf("search UTC = %v, want the UTC clock only", byID.Zones)
+	if byID.Total != 1 || byID.Clocks[0].Label != "UTC" {
+		t.Errorf("search UTC = %v, want the UTC clock only", byID.Clocks)
 	}
 
 	// A blank search keeps every clock.
@@ -159,7 +159,7 @@ func TestListPageSearch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
-	if none.Total != 0 || none.Number != 1 || none.Pages != 1 || len(none.Zones) != 0 {
+	if none.Total != 0 || none.Number != 1 || none.Pages != 1 || len(none.Clocks) != 0 {
 		t.Errorf("no match = %+v, want page 1 of 1 with no rows", none)
 	}
 }
@@ -192,10 +192,10 @@ func TestListPageOrdersByColumn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
-	if got := desc.Zones[0].Label; got != "Ukraine" {
+	if got := desc.Clocks[0].Label; got != "Ukraine" {
 		t.Errorf("label descending starts at %q, want Ukraine", got)
 	}
-	if got := desc.Zones[len(desc.Zones)-1].Label; got != "Canada" {
+	if got := desc.Clocks[len(desc.Clocks)-1].Label; got != "Canada" {
 		t.Errorf("label descending ends at %q, want Canada", got)
 	}
 
@@ -203,7 +203,7 @@ func TestListPageOrdersByColumn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPage page 2: %v", err)
 	}
-	if len(second.Zones) != 4 || second.Zones[0].Label != "New Zealand" {
-		t.Errorf("label ascending page 2 = %v, want it to start at New Zealand", second.Zones)
+	if len(second.Clocks) != 4 || second.Clocks[0].Label != "New Zealand" {
+		t.Errorf("label ascending page 2 = %v, want it to start at New Zealand", second.Clocks)
 	}
 }

@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"noticeboard/internal/clock"
+	"noticeboard/internal/clocks"
 	"noticeboard/internal/settings"
-	"noticeboard/internal/zones"
 )
 
-// unknownTime is shown for a clock whose zone cannot be loaded.
+// unknownTime is shown for a clock whose time zone cannot be loaded.
 const unknownTime = "--:--"
 
 // clocksView is the data for the clocks page templates.
@@ -27,11 +27,11 @@ type clocksView struct {
 
 // clockView is one tile.
 type clockView struct {
-	Label string
-	Zone  string
-	Class string // clock.ClassUTC or clock.ClassClock
-	UTC   bool
-	Time  string // HH:MM
+	Label    string
+	Timezone string
+	Class    string // clock.ClassUTC or clock.ClassClock
+	UTC      bool
+	Time     string // HH:MM
 }
 
 // handleRootRedirect sends the root path to the clocks page's canonical URL.
@@ -69,7 +69,7 @@ func (s *Server) loadClocksPage(ctx context.Context) (clocksView, error) {
 	if err != nil {
 		return clocksView{}, err
 	}
-	zs, err := zones.ListEnabled(ctx, s.db)
+	cs, err := clocks.ListEnabled(ctx, s.db)
 	if err != nil {
 		return clocksView{}, err
 	}
@@ -82,18 +82,18 @@ func (s *Server) loadClocksPage(ctx context.Context) (clocksView, error) {
 		ColourLabel:      st.ColourLabel,
 		ColourClock:      st.ColourClock,
 		ColourUTC:        st.ColourUTC,
-		Clocks:           make([]clockView, 0, len(zs)),
+		Clocks:           make([]clockView, 0, len(cs)),
 	}
-	for _, z := range zs {
+	for _, clk := range cs {
 		c := clockView{
-			Label: z.Label,
-			Zone:  z.Zone,
-			Class: clock.ColourClass(z.Zone),
-			Time:  unknownTime,
+			Label:    clk.Label,
+			Timezone: clk.Timezone,
+			Class:    clock.ColourClass(clk.Timezone),
+			Time:     unknownTime,
 		}
 		c.UTC = c.Class == clock.ClassUTC
-		if loc, err := time.LoadLocation(z.Zone); err != nil {
-			log.Printf("clock %q: zone %q: %v", z.Label, z.Zone, err)
+		if loc, err := time.LoadLocation(clk.Timezone); err != nil {
+			log.Printf("clock %q: timezone %q: %v", clk.Label, clk.Timezone, err)
 		} else {
 			c.Time = clock.Format(now, loc)
 		}

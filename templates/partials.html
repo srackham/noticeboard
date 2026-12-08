@@ -1,7 +1,7 @@
 {{/* Shared partials. */}}
 
 {{/* admin-sidebar renders the administration menu. Its argument is the active
-     menu item: "administration", "clocks", "timezones", "xrates",
+     menu item: "administration", "clocks-page", "clocks", "xrates",
      "ships", "xrates-page", or "" for none. */}}
 {{define "admin-sidebar"}}
   <nav class="admin-sidebar" aria-label="Administration menu">
@@ -9,14 +9,14 @@
       <li>
         <span class="menu-label" data-testid="menu-applications">Applications</span>
         <ul class="menu-sub">
-          <li><a href="/clocks" data-testid="menu-clocks"{{if eq . "clocks"}} aria-current="page"{{end}}>Clocks</a></li>
+          <li><a href="/clocks" data-testid="menu-clocks"{{if eq . "clocks-page"}} aria-current="page"{{end}}>Clocks</a></li>
           <li><a href="/xrates" data-testid="menu-xrates"{{if eq . "xrates-page"}} aria-current="page"{{end}}>Exchange Rates</a></li>
         </ul>
       </li>
       <li>
         <span class="menu-label" data-testid="menu-tables">Tables</span>
         <ul class="menu-sub">
-          <li><a href="/admin/tables/timezones" data-testid="menu-timezones"{{if eq . "timezones"}} aria-current="page"{{end}}>timezones</a></li>
+          <li><a href="/admin/tables/clocks" data-testid="menu-clocks-table"{{if eq . "clocks"}} aria-current="page"{{end}}>clocks</a></li>
           <li><a href="/admin/tables/xrates" data-testid="menu-xrates-table"{{if eq . "xrates"}} aria-current="page"{{end}}>xrates</a></li>
           <li><a href="/admin/tables/ships" data-testid="menu-ships-table"{{if eq . "ships"}} aria-current="page"{{end}}>ships</a></li>
         </ul>

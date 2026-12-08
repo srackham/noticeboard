@@ -1,4 +1,4 @@
-# IANA time zone names offered by the clock form (DESIGN.md section 3.1).
+# IANA time zone names offered by the clocks table form (DESIGN.md section 3.1).
 # Generated from the zone database that time/tzdata embeds, so every name here
 # loads with time.LoadLocation. Legacy aliases are left out: the names that the
 # IANA "backward" file defines as links (for example Asia/Calcutta and US/Eastern).

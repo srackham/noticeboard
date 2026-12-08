@@ -18,8 +18,8 @@ func TestTableToolbarAlignmentInBrowser(t *testing.T) {
 	ctx := browserContext(t)
 	loginInBrowser(t, ctx, ts.URL)
 
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/admin/tables/timezones")); err != nil {
-		t.Fatalf("navigate to the timezones table: %v", err)
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/admin/tables/clocks")); err != nil {
+		t.Fatalf("navigate to the clocks table: %v", err)
 	}
 	if err := waitFor(ctx, `document.querySelector('[data-testid="add-record"]') !== null`); err != nil {
 		t.Fatalf("table toolbar did not load: %v", err)

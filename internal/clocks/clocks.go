@@ -1,8 +1,8 @@
-// Package zones is the repository for the clocks in the timezones table
-// (DESIGN.md section 3.1). Writes run in transactions. The database uses
-// BEGIN IMMEDIATE (see internal/db), so a check such as the nine-clock limit
-// and the write that follows it cannot be interleaved with another writer.
-package zones
+// Package clocks is the repository for the clocks table (DESIGN.md section
+// 3.1). Writes run in transactions. The database uses BEGIN IMMEDIATE (see
+// internal/db), so a check such as the nine-clock limit and the write that
+// follows it cannot be interleaved with another writer.
+package clocks
 
 import (
 	"context"
@@ -23,9 +23,9 @@ const MaxLabelLength = 60
 
 // Field names used as keys in Errors. They match the form field names.
 const (
-	FieldLabel = "label"
-	FieldZone  = "zone"
-	FieldSort  = "sort"
+	FieldLabel    = "label"
+	FieldTimezone = "timezone"
+	FieldSort     = "sort"
 )
 
 // Errors maps a field name to a message for the user. It is returned as an error when input is invalid.
@@ -53,13 +53,13 @@ var (
 	ErrTooManyClocks = errors.New("Nine clocks are already enabled. Disable one first.")
 )
 
-// Zone is one clock.
-type Zone struct {
-	ID      int64
-	Label   string
-	Zone    string // IANA zone ID, such as "Australia/Sydney"
-	Enabled bool
-	Sort    int
+// Clock is one clock.
+type Clock struct {
+	ID       int64
+	Label    string
+	Timezone string // IANA zone ID, such as "Australia/Sydney"
+	Enabled  bool
+	Sort     int
 }
 
 // queryer is implemented by *sql.DB and *sql.Tx, so reads can run inside a transaction.
@@ -69,10 +69,11 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// validate trims label and zone and checks them. It does not check uniqueness or the limit.
-func validate(label, zone string) (string, string, Errors) {
+// validate trims the label and timezone and checks them. It does not check
+// uniqueness or the limit.
+func validate(label, timezone string) (string, string, Errors) {
 	label = strings.TrimSpace(label)
-	zone = strings.TrimSpace(zone)
+	timezone = strings.TrimSpace(timezone)
 	errs := Errors{}
 
 	switch n := utf8.RuneCountInString(label); {
@@ -83,37 +84,38 @@ func validate(label, zone string) (string, string, Errors) {
 	}
 
 	switch {
-	case zone == "":
-		errs[FieldZone] = "Zone is required."
-	case zone == "Local":
+	case timezone == "":
+		errs[FieldTimezone] = "Time zone is required."
+	case timezone == "Local":
 		// time.LoadLocation accepts "Local", but it is not a fixed zone.
-		errs[FieldZone] = "Local is not a fixed zone. Choose a named zone such as Europe/London."
+		errs[FieldTimezone] = "Local is not a fixed zone. Choose a named zone such as Europe/London."
 	default:
-		if _, err := time.LoadLocation(zone); err != nil {
-			errs[FieldZone] = "Unknown time zone. Use an IANA name such as Australia/Sydney."
+		if _, err := time.LoadLocation(timezone); err != nil {
+			errs[FieldTimezone] = "Unknown time zone. Use an IANA name such as Australia/Sydney."
 		}
 	}
-	return label, zone, errs
+	return label, timezone, errs
 }
 
-// checkUnique reports a duplicate label or zone held by a clock other than id.
-// Pass 0 for id when creating. It returns nil Errors when there are no duplicates.
-func checkUnique(ctx context.Context, q queryer, id int64, label, zone string) (Errors, error) {
+// checkUnique reports a duplicate label or time zone held by a clock other than
+// id. Pass 0 for id when creating. It returns nil Errors when there are no
+// duplicates.
+func checkUnique(ctx context.Context, q queryer, id int64, label, timezone string) (Errors, error) {
 	errs := Errors{}
 	var n int
 	if err := q.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM timezones WHERE label = ? AND id <> ?`, label, id).Scan(&n); err != nil {
+		`SELECT COUNT(*) FROM clocks WHERE label = ? AND id <> ?`, label, id).Scan(&n); err != nil {
 		return nil, fmt.Errorf("check label: %w", err)
 	}
 	if n > 0 {
 		errs[FieldLabel] = "That label is already used by another clock."
 	}
 	if err := q.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM timezones WHERE zone = ? AND id <> ?`, zone, id).Scan(&n); err != nil {
-		return nil, fmt.Errorf("check zone: %w", err)
+		`SELECT COUNT(*) FROM clocks WHERE timezone = ? AND id <> ?`, timezone, id).Scan(&n); err != nil {
+		return nil, fmt.Errorf("check timezone: %w", err)
 	}
 	if n > 0 {
-		errs[FieldZone] = "That time zone is already on the clocks page."
+		errs[FieldTimezone] = "That time zone is already on the clocks page."
 	}
 	if len(errs) == 0 {
 		return nil, nil
@@ -124,25 +126,25 @@ func checkUnique(ctx context.Context, q queryer, id int64, label, zone string) (
 // countEnabled returns how many clocks are enabled.
 func countEnabled(ctx context.Context, q queryer) (int, error) {
 	var n int
-	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM timezones WHERE enabled = 1`).Scan(&n); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM clocks WHERE enabled = 1`).Scan(&n); err != nil {
 		return 0, fmt.Errorf("count enabled clocks: %w", err)
 	}
 	return n, nil
 }
 
 // get returns the clock with the given ID, or ErrNotFound.
-func get(ctx context.Context, q queryer, id int64) (Zone, error) {
-	var z Zone
+func get(ctx context.Context, q queryer, id int64) (Clock, error) {
+	var c Clock
 	err := q.QueryRowContext(ctx,
-		`SELECT id, label, zone, enabled, sort FROM timezones WHERE id = ?`, id).
-		Scan(&z.ID, &z.Label, &z.Zone, &z.Enabled, &z.Sort)
+		`SELECT id, label, timezone, enabled, sort FROM clocks WHERE id = ?`, id).
+		Scan(&c.ID, &c.Label, &c.Timezone, &c.Enabled, &c.Sort)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Zone{}, ErrNotFound
+		return Clock{}, ErrNotFound
 	}
 	if err != nil {
-		return Zone{}, fmt.Errorf("read clock: %w", err)
+		return Clock{}, fmt.Errorf("read clock: %w", err)
 	}
-	return z, nil
+	return c, nil
 }
 
 // withTx runs fn in a transaction, which is committed if fn returns nil. Errors
@@ -164,42 +166,42 @@ func withTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
 }
 
 // ListEnabled returns the enabled clocks in display order.
-func ListEnabled(ctx context.Context, db *sql.DB) ([]Zone, error) {
-	return query(ctx, db, `SELECT id, label, zone, enabled, sort FROM timezones WHERE enabled = 1 ORDER BY sort`)
+func ListEnabled(ctx context.Context, db *sql.DB) ([]Clock, error) {
+	return query(ctx, db, `SELECT id, label, timezone, enabled, sort FROM clocks WHERE enabled = 1 ORDER BY sort`)
 }
 
 // Get returns the clock with the given ID, or ErrNotFound.
-func Get(ctx context.Context, db *sql.DB, id int64) (Zone, error) {
+func Get(ctx context.Context, db *sql.DB, id int64) (Clock, error) {
 	return get(ctx, db, id)
 }
 
-func query(ctx context.Context, q queryer, sqlText string, args ...any) ([]Zone, error) {
+func query(ctx context.Context, q queryer, sqlText string, args ...any) ([]Clock, error) {
 	rows, err := q.QueryContext(ctx, sqlText, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list clocks: %w", err)
 	}
 	defer rows.Close()
 
-	var zs []Zone
+	var cs []Clock
 	for rows.Next() {
-		var z Zone
-		if err := rows.Scan(&z.ID, &z.Label, &z.Zone, &z.Enabled, &z.Sort); err != nil {
+		var c Clock
+		if err := rows.Scan(&c.ID, &c.Label, &c.Timezone, &c.Enabled, &c.Sort); err != nil {
 			return nil, fmt.Errorf("list clocks: %w", err)
 		}
-		zs = append(zs, z)
+		cs = append(cs, c)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list clocks: %w", err)
 	}
-	return zs, nil
+	return cs, nil
 }
 
 // Values are a clock's editable column values.
 type Values struct {
-	Label   string
-	Zone    string
-	Enabled bool
-	Sort    int
+	Label    string
+	Timezone string
+	Enabled  bool
+	Sort     int
 }
 
 // NextSort returns the sort value a new clock takes when it is appended: the
@@ -207,7 +209,7 @@ type Values struct {
 func NextSort(ctx context.Context, db *sql.DB) (int, error) {
 	var maxSort int
 	if err := db.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(sort), 0) FROM timezones`).Scan(&maxSort); err != nil {
+		`SELECT COALESCE(MAX(sort), 0) FROM clocks`).Scan(&maxSort); err != nil {
 		return 0, fmt.Errorf("read sort: %w", err)
 	}
 	return maxSort + 1, nil
@@ -218,7 +220,7 @@ func NextSort(ctx context.Context, db *sql.DB) (int, error) {
 func checkSortUnique(ctx context.Context, q queryer, id int64, sort int) (Errors, error) {
 	var n int
 	if err := q.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM timezones WHERE sort = ? AND id <> ?`, sort, id).Scan(&n); err != nil {
+		`SELECT COUNT(*) FROM clocks WHERE sort = ? AND id <> ?`, sort, id).Scan(&n); err != nil {
 		return nil, fmt.Errorf("check sort: %w", err)
 	}
 	if n > 0 {
@@ -230,21 +232,21 @@ func checkSortUnique(ctx context.Context, q queryer, id int64, sort int) (Errors
 // CreateWith adds a clock with explicit enabled and sort values. It returns
 // Errors for invalid, duplicate or clashing input, and ErrTooManyClocks when an
 // enabled clock is created while nine are already enabled.
-func CreateWith(ctx context.Context, db *sql.DB, v Values) (Zone, error) {
-	return create(ctx, db, v.Label, v.Zone, v.Enabled, v.Sort)
+func CreateWith(ctx context.Context, db *sql.DB, v Values) (Clock, error) {
+	return create(ctx, db, v.Label, v.Timezone, v.Enabled, v.Sort)
 }
 
 // create inserts a clock with an explicit enabled state and sort value. The
 // sort must be unique.
-func create(ctx context.Context, db *sql.DB, label, zone string, enabled bool, sortValue int) (Zone, error) {
-	label, zone, errs := validate(label, zone)
+func create(ctx context.Context, db *sql.DB, label, timezone string, enabled bool, sortValue int) (Clock, error) {
+	label, timezone, errs := validate(label, timezone)
 	if len(errs) > 0 {
-		return Zone{}, errs
+		return Clock{}, errs
 	}
 
-	var z Zone
+	var c Clock
 	err := withTx(ctx, db, func(tx *sql.Tx) error {
-		dup, err := checkUnique(ctx, tx, 0, label, zone)
+		dup, err := checkUnique(ctx, tx, 0, label, timezone)
 		if err != nil {
 			return err
 		}
@@ -270,8 +272,8 @@ func create(ctx context.Context, db *sql.DB, label, zone string, enabled bool, s
 		}
 
 		res, err := tx.ExecContext(ctx,
-			`INSERT INTO timezones (label, zone, enabled, sort) VALUES (?, ?, ?, ?)`,
-			label, zone, enabled, sortValue)
+			`INSERT INTO clocks (label, timezone, enabled, sort) VALUES (?, ?, ?, ?)`,
+			label, timezone, enabled, sortValue)
 		if err != nil {
 			return fmt.Errorf("insert clock: %w", err)
 		}
@@ -279,35 +281,35 @@ func create(ctx context.Context, db *sql.DB, label, zone string, enabled bool, s
 		if err != nil {
 			return fmt.Errorf("insert clock: %w", err)
 		}
-		z = Zone{ID: id, Label: label, Zone: zone, Enabled: enabled, Sort: sortValue}
+		c = Clock{ID: id, Label: label, Timezone: timezone, Enabled: enabled, Sort: sortValue}
 		return nil
 	})
 	if err != nil {
-		return Zone{}, err
+		return Clock{}, err
 	}
-	return z, nil
+	return c, nil
 }
 
 // UpdateWith changes every editable value of a clock. Enabling is refused with
 // ErrTooManyClocks when nine clocks are already enabled, and a sort value in use by
 // another clock is refused with Errors.
-func UpdateWith(ctx context.Context, db *sql.DB, id int64, v Values) (Zone, error) {
-	return update(ctx, db, id, v.Label, v.Zone, v.Enabled, v.Sort)
+func UpdateWith(ctx context.Context, db *sql.DB, id int64, v Values) (Clock, error) {
+	return update(ctx, db, id, v.Label, v.Timezone, v.Enabled, v.Sort)
 }
 
 // update changes every editable value of a clock.
-func update(ctx context.Context, db *sql.DB, id int64, label, zone string, enabled bool, sort int) (Zone, error) {
-	var z Zone
+func update(ctx context.Context, db *sql.DB, id int64, label, timezone string, enabled bool, sort int) (Clock, error) {
+	var c Clock
 	err := withTx(ctx, db, func(tx *sql.Tx) error {
 		cur, err := get(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		label, zone, errs := validate(label, zone)
+		label, timezone, errs := validate(label, timezone)
 		if len(errs) > 0 {
 			return errs
 		}
-		dup, err := checkUnique(ctx, tx, id, label, zone)
+		dup, err := checkUnique(ctx, tx, id, label, timezone)
 		if err != nil {
 			return err
 		}
@@ -338,23 +340,23 @@ func update(ctx context.Context, db *sql.DB, id int64, label, zone string, enabl
 		}
 
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE timezones SET label = ?, zone = ?, enabled = ?, sort = ? WHERE id = ?`,
-			label, zone, enabled, wantSort, id); err != nil {
+			`UPDATE clocks SET label = ?, timezone = ?, enabled = ?, sort = ? WHERE id = ?`,
+			label, timezone, enabled, wantSort, id); err != nil {
 			return fmt.Errorf("update clock: %w", err)
 		}
-		cur.Label, cur.Zone, cur.Enabled, cur.Sort = label, zone, enabled, wantSort
-		z = cur
+		cur.Label, cur.Timezone, cur.Enabled, cur.Sort = label, timezone, enabled, wantSort
+		c = cur
 		return nil
 	})
 	if err != nil {
-		return Zone{}, err
+		return Clock{}, err
 	}
-	return z, nil
+	return c, nil
 }
 
 // Delete removes a clock. It returns ErrNotFound if no clock has the ID.
 func Delete(ctx context.Context, db *sql.DB, id int64) error {
-	res, err := db.ExecContext(ctx, `DELETE FROM timezones WHERE id = ?`, id)
+	res, err := db.ExecContext(ctx, `DELETE FROM clocks WHERE id = ?`, id)
 	if err != nil {
 		return fmt.Errorf("delete clock: %w", err)
 	}

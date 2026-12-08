@@ -66,7 +66,7 @@ func TestSettingsPageShowsForm(t *testing.T) {
 		`data-testid="update-ships"`,
 		`data-testid="rates-key-hint"`,
 		`<legend>Tables</legend>`,
-		`data-testid="menu-timezones"`,
+		`data-testid="menu-clocks-table"`,
 		`data-testid="menu-xrates"`,
 		`data-testid="menu-xrates-table"`,
 		`data-testid="menu-ships-table"`,
@@ -237,8 +237,8 @@ func TestAdminMenuOrder(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "timezones", "xrates", "ships", "Settings", "Log out"}
-	for _, page := range []string{"/admin", timezonesPath} {
+	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "clocks", "xrates", "ships", "Settings", "Log out"}
+	for _, page := range []string{"/admin", clocksPath} {
 		body := tableFullPage(t, h, c, page)
 		got := menuLinks(t, body)
 		if strings.Join(got, "|") != strings.Join(want, "|") {

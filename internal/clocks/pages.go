@@ -1,4 +1,4 @@
-package zones
+package clocks
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 
 // Page is one page of clocks, in display order.
 type Page struct {
-	Zones  []Zone
+	Clocks []Clock
 	Number int // page shown, after clamping
 	Pages  int // at least 1
 	Total  int // clocks on the page's filter, enabled or not
@@ -22,8 +22,8 @@ type Page struct {
 // clamped to the nearest end, and the page shown is returned.
 //
 // A non-empty search keeps only the clocks that have a value containing it, in
-// any column shown in the table (id, label, zone, enabled, sort). The match is
-// case-insensitive for ASCII, which is what SQLite's LIKE provides. The total
+// any column shown in the table (id, label, timezone, enabled, sort). The match
+// is case-insensitive for ASCII, which is what SQLite's LIKE provides. The total
 // and the page count are then those of the filtered set.
 //
 // order is one of the table's column names, or "" for the display order
@@ -38,7 +38,7 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order str
 	defer tx.Rollback()
 
 	var total int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM timezones`+where, args...).Scan(&total); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM clocks`+where, args...).Scan(&total); err != nil {
 		return Page{}, fmt.Errorf("count clocks: %w", err)
 	}
 	number, pages := paging.Clamp(page, total, size)
@@ -48,13 +48,13 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order str
 	offset := (number - 1) * size
 
 	args = append(args, size, offset)
-	zs, err := query(ctx, tx,
-		`SELECT id, label, zone, enabled, sort FROM timezones`+where+orderClause(order, desc)+` LIMIT ? OFFSET ?`,
+	cs, err := query(ctx, tx,
+		`SELECT id, label, timezone, enabled, sort FROM clocks`+where+orderClause(order, desc)+` LIMIT ? OFFSET ?`,
 		args...)
 	if err != nil {
 		return Page{}, err
 	}
-	return Page{Zones: zs, Number: number, Pages: pages, Total: total}, nil
+	return Page{Clocks: cs, Number: number, Pages: pages, Total: total}, nil
 }
 
 // orderClause returns the ORDER BY clause for a column, or the display order
@@ -66,7 +66,7 @@ func orderClause(column string, desc bool) string {
 		direction = " DESC"
 	}
 	switch column {
-	case "id", "label", "zone", "enabled", "sort":
+	case "id", "label", "timezone", "enabled", "sort":
 		return " ORDER BY " + column + direction + ", id"
 	}
 	return " ORDER BY sort"
@@ -83,7 +83,7 @@ func searchFilter(search string) (string, []any) {
 	pattern := "%" + escapeLike(search) + "%"
 	where := ` WHERE (CAST(id AS TEXT) LIKE ? ESCAPE '\'
 		OR label LIKE ? ESCAPE '\'
-		OR zone LIKE ? ESCAPE '\'
+		OR timezone LIKE ? ESCAPE '\'
 		OR CAST(enabled AS TEXT) LIKE ? ESCAPE '\'
 		OR CAST(sort AS TEXT) LIKE ? ESCAPE '\')`
 	return where, []any{pattern, pattern, pattern, pattern, pattern}

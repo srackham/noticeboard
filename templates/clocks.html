@@ -5,7 +5,7 @@
   {{with .Title}}<h1 class="title" data-testid="title">{{.}}</h1>{{end}}
   <div class="grid">
     {{- range .Clocks}}
-    <section class="tile {{.Class}}" data-testid="clock" data-zone="{{.Zone}}" data-utc="{{.UTC}}">
+    <section class="tile {{.Class}}" data-testid="clock" data-timezone="{{.Timezone}}" data-utc="{{.UTC}}">
       <div class="label">{{.Label}}</div>
       <div class="value"><time datetime="{{.Time}}">{{.Time}}</time></div>
     </section>

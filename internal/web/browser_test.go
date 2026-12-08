@@ -78,7 +78,7 @@ func TestClocksPageRendersInBrowser(t *testing.T) {
 		t.Errorf("document title = %q, want %q", docTitle, "World Clocks")
 	}
 
-	label, err := chromedp.Run(ctx, chromedp.Text(`[data-zone="UTC"] .label`))
+	label, err := chromedp.Run(ctx, chromedp.Text(`[data-timezone="UTC"] .label`))
 	if err != nil {
 		t.Fatalf("UTC label: %v", err)
 	}
@@ -86,7 +86,7 @@ func TestClocksPageRendersInBrowser(t *testing.T) {
 		t.Errorf("UTC label = %q, want %q", label, "UTC")
 	}
 
-	timeText, err := chromedp.Run(ctx, chromedp.Text(`[data-zone="UTC"] time`))
+	timeText, err := chromedp.Run(ctx, chromedp.Text(`[data-timezone="UTC"] time`))
 	if err != nil {
 		t.Fatalf("UTC time: %v", err)
 	}
@@ -107,8 +107,8 @@ func TestClocksPageRendersInBrowser(t *testing.T) {
 	// they only appear once the stylesheet has been applied.
 	colours, err := chromedp.Run(ctx, chromedp.Evaluate[[]string](`
 		[
-			getComputedStyle(document.querySelector('[data-zone="UTC"] .value')).color,
-			getComputedStyle(document.querySelector('[data-zone="Asia/Kolkata"] .value')).color
+			getComputedStyle(document.querySelector('[data-timezone="UTC"] .value')).color,
+			getComputedStyle(document.querySelector('[data-timezone="Asia/Kolkata"] .value')).color
 		]`))
 	if err != nil {
 		t.Fatalf("read colours: %v", err)
@@ -346,7 +346,7 @@ func TestAdminSettingsStatusInBrowser(t *testing.T) {
 	}
 }
 
-// TestAdminMenuNavigationInBrowser follows the sidebar links to the timezones
+// TestAdminMenuNavigationInBrowser follows the sidebar links to the clocks
 // table page and back, checking the current-page marker on the way.
 func TestAdminMenuNavigationInBrowser(t *testing.T) {
 	h, sqlDB := newTestServer(t)
@@ -357,16 +357,16 @@ func TestAdminMenuNavigationInBrowser(t *testing.T) {
 	loginInBrowser(t, ctx, ts.URL)
 
 	if _, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
-		`document.querySelector('[data-testid="menu-timezones"]').click(), true`)); err != nil {
-		t.Fatalf("click the timezones menu item: %v", err)
+		`document.querySelector('[data-testid="menu-clocks-table"]').click(), true`)); err != nil {
+		t.Fatalf("click the clocks menu item: %v", err)
 	}
-	if err := waitFor(ctx, `location.pathname === "/admin/tables/timezones" &&
+	if err := waitFor(ctx, `location.pathname === "/admin/tables/clocks" &&
 		document.querySelector('#table-grid') !== null`); err != nil {
-		t.Fatalf("the timezones table page did not load: %v", err)
+		t.Fatalf("the clocks table page did not load: %v", err)
 	}
 	if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
-		`document.querySelector('[data-testid="menu-timezones"]').getAttribute("aria-current") === "page"`)); err != nil || !ok {
-		t.Errorf("the timezones item is not marked current (%v)", err)
+		`document.querySelector('[data-testid="menu-clocks-table"]').getAttribute("aria-current") === "page"`)); err != nil || !ok {
+		t.Errorf("the clocks item is not marked current (%v)", err)
 	}
 
 	if _, err := chromedp.Run(ctx, chromedp.Evaluate[bool](

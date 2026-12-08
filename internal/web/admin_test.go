@@ -75,7 +75,7 @@ func adminRequest(method, path string, form url.Values, c *http.Cookie) *http.Re
 func clockID(t *testing.T, sqlDB *sql.DB, zone string) string {
 	t.Helper()
 	var id int64
-	if err := sqlDB.QueryRow(`SELECT id FROM timezones WHERE zone = ?`, zone).Scan(&id); err != nil {
+	if err := sqlDB.QueryRow(`SELECT id FROM clocks WHERE timezone = ?`, zone).Scan(&id); err != nil {
 		t.Fatalf("id of %s: %v", zone, err)
 	}
 	return strconv.FormatInt(id, 10)

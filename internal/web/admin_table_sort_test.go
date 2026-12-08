@@ -16,9 +16,9 @@ func TestTableSortHeadings(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	asc := tableBody(t, h, c, timezonesPath+"?sort=label")
+	asc := tableBody(t, h, c, clocksPath+"?sort=label")
 	for _, want := range []string{
-		`href="` + timezonesPath + `?dir=desc&amp;sort=label"`,
+		`href="` + clocksPath + `?dir=desc&amp;sort=label"`,
 		`aria-sort="ascending"`,
 		`▲`,
 	} {
@@ -27,9 +27,9 @@ func TestTableSortHeadings(t *testing.T) {
 		}
 	}
 
-	desc := tableBody(t, h, c, timezonesPath+"?sort=label&dir=desc")
+	desc := tableBody(t, h, c, clocksPath+"?sort=label&dir=desc")
 	for _, want := range []string{
-		`href="` + timezonesPath + `?sort=label"`,
+		`href="` + clocksPath + `?sort=label"`,
 		`aria-sort="descending"`,
 		`▼`,
 	} {
@@ -39,8 +39,8 @@ func TestTableSortHeadings(t *testing.T) {
 	}
 
 	// Another column starts ascending and keeps the active search.
-	searched := tableBody(t, h, c, timezonesPath+"?q=Asia&sort=label&dir=desc")
-	if want := `href="` + timezonesPath + `?q=Asia&amp;sort=zone"`; !strings.Contains(searched, want) {
+	searched := tableBody(t, h, c, clocksPath+"?q=Asia&sort=label&dir=desc")
+	if want := `href="` + clocksPath + `?q=Asia&amp;sort=timezone"`; !strings.Contains(searched, want) {
 		t.Errorf("searched grid missing %q:\n%s", want, searched)
 	}
 }
@@ -53,10 +53,10 @@ func TestTableSortSurvivesPaging(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	setPageSize(t, h, c, "5")
 
-	body := tableBody(t, h, c, timezonesPath+"?sort=label&page=1")
+	body := tableBody(t, h, c, clocksPath+"?sort=label&page=1")
 	for _, want := range []string{
-		`hx-get="` + timezonesPath + `?page=2&amp;sort=label"`,
-		`hx-delete="` + timezonesPath + `/2?page=1&amp;sort=label"`,
+		`hx-get="` + clocksPath + `?page=2&amp;sort=label"`,
+		`hx-delete="` + clocksPath + `/2?page=1&amp;sort=label"`,
 		`/edit?page=1&amp;sort=label"`,
 		`/export?format=csv&amp;sort=label"`,
 		`/export?format=json&amp;sort=label"`,
@@ -75,8 +75,8 @@ func TestTableSortSurvivesUpdate(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	id := clockID(t, sqlDB, "Asia/Kolkata")
 
-	form := url.Values{"label": {"India"}, "zone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"30"}}
-	rec := serve(h, adminRequest(http.MethodPost, timezonesPath+"/"+id+"?page=1&sort=label&dir=desc", form, c))
+	form := url.Values{"label": {"India"}, "timezone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"30"}}
+	rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+id+"?page=1&sort=label&dir=desc", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -92,7 +92,7 @@ func TestTableExportFollowsSort(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 
 	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet,
-		timezonesPath+"/export?format=json&sort=label&dir=desc", nil), c))
+		clocksPath+"/export?format=json&sort=label&dir=desc", nil), c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -115,7 +115,7 @@ func TestTableSortValidation(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 
 	for _, query := range []string{"sort=nope", "sort=label&dir=sideways"} {
-		rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, timezonesPath+"?"+query, nil), c))
+		rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, clocksPath+"?"+query, nil), c))
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("GET %s = %d, want 400", query, rec.Code)
 		}

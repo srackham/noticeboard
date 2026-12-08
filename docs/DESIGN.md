@@ -22,7 +22,7 @@ Reference mock-up: [`docs/time-display.png`](time-display.png)
 - The UTC clock is shown in red; all other clocks are shown in green.
 - A public exchange rates page showing the base-currency value of each configured currency, using rates from Open Exchange Rates.
 - An administration settings page, protected by login, for the clock display settings (title, colours, refresh interval), the exchange-rate settings, the ship schedule, and the table page size.
-- The `timezones`, `xrates` and `ships` tables through a paginated explorer with their raw columns, Edit and Delete per row, built on a generic table layer (section 5.3). This is where the clocks are managed (add, edit, enable/disable, reorder, delete).
+- The `clocks`, `xrates` and `ships` tables through a paginated explorer with their raw columns, Edit and Delete per row, built on a generic table layer (section 5.3). This is where the clocks are managed (add, edit, enable/disable, reorder, delete).
 - Scheduled exchange rate and ship schedule updates, and an Update Now action for each, on the settings page.
 - Run as a web server, or as a desktop-style app window with `serve --launch`; `open [--addr ADDR]` opens an already-running clocks page without starting a server.
 
@@ -40,7 +40,7 @@ A single Go binary using only the standard library for HTTP and `database/sql` f
 - **Routing:** the standard `ServeMux` (Go 1.22 method patterns, such as `POST /admin/tables/{table}/{id}`) serves all routes. Handlers render `html/template` fragments, and HTMX swaps them into the page.
 - **SQLite:** `database/sql` with `modernc.org/sqlite`, a pure-Go translation of SQLite. The driver is imported blank and opened as `"sqlite"`. The data file is `./noticeboard.db` by default (`--db`), opened with the rollback journal (`journal_mode=DELETE`, not WAL) and a 5-second busy timeout so that `set admin` can run while the server is running.
 - **No CGO:** no C compiler is needed. The binary builds with `CGO_ENABLED=0`, and cross-compiles with `GOOS`/`GOARCH` alone.
-- **Schema migrations:** numbered SQL files in `migrations/`, embedded and applied in order, each in its own transaction. The applied version is stored in `PRAGMA user_version`. Migrations are forward-only: after a deployment, a schema change goes in a new numbered file. Before the first deployment, earlier migrations may be folded into `0001_init.sql`; that holds the initial schema, and `0002_xrates.sql` adds the exchange-rate cache and settings. Startup refuses a database whose `user_version` is higher than the newest migration the binary knows.
+- **Schema migrations:** numbered SQL files in `migrations/`, embedded and applied in order, each in its own transaction. The applied version is stored in `PRAGMA user_version`. Migrations are forward-only: after a deployment, a schema change goes in a new numbered file. Before the first deployment, earlier migrations may be folded into `0001_init.sql`; that holds the initial schema, `0002_xrates.sql` adds the exchange-rate cache and settings, `0003_ships.sql` adds the ship schedule, `0004_timezone_sort_gaps.sql` spaces the clock sort values, and `0005_rename_timezones_to_clocks.sql` renames the clocks table and its time zone column. Startup refuses a database whose `user_version` is higher than the newest migration the binary knows.
 - **Authentication:** one admin account in the database, passwords hashed with bcrypt, and server-side sessions (section 4).
 - **Logging:** an audit log of logins and mutating admin requests, in a text file (section 4.4).
 - **Embedded assets:** templates, CSS, JavaScript, `htmx.min.js` and the DSEG7 font are embedded with `go:embed`, so the binary is self-contained.
@@ -57,17 +57,17 @@ noticeboard/
 ├── internal/
 │   ├── db/                 # open SQLite (modernc.org/sqlite), run migrations
 │   ├── clock/              # pure time logic: format time, colour class (no I/O)
-│   ├── zones/              # timezones table: repository and validation
+│   ├── clocks/             # clocks table: repository and validation
 │   ├── settings/           # settings singleton: read, validate, update
 │   ├── xrates/             # Open Exchange Rates fetch, cache, page and scheduler
 │   ├── ships/              # Port of Tauranga CSV fetch, cache, parser and scheduler
 │   ├── paging/             # page arithmetic: Clamp, LastPage (no I/O)
 │   ├── admintable/         # generic table pages: contract, registry, adapters
 │   │   ├── table.go        # Table interface and its types
-│   │   ├── errors.go       # ErrNotFound, ErrUnknownAction, ErrBadDirection, FieldErrors, Refused
+│   │   ├── errors.go       # ErrNotFound, FieldErrors, Refused
 │   │   ├── region.go       # zone drop-down grouped by region
 │   │   ├── registry.go     # All(db): the registered tables
-│   │   ├── timezones.go    # the timezones adapter over internal/zones
+│   │   ├── clocks.go       # the clocks adapter over internal/clocks
 │   │   ├── xrates.go       # the xrates adapter over internal/xrates
 │   │   └── ships.go        # the ships adapter over internal/ships
 │   ├── auth/               # admin account, password hashing, sessions
@@ -109,19 +109,20 @@ noticeboard/
 
 SQLite tables, created by the embedded migrations (section 2.1). There is **no REST API**: all data is read and written by server-side handlers, so nothing is exposed to anonymous clients beyond the rendered clocks page.
 
-### 3.1 `timezones`
+### 3.1 `clocks`
 
 One record per clock.
 
-| Field     | Type    | Constraints                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`      | INTEGER | primary key, autoincrement (used in routes)                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `label`   | TEXT    | required, trimmed, 1–60 characters, unique (`CHECK`, `UNIQUE`)                                                                                                                                                                                                                                                                                                                                                                               |
-| `zone`    | TEXT    | required, unique, IANA zone ID (e.g. `Australia/Sydney`); checked in Go with `time.LoadLocation`, which must not return an error. The empty string and `Local` are rejected. SQLite cannot validate zone names. The `timezones` form offers a drop-down of the zones in the embedded database (`internal/zones/zonenames.txt`), grouped by region. Legacy aliases (the IANA `backward` links, such as `Asia/Calcutta`) are left out; `UTC` is kept |
-| `enabled` | INTEGER | `0` or `1`, default `1` (`CHECK`)                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `sort`    | INTEGER | required, unique; defines display order (ascending); new clocks take max + 1                                                                                                                                                                                                                                                                                                                                                                 |
+| Field      | Type    | Constraints                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`       | INTEGER | primary key, autoincrement (used in routes)                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `label`    | TEXT    | required, trimmed, 1–60 characters, unique (`CHECK`, `UNIQUE`)                                                                                                                                                                                                                                                                                                                                                                                   |
+| `timezone` | TEXT    | required, unique, IANA zone ID (e.g. `Australia/Sydney`); checked in Go with `time.LoadLocation`, which must not return an error. The empty string and `Local` are rejected. SQLite cannot validate zone names. The `clocks` form offers a drop-down of the zones in the embedded database (`internal/clocks/zonenames.txt`), grouped by region. Legacy aliases (the IANA `backward` links, such as `Asia/Calcutta`) are left out; `UTC` is kept |
+| `enabled`  | INTEGER | `0` or `1`, default `1` (`CHECK`)                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `sort`     | INTEGER | required, unique; defines display order (ascending); new clocks take max + 1                                                                                                                                                                                                                                                                                                                                                                     |
 
-- Disabled clocks are hidden on the public clocks page but remain in the `timezones` table.
+- Disabled clocks are hidden on the public clocks page but remain in the `clocks` table.
+- The table was renamed from `timezones` by `0005_rename_timezones_to_clocks.sql`, which also renamed its `zone` column to `timezone`.
 - The clocks page is a fixed 3×3 grid, so at most nine clocks may be enabled. Creating a clock, or enabling a disabled one, is refused when nine are already enabled. SQLite cannot express this rule, so the application enforces it. Disabled clocks have no limit.
 - Deleting a clock is a hard delete.
 
@@ -182,7 +183,7 @@ The initial migration (`0001_init.sql`) creates:
 - the `settings` record with the defaults above;
 - nine clocks matching the mock-up, all enabled:
 
-| Order | Label            | Zone                |
+| Order | Label            | Time zone           |
 | ----- | ---------------- | ------------------- |
 | 1     | UTC              | `UTC`               |
 | 2     | New Zealand      | `Pacific/Auckland`  |
@@ -333,7 +334,7 @@ The settings page is a full page. Its region is `#settings`.
 
 ### 5.3 Administration table pages
 
-The table pages are generic. `{table}` is a registered slug (`admintable.All`); `timezones`, `xrates` and `ships` are registered. An unknown slug gives 404. The slug is never used to build SQL.
+The table pages are generic. `{table}` is a registered slug (`admintable.All`); `clocks`, `xrates` and `ships` are registered. An unknown slug gives 404. The slug is never used to build SQL.
 
 | Method | Path                                               | Purpose                                                    |
 | ------ | -------------------------------------------------- | ---------------------------------------------------------- |
@@ -345,15 +346,15 @@ The table pages are generic. `{table}` is a registered slug (`admintable.All`); 
 | DELETE | `/admin/tables/{table}/{id}?page=N`                | Delete (after `hx-confirm`)                                |
 | GET    | `/admin/tables/{table}/export?format=csv\|json`    | Download every row matching the active search              |
 
-- **Grid:** the table's own columns, in schema order, with raw values, and an Actions column holding Edit and Delete only. For `timezones` that is `id`, `label`, `zone`, `enabled` (`1`/`0`), `sort`; for `xrates` it is `id`, `updated_at`, `rate`, `currency_code`; for `ships` it is its eleven columns. Without a `sort` value the adapter's `List` uses the table's default order; `timezones` uses `sort` ascending, `xrates` uses `currency_code` ascending, and `ships` uses `id` ascending (feed order).
+- **Grid:** the table's own columns, in schema order, with raw values, and an Actions column holding Edit and Delete only. For `clocks` that is `id`, `label`, `timezone`, `enabled` (`1`/`0`), `sort`; for `xrates` it is `id`, `updated_at`, `rate`, `currency_code`; for `ships` it is its eleven columns. Without a `sort` value the adapter's `List` uses the table's default order; `clocks` uses `sort` ascending, `xrates` uses `currency_code` ascending, and `ships` uses `id` ascending (feed order).
 - **Sorting:** each column heading is a link (an `hx-get` swap of `#table-grid`) that orders the rows by that column, and clicking the sorted heading again reverses the order. `sort` names the column and `dir` is `asc` (the default) or `desc`; the page returns to 1 when the ordering changes. A `sort` that is not one of the table's columns, or a `dir` that is neither value, gives 400. The adapter applies the order in SQL, with the row ID breaking ties so paging is stable. A heading marks its column with `aria-sort` and a ▲ or ▼ triangle. The ordering is kept in the pager, heading, Edit/Delete and export URLs, and after a save or delete.
 - **Search:** a search box sits above the Add Record and export buttons and spans their width; pressing Enter applies the search. `q` keeps only the records with a value containing the text in any column (`LIKE`, so without case for ASCII; `%` and `_` are literal). The total, pages and clamping use the filtered set, and `q` is kept in the pager and Edit/Delete URLs. The box is an `<input type="search">`, so the browser's own clear (x) removes the filter and reloads the grid unfiltered. No match shows "No records found.".
-- **Export:** Add Record sits to the left of Export CSV, then Export JSON. Export CSV and Export JSON download every row matching the active `q` filter and `sort` order, not just the current page. CSV has a header row; JSON is an array of objects keyed by column name. Both use the raw cell values and are named after the table slug, such as `timezones.csv` and `timezones.json`. The export links are refreshed out of band with the grid, so they keep the current filter and ordering after a search or sort.
-- **Form:** every column except the ID, so `enabled` and `sort` are edited here as well as `label` and `zone`. For `xrates` the fields are `updated_at` (RFC3339), `rate` (positive number) and `currency_code` (three uppercase letters, unique). For `ships` the fields are `updated_at`, `ship_name`, `imo`, `arrives_at`, `departs_at`, `berth`, `agent`, `cargo`, `last_port` and `next_port`; the three time fields must be RFC3339, and the times may be blank. A new record is prefilled from the adapter's defaults; for `timezones` that is `enabled = 1` and `sort = max + 1`, for `xrates` it is the current UTC time and rate `1`, and for `ships` it is the current UTC time. `sort` must be unique, and enabling a tenth clock is refused, both with 422 messages.
+- **Export:** Add Record sits to the left of Export CSV, then Export JSON. Export CSV and Export JSON download every row matching the active `q` filter and `sort` order, not just the current page. CSV has a header row; JSON is an array of objects keyed by column name. Both use the raw cell values and are named after the table slug, such as `clocks.csv` and `clocks.json`. The export links are refreshed out of band with the grid, so they keep the current filter and ordering after a search or sort.
+- **Form:** every column except the ID, so `enabled` and `sort` are edited here as well as `label` and `timezone`. For `xrates` the fields are `updated_at` (RFC3339), `rate` (positive number) and `currency_code` (three uppercase letters, unique). For `ships` the fields are `updated_at`, `ship_name`, `imo`, `arrives_at`, `departs_at`, `berth`, `agent`, `cargo`, `last_port` and `next_port`; the three time fields must be RFC3339, and the times may be blank. A new record is prefilled from the adapter's defaults; for `clocks` that is `enabled = 1` and `sort = max + 1`, for `xrates` it is the current UTC time and rate `1`, and for `ships` it is the current UTC time. `sort` must be unique, and enabling a tenth clock is refused, both with 422 messages.
 - **Paging:** `page` is 1-based; missing means page 1; anything else that is not a positive whole number gives 400; a page past the end shows the last page. The count and rows are read in one transaction, and the clamping rule is `internal/paging.Clamp`. `List(ctx, pg, search, order)` applies the search before counting.
 - **Regions:** `#table-grid` and `#table-form`. Responses are out-of-band swaps of the grid and an empty form region.
 - **Errors:** a refusal gives 422 with the message in the form region, and a stale `{id}` gives 404 with the refreshed grid and "That record no longer exists.".
-- **Sidebar menu:** both admin pages (`/admin` and `/admin/tables/{table}`) share a fixed vertical menu in a left sidebar, which does not scroll with the page: `Applications` (a heading, not a link) with the indented `Clocks` (`/clocks`) and `Exchange Rates` (`/xrates`), `Tables` (a heading, not a link) with the indented `timezones` (`/admin/tables/timezones`), `xrates` (`/admin/tables/xrates`) and `ships` (`/admin/tables/ships`), `Settings` (`/admin`), and `Log out` (the `POST /admin/logout` form). All items are bold dark grey and look the same; the current page's item also carries `aria-current="page"` for assistive technology.
+- **Sidebar menu:** both admin pages (`/admin` and `/admin/tables/{table}`) share a fixed vertical menu in a left sidebar, which does not scroll with the page: `Applications` (a heading, not a link) with the indented `Clocks` (`/clocks`) and `Exchange Rates` (`/xrates`), `Tables` (a heading, not a link) with the indented `clocks` (`/admin/tables/clocks`), `xrates` (`/admin/tables/xrates`) and `ships` (`/admin/tables/ships`), `Settings` (`/admin`), and `Log out` (the `POST /admin/logout` form). All items are bold dark grey and look the same; the current page's item also carries `aria-current="page"` for assistive technology.
 - **Adding a table:** an adapter in `internal/admintable` plus one line in `All`. No handler, route or template changes.
 
 ## 6. Clock display
@@ -418,7 +419,7 @@ Each poll replaces the entire wrapper. A change to the title, colours or refresh
 
 ## 8. Configuration
 
-The clock display, exchange rates, ship schedule and table settings are configured from the admin settings page; the clocks themselves are managed on the `timezones` table page. There are no environment variables or config files. The command-line options are:
+The clock display, exchange rates, ship schedule and table settings are configured from the admin settings page; the clocks themselves are managed on the `clocks` table page. There are no environment variables or config files. The command-line options are:
 
 | Command / flag          | Default             | Purpose                                                                                           |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
@@ -439,7 +440,7 @@ The clock display, exchange rates, ship schedule and table settings are configur
 - Runtime failures (such as a port in use, a database error, or mismatched passwords) print a message to stderr and exit with status 1.
 - A normal `serve` shutdown exits with status 0 (section 2.2).
 
-- **Clocks:** the `timezones` table.
+- **Clocks:** the `clocks` table.
 - **Clock display settings:** the `settings` singleton (section 3.2).
 - **Exchange rates:** the `xrates` cache, refreshed from Open Exchange Rates at the configured local times or with Update Now (section 3.6).
 - **Ship schedule:** the `ships` cache, refreshed from the Port of Tauranga feed at the configured local times or with Update Now (section 3.7).
@@ -486,11 +487,11 @@ Per the project guidelines. Every test builds its own database and server, so th
 - **Unit tests** use Go's built-in `testing` package with table-driven tests.
   - `internal/clock`: time formatting, and colour-class selection (exact zone `UTC` only), using an injected `now`.
   - `internal/settings`: validation rules (title trimming and length, colour format, refresh range, table page size, exchange-rate fields), currency-code and schedule parsing, and setting or clearing the app ID.
-  - `internal/zones`: label and zone trimming, uniqueness, rejection of `""` and `Local`, the nine-enabled limit, `ListEnabled`, and `ListPage` paging, clamping, ordering and totals.
+  - `internal/clocks`: label and time zone trimming, uniqueness, rejection of `""` and `Local`, the nine-enabled limit, `ListEnabled`, and `ListPage` paging, clamping, ordering and totals.
   - `internal/xrates`: cache create/get/update/delete, bulk replacement and rollback on failure, paging and search, display calculations, the updater against a fake Open Exchange Rates server, and the scheduler's due-time check.
   - `internal/ships`: parsing the feed (section titles, header rows, trailing commas, ports with commas, blank times, unreadable rows, UTC conversion), cache create/get/update/delete, replacement and rollback on failure, paging and search, the updater against a fake feed server, and the scheduler's due-time check.
   - `internal/paging`: `Clamp` at the ends, beyond the last page, the `LastPage` sentinel and an empty table.
-  - `internal/admintable`: region grouping, and the timezones, xrates and ships adapters' columns, defaults, raw cells, `Load`, create/update values and error mapping.
+  - `internal/admintable`: region grouping, and the clocks, xrates and ships adapters' columns, defaults, raw cells, `Load`, create/update values and error mapping.
   - `internal/db`: migrations apply in order, once, and are idempotent; a newer `user_version` is refused.
   - `internal/auth`: password hashing, username validation and normalisation, and session storage.
   - `internal/auditlog`: the 1000-line cap removes the oldest lines.
@@ -508,12 +509,12 @@ Per the project guidelines. Every test builds its own database and server, so th
 ## 12. Implementation plan
 
 1. **Skeleton:** `go mod init`, `mise.toml`, `.gitignore`, `main.go` with `serve` and `set` flags, `--help` and usage errors, embedded assets, placeholder `/`, `build` task.
-2. **Database:** `internal/db` (open SQLite with the rollback journal, not WAL, apply migrations by `user_version`); `0001_init.sql` creating the four tables with `CHECK`, `UNIQUE` and `PRIMARY KEY` constraints, plus the settings and zone seeds.
+2. **Database:** `internal/db` (open SQLite with the rollback journal, not WAL, apply migrations by `user_version`); `0001_init.sql` creating the four tables with `CHECK`, `UNIQUE` and `PRIMARY KEY` constraints, plus the settings and clock seeds.
 3. **`internal/clock`:** time formatting and colour-class logic, test-first.
 4. **`internal/settings`:** read, validate and update the singleton, with tests.
 5. **Clocks page:** layout, clock grid fragment for polls, polling wrapper, CSS variables, font embedding, `app.js` (422 swap and stale indicator), `httptest` rendering tests.
 6. **Admin authentication:** `set admin` command with bcrypt and username validation and normalisation; login against `admins` with the dummy-hash comparison; `sessions` rows and cookie handling; HTMX forms and `HX-Redirect`; middleware; logout; `HX-Request` check; login hint when no admin exists; `internal/auditlog` and request logging; tests against a temporary database.
-7. **Clock management:** `internal/zones` repository and validation; list, add, edit, enable/disable, move, delete with `hx-confirm`; uniqueness, the nine-enabled limit, and validation messages.
+7. **Clock management:** `internal/clocks` repository and validation, and the `clocks` table adapter; add, edit, enable/disable, reorder and delete through the generic table page, with `hx-confirm` on delete; uniqueness, the nine-enabled limit, and validation messages.
 8. **Settings UI:** form with colour pickers, number inputs and validation messages.
 9. **Desktop mode:** `serve --launch` and `open [--addr ADDR]`.
 10. **Polish:** test IDs, README run instructions (including the PocketBase reference, which is now wrong), mise tasks, the DSEG7 side-by-side check.
@@ -540,8 +541,8 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Security headers            | `nosniff`, `X-Frame-Options: DENY`, CSP `default-src 'self'`; 64 KiB body limit; 10 s header timeout; graceful shutdown                                    |
 | Audit log                   | `noticeboard.log` (`serve --log`); logins and mutating admin requests; capped at 1000 lines                                                                |
 | Clock limit                 | Fixed 3×3 grid; at most nine enabled clocks; disabled clocks unlimited                                                                                     |
-| Clock uniqueness            | Labels (trimmed) and zones are unique; zones `""` and `Local` rejected                                                                                     |
-| Clock ordering              | Manual, via the unique `sort` field, edited on the `timezones` table page                                                                                   |
+| Clock uniqueness            | Labels (trimmed) and time zones are unique; `""` and `Local` rejected                                                                                     |
+| Clock ordering              | Manual, via the unique `sort` field, edited on the `clocks` table page                                                                                   |
 | UTC clock                   | Exactly zone `UTC`; labels are not used                                                                                                                    |
 | Configurable clock display  | Title, refresh interval, and four colours (background, label, clock, UTC); label text fixed white; title uses the label colour                             |
 | Colour format               | `#rrggbb`, case-insensitive on input, stored lowercase                                                                                                     |

@@ -15,9 +15,9 @@ import (
 // The grid shows the table's own columns, and the form edits the fields the
 // adapter names.
 type Table interface {
-	// Slug is the URL segment and registry key, such as "timezones".
+	// Slug is the URL segment and registry key, such as "clocks".
 	Slug() string
-	// Title is the page heading, such as "Time zones".
+	// Title is the page heading, such as "Clocks".
 	Title() string
 	// Columns are the table's column titles, in display order, including the
 	// primary key. List returns one raw value per column.

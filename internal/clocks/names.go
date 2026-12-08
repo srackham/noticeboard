@@ -1,4 +1,4 @@
-package zones
+package clocks
 
 import (
 	_ "embed"
@@ -7,7 +7,7 @@ import (
 )
 
 // zoneNamesText is the list of zone names offered by the time zone drop-down
-// of the timezones table form. Its header explains how to regenerate it.
+// of the clocks table form. Its header explains how to regenerate it.
 //
 //go:embed zonenames.txt
 var zoneNamesText string

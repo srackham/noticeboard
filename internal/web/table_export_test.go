@@ -15,14 +15,14 @@ func TestTablePageShowsExportLinks(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	body := tableFullPage(t, h, c, timezonesPath+"?q=Asia")
-	fragment := tableBody(t, h, c, timezonesPath+"?q=Asia")
+	body := tableFullPage(t, h, c, clocksPath+"?q=Asia")
+	fragment := tableBody(t, h, c, clocksPath+"?q=Asia")
 	for _, body := range []string{body, fragment} {
 		for _, want := range []string{
 			`data-testid="export-csv"`,
-			`href="/admin/tables/timezones/export?format=csv&amp;q=Asia"`,
+			`href="/admin/tables/clocks/export?format=csv&amp;q=Asia"`,
 			`data-testid="export-json"`,
-			`href="/admin/tables/timezones/export?format=json&amp;q=Asia"`,
+			`href="/admin/tables/clocks/export?format=json&amp;q=Asia"`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("table response missing %q:\n%s", want, body)
@@ -53,14 +53,14 @@ func TestTableExportCSV(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 
 	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet,
-		timezonesPath+"/export?format=csv", nil), c))
+		clocksPath+"/export?format=csv", nil), c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
 	if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/csv") {
 		t.Errorf("Content-Type = %q, want text/csv", got)
 	}
-	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="timezones.csv"` {
+	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="clocks.csv"` {
 		t.Errorf("Content-Disposition = %q", got)
 	}
 
@@ -68,7 +68,7 @@ func TestTableExportCSV(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read CSV: %v", err)
 	}
-	header := []string{"id", "label", "zone", "enabled", "sort"}
+	header := []string{"id", "label", "timezone", "enabled", "sort"}
 	if len(rows) != 10 {
 		t.Fatalf("CSV rows = %d, want 10 (header plus 9 clocks)", len(rows))
 	}
@@ -81,7 +81,7 @@ func TestTableExportCSV(t *testing.T) {
 
 	// The export follows the active search filter.
 	rec = serve(h, withCookie(httptest.NewRequest(http.MethodGet,
-		timezonesPath+"/export?format=csv&q=Asia", nil), c))
+		clocksPath+"/export?format=csv&q=Asia", nil), c))
 	rows, err = csv.NewReader(strings.NewReader(rec.Body.String())).ReadAll()
 	if err != nil {
 		t.Fatalf("read filtered CSV: %v", err)
@@ -102,14 +102,14 @@ func TestTableExportJSON(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 
 	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet,
-		timezonesPath+"/export?format=json", nil), c))
+		clocksPath+"/export?format=json", nil), c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
 	if got := rec.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
 		t.Errorf("Content-Type = %q", got)
 	}
-	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="timezones.json"` {
+	if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="clocks.json"` {
 		t.Errorf("Content-Disposition = %q", got)
 	}
 
@@ -120,7 +120,7 @@ func TestTableExportJSON(t *testing.T) {
 	if len(records) != 9 {
 		t.Fatalf("JSON records = %d, want 9", len(records))
 	}
-	want := map[string]string{"id": "1", "label": "UTC", "zone": "UTC", "enabled": "1", "sort": "10"}
+	want := map[string]string{"id": "1", "label": "UTC", "timezone": "UTC", "enabled": "1", "sort": "10"}
 	for key, value := range want {
 		if records[0][key] != value {
 			t.Errorf("first JSON record[%s] = %q, want %q", key, records[0][key], value)
@@ -128,7 +128,7 @@ func TestTableExportJSON(t *testing.T) {
 	}
 
 	rec = serve(h, withCookie(httptest.NewRequest(http.MethodGet,
-		timezonesPath+"/export?format=json&q=Asia", nil), c))
+		clocksPath+"/export?format=json&q=Asia", nil), c))
 	records = nil
 	if err := json.Unmarshal(rec.Body.Bytes(), &records); err != nil {
 		t.Fatalf("read filtered JSON: %v", err)
@@ -137,8 +137,8 @@ func TestTableExportJSON(t *testing.T) {
 		t.Fatalf("filtered JSON records = %d, want 3", len(records))
 	}
 	for _, record := range records {
-		if !strings.Contains(record["zone"], "Asia/") {
-			t.Errorf("filtered JSON record has zone %q, want an Asia zone", record["zone"])
+		if !strings.Contains(record["timezone"], "Asia/") {
+			t.Errorf("filtered JSON record has timezone %q, want an Asia time zone", record["timezone"])
 		}
 	}
 }
@@ -147,10 +147,10 @@ func TestTableExportEmpty(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
-	exec(t, sqlDB, `DELETE FROM timezones`)
+	exec(t, sqlDB, `DELETE FROM clocks`)
 
 	csvRec := serve(h, withCookie(httptest.NewRequest(http.MethodGet,
-		timezonesPath+"/export?format=csv", nil), c))
+		clocksPath+"/export?format=csv", nil), c))
 	rows, err := csv.NewReader(strings.NewReader(csvRec.Body.String())).ReadAll()
 	if err != nil {
 		t.Fatalf("read empty CSV: %v", err)
@@ -160,7 +160,7 @@ func TestTableExportEmpty(t *testing.T) {
 	}
 
 	jsonRec := serve(h, withCookie(httptest.NewRequest(http.MethodGet,
-		timezonesPath+"/export?format=json", nil), c))
+		clocksPath+"/export?format=json", nil), c))
 	var records []map[string]string
 	if err := json.Unmarshal(jsonRec.Body.Bytes(), &records); err != nil {
 		t.Fatalf("read empty JSON: %v", err)
@@ -179,7 +179,7 @@ func TestTableExportErrors(t *testing.T) {
 		path string
 		want int
 	}{
-		{path: timezonesPath + "/export?format=xml", want: http.StatusBadRequest},
+		{path: clocksPath + "/export?format=xml", want: http.StatusBadRequest},
 		{path: "/admin/tables/nope/export?format=csv", want: http.StatusNotFound},
 	} {
 		rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, tt.path, nil), c))
@@ -189,7 +189,7 @@ func TestTableExportErrors(t *testing.T) {
 	}
 
 	// The export route needs a session like the rest of the admin pages.
-	rec := serve(h, httptest.NewRequest(http.MethodGet, timezonesPath+"/export?format=csv", nil))
+	rec := serve(h, httptest.NewRequest(http.MethodGet, clocksPath+"/export?format=csv", nil))
 	if rec.Code != http.StatusSeeOther {
 		t.Errorf("without session: status = %d, want 303", rec.Code)
 	}

@@ -15,7 +15,7 @@ import (
 )
 
 // The URL prefix of the table page used by the tests.
-const timezonesPath = "/admin/tables/timezones"
+const clocksPath = "/admin/tables/clocks"
 
 // tableBody fetches a table page as the admin browser would.
 func tableBody(t *testing.T, h http.Handler, c *http.Cookie, path string) string {
@@ -54,18 +54,18 @@ func TestTablePageShowsRawColumns(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	body := tableFullPage(t, h, c, timezonesPath)
+	body := tableFullPage(t, h, c, clocksPath)
 	for _, want := range []string{
 		"<!DOCTYPE html>",
 		`>id</a>`,
 		`>label</a>`,
-		`>zone</a>`,
+		`>timezone</a>`,
 		`>enabled</a>`,
 		`>sort</a>`,
 		"<th>Actions</th>",
 		"Showing 1–9 of 9 records.",
 		"Page 1 of 1",
-		`hx-get="` + timezonesPath + `/new"`,
+		`hx-get="` + clocksPath + `/new"`,
 		`href="/admin"`,
 		`data-idle-timeout="900"`,
 	} {
@@ -95,7 +95,7 @@ func TestTablePageFragmentAndVary(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	req := withCookie(httptest.NewRequest(http.MethodGet, timezonesPath, nil), c)
+	req := withCookie(httptest.NewRequest(http.MethodGet, clocksPath, nil), c)
 	req.Header.Set("HX-Request", "true")
 	rec := serve(h, req)
 	if rec.Code != http.StatusOK {
@@ -119,7 +119,7 @@ func TestTablePageSizeComesFromSettings(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 
 	setPageSize(t, h, c, "5")
-	body := tableBody(t, h, c, timezonesPath)
+	body := tableBody(t, h, c, clocksPath)
 	if n := strings.Count(body, `data-testid="table-row"`); n != 5 {
 		t.Errorf("rows = %d, want 5 (the page size setting)", n)
 	}
@@ -127,7 +127,7 @@ func TestTablePageSizeComesFromSettings(t *testing.T) {
 		t.Errorf("count or pager wrong:\n%s", body)
 	}
 
-	second := tableBody(t, h, c, timezonesPath+"?page=2")
+	second := tableBody(t, h, c, clocksPath+"?page=2")
 	if n := strings.Count(second, `data-testid="table-row"`); n != 4 {
 		t.Errorf("page 2 rows = %d, want 4", n)
 	}
@@ -137,7 +137,7 @@ func TestTablePageSizeComesFromSettings(t *testing.T) {
 
 	// A new size applies on the next request.
 	setPageSize(t, h, c, "10")
-	if n := strings.Count(tableBody(t, h, c, timezonesPath), `data-testid="table-row"`); n != 9 {
+	if n := strings.Count(tableBody(t, h, c, clocksPath), `data-testid="table-row"`); n != 9 {
 		t.Errorf("rows after size 10 = %d, want 9", n)
 	}
 }
@@ -149,7 +149,7 @@ func TestTablePageParsing(t *testing.T) {
 	setPageSize(t, h, c, "5")
 
 	for _, bad := range []string{"0", "-1", "abc", "1.5"} {
-		rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, timezonesPath+"?page="+bad, nil), c))
+		rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, clocksPath+"?page="+bad, nil), c))
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("page=%s: status = %d, want 400", bad, rec.Code)
 		}
@@ -159,7 +159,7 @@ func TestTablePageParsing(t *testing.T) {
 	}
 
 	// A page past the end shows the last page.
-	body := tableBody(t, h, c, timezonesPath+"?page=99")
+	body := tableBody(t, h, c, clocksPath+"?page=99")
 	if !strings.Contains(body, "Page 2 of 2") || !strings.Contains(body, "Showing 6–9 of 9 records.") {
 		t.Errorf("clamped page wrong:\n%s", body)
 	}
@@ -169,16 +169,16 @@ func TestTablePageEmpty(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
-	exec(t, sqlDB, `DELETE FROM timezones`)
+	exec(t, sqlDB, `DELETE FROM clocks`)
 
-	body := tableBody(t, h, c, timezonesPath)
+	body := tableBody(t, h, c, clocksPath)
 	if !strings.Contains(body, "No records yet.") {
 		t.Errorf("empty message missing:\n%s", body)
 	}
 	if strings.Contains(body, `data-testid="pager"`) {
 		t.Error("empty table should show no pager")
 	}
-	if !strings.Contains(tableFullPage(t, h, c, timezonesPath), `hx-get="`+timezonesPath+`/new"`) {
+	if !strings.Contains(tableFullPage(t, h, c, clocksPath), `hx-get="`+clocksPath+`/new"`) {
 		t.Error("Add record should still be offered")
 	}
 }
@@ -188,11 +188,11 @@ func TestTableNewFormDefaults(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	body := tableBody(t, h, c, timezonesPath+"/new")
+	body := tableBody(t, h, c, clocksPath+"/new")
 	for _, want := range []string{
-		`hx-post="` + timezonesPath + `"`,
+		`hx-post="` + clocksPath + `"`,
 		`name="label"`,
-		`name="zone"`,
+		`name="timezone"`,
 		`name="enabled" type="text" value="1"`,
 		`name="sort" type="text" value="91"`,
 	} {
@@ -208,12 +208,12 @@ func TestTableCreate(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 
 	form := url.Values{
-		"label":   {"Honolulu"},
-		"zone":    {"Pacific/Honolulu"},
-		"enabled": {"0"},
-		"sort":    {"42"},
+		"label":    {"Honolulu"},
+		"timezone": {"Pacific/Honolulu"},
+		"enabled":  {"0"},
+		"sort":     {"42"},
 	}
-	rec := serve(h, adminRequest(http.MethodPost, timezonesPath, form, c))
+	rec := serve(h, adminRequest(http.MethodPost, clocksPath, form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -226,7 +226,7 @@ func TestTableCreate(t *testing.T) {
 	}
 
 	var enabled, sort int
-	if err := sqlDB.QueryRow(`SELECT enabled, sort FROM timezones WHERE label = 'Honolulu'`).Scan(&enabled, &sort); err != nil {
+	if err := sqlDB.QueryRow(`SELECT enabled, sort FROM clocks WHERE label = 'Honolulu'`).Scan(&enabled, &sort); err != nil {
 		t.Fatalf("read created clock: %v", err)
 	}
 	if enabled != 0 || sort != 42 {
@@ -240,8 +240,8 @@ func TestTableCreateShowsLastPage(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	setPageSize(t, h, c, "5")
 
-	form := url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"99"}}
-	body := serve(h, adminRequest(http.MethodPost, timezonesPath, form, c)).Body.String()
+	form := url.Values{"label": {"Honolulu"}, "timezone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"99"}}
+	body := serve(h, adminRequest(http.MethodPost, clocksPath, form, c)).Body.String()
 	if !strings.Contains(body, "Page 2 of 2") || !strings.Contains(body, "Honolulu") {
 		t.Errorf("create should show the last page with the new record:\n%s", body)
 	}
@@ -256,27 +256,27 @@ func TestTableCreateValidation(t *testing.T) {
 	}{
 		{
 			name:     "duplicate label",
-			form:     url.Values{"label": {"UTC"}, "zone": {"Europe/London"}, "enabled": {"0"}, "sort": {"42"}},
+			form:     url.Values{"label": {"UTC"}, "timezone": {"Europe/London"}, "enabled": {"0"}, "sort": {"42"}},
 			wantText: "That label is already used by another clock.",
 		},
 		{
 			name:     "unknown zone",
-			form:     url.Values{"label": {"Mars"}, "zone": {"Mars/Olympus"}, "enabled": {"0"}, "sort": {"42"}},
+			form:     url.Values{"label": {"Mars"}, "timezone": {"Mars/Olympus"}, "enabled": {"0"}, "sort": {"42"}},
 			wantText: "Unknown time zone.",
 		},
 		{
 			name:     "clashing sort",
-			form:     url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"10"}},
+			form:     url.Values{"label": {"Honolulu"}, "timezone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"10"}},
 			wantText: "That sort value is already used by another clock.",
 		},
 		{
 			name:     "enabled not 0 or 1",
-			form:     url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"yes"}, "sort": {"42"}},
+			form:     url.Values{"label": {"Honolulu"}, "timezone": {"Pacific/Honolulu"}, "enabled": {"yes"}, "sort": {"42"}},
 			wantText: "Enabled must be 0 or 1.",
 		},
 		{
 			name:     "sort not a number",
-			form:     url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"soon"}},
+			form:     url.Values{"label": {"Honolulu"}, "timezone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"soon"}},
 			wantText: "Sort must be a whole number.",
 		},
 	}
@@ -285,7 +285,7 @@ func TestTableCreateValidation(t *testing.T) {
 			h, sqlDB := newTestServer(t)
 			c := adminSession(t, h, sqlDB)
 
-			rec := serve(h, adminRequest(http.MethodPost, timezonesPath, tt.form, c))
+			rec := serve(h, adminRequest(http.MethodPost, clocksPath, tt.form, c))
 			if rec.Code != http.StatusUnprocessableEntity {
 				t.Fatalf("status = %d, want 422", rec.Code)
 			}
@@ -306,8 +306,8 @@ func TestTableCreateRefusedWhenNineEnabled(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	form := url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"1"}, "sort": {"42"}}
-	rec := serve(h, adminRequest(http.MethodPost, timezonesPath, form, c))
+	form := url.Values{"label": {"Honolulu"}, "timezone": {"Pacific/Honolulu"}, "enabled": {"1"}, "sort": {"42"}}
+	rec := serve(h, adminRequest(http.MethodPost, clocksPath, form, c))
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422", rec.Code)
 	}
@@ -326,9 +326,9 @@ func TestTableEditFormShowsAllEditableFields(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	id := clockID(t, sqlDB, "Australia/Sydney")
 
-	body := tableBody(t, h, c, timezonesPath+"/"+id+"/edit?page=1")
+	body := tableBody(t, h, c, clocksPath+"/"+id+"/edit?page=1")
 	for _, want := range []string{
-		`hx-post="` + timezonesPath + `/` + id + `?page=1"`,
+		`hx-post="` + clocksPath + `/` + id + `?page=1"`,
 		`value="Melbourne/Sydney"`,
 		`<option value="Australia/Sydney" selected>Australia/Sydney</option>`,
 		`name="enabled" type="text" value="1"`,
@@ -347,9 +347,9 @@ func TestTableUpdate(t *testing.T) {
 	id := clockID(t, sqlDB, "Asia/Kolkata")
 
 	// Free a place so the record can stay enabled while sort changes.
-	exec(t, sqlDB, `UPDATE timezones SET enabled = 0 WHERE zone = 'Europe/Moscow'`)
-	form := url.Values{"label": {"Delhi"}, "zone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"77"}}
-	rec := serve(h, adminRequest(http.MethodPost, timezonesPath+"/"+id+"?page=1", form, c))
+	exec(t, sqlDB, `UPDATE clocks SET enabled = 0 WHERE timezone = 'Europe/Moscow'`)
+	form := url.Values{"label": {"Delhi"}, "timezone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"77"}}
+	rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+id+"?page=1", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -359,7 +359,7 @@ func TestTableUpdate(t *testing.T) {
 
 	var label string
 	var sort int
-	if err := sqlDB.QueryRow(`SELECT label, sort FROM timezones WHERE id = ?`, id).Scan(&label, &sort); err != nil {
+	if err := sqlDB.QueryRow(`SELECT label, sort FROM clocks WHERE id = ?`, id).Scan(&label, &sort); err != nil {
 		t.Fatalf("read clock: %v", err)
 	}
 	if label != "Delhi" || sort != 77 {
@@ -373,12 +373,12 @@ func TestTableUpdateCanDisableARecord(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	id := clockID(t, sqlDB, "Europe/Moscow")
 
-	form := url.Values{"label": {"Russia"}, "zone": {"Europe/Moscow"}, "enabled": {"0"}, "sort": {"8"}}
-	if rec := serve(h, adminRequest(http.MethodPost, timezonesPath+"/"+id+"?page=1", form, c)); rec.Code != http.StatusOK {
+	form := url.Values{"label": {"Russia"}, "timezone": {"Europe/Moscow"}, "enabled": {"0"}, "sort": {"8"}}
+	if rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+id+"?page=1", form, c)); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	var enabled int
-	sqlDB.QueryRow(`SELECT enabled FROM timezones WHERE id = ?`, id).Scan(&enabled)
+	sqlDB.QueryRow(`SELECT enabled FROM clocks WHERE id = ?`, id).Scan(&enabled)
 	if enabled != 0 {
 		t.Errorf("enabled = %d after disabling, want 0", enabled)
 	}
@@ -390,8 +390,8 @@ func TestTableUpdateValidation(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	id := clockID(t, sqlDB, "Asia/Kolkata")
 
-	form := url.Values{"label": {"Delhi"}, "zone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"20"}}
-	rec := serve(h, adminRequest(http.MethodPost, timezonesPath+"/"+id+"?page=1", form, c))
+	form := url.Values{"label": {"Delhi"}, "timezone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"20"}}
+	rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+id+"?page=1", form, c))
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422", rec.Code)
 	}
@@ -399,7 +399,7 @@ func TestTableUpdateValidation(t *testing.T) {
 	if !strings.Contains(body, "That sort value is already used by another clock.") {
 		t.Errorf("sort message missing:\n%s", body)
 	}
-	if !strings.Contains(body, `hx-post="`+timezonesPath+`/`+id+`?page=1"`) {
+	if !strings.Contains(body, `hx-post="`+clocksPath+`/`+id+`?page=1"`) {
 		t.Errorf("form should keep its action and page:\n%s", body)
 	}
 }
@@ -411,17 +411,17 @@ func TestTableUpdateRefusedWhenNineEnabled(t *testing.T) {
 	// Disable one clock, then add an enabled one: nine are enabled and the
 	// disabled clock cannot be turned on.
 	utc := clockID(t, sqlDB, "UTC")
-	form := url.Values{"label": {"UTC"}, "zone": {"UTC"}, "enabled": {"0"}, "sort": {"1"}}
-	if rec := serve(h, adminRequest(http.MethodPost, timezonesPath+"/"+utc+"?page=1", form, c)); rec.Code != http.StatusOK {
+	form := url.Values{"label": {"UTC"}, "timezone": {"UTC"}, "enabled": {"0"}, "sort": {"1"}}
+	if rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+utc+"?page=1", form, c)); rec.Code != http.StatusOK {
 		t.Fatalf("disable UTC: status = %d", rec.Code)
 	}
-	create := url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"1"}, "sort": {"42"}}
-	if rec := serve(h, adminRequest(http.MethodPost, timezonesPath, create, c)); rec.Code != http.StatusOK {
+	create := url.Values{"label": {"Honolulu"}, "timezone": {"Pacific/Honolulu"}, "enabled": {"1"}, "sort": {"42"}}
+	if rec := serve(h, adminRequest(http.MethodPost, clocksPath, create, c)); rec.Code != http.StatusOK {
 		t.Fatalf("create enabled clock: status = %d", rec.Code)
 	}
 
-	enable := url.Values{"label": {"UTC"}, "zone": {"UTC"}, "enabled": {"1"}, "sort": {"1"}}
-	rec := serve(h, adminRequest(http.MethodPost, timezonesPath+"/"+utc+"?page=1", enable, c))
+	enable := url.Values{"label": {"UTC"}, "timezone": {"UTC"}, "enabled": {"1"}, "sort": {"1"}}
+	rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+utc+"?page=1", enable, c))
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422", rec.Code)
 	}
@@ -436,12 +436,12 @@ func TestTableDelete(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	id := clockID(t, sqlDB, "Europe/Moscow")
 
-	rec := serve(h, adminRequest(http.MethodDelete, timezonesPath+"/"+id+"?page=1", nil, c))
+	rec := serve(h, adminRequest(http.MethodDelete, clocksPath+"/"+id+"?page=1", nil, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
 	var n int
-	sqlDB.QueryRow(`SELECT COUNT(*) FROM timezones WHERE id = ?`, id).Scan(&n)
+	sqlDB.QueryRow(`SELECT COUNT(*) FROM clocks WHERE id = ?`, id).Scan(&n)
 	if n != 0 {
 		t.Errorf("record still present after delete")
 	}
@@ -454,12 +454,12 @@ func TestTableDeleteClampsThePage(t *testing.T) {
 	setPageSize(t, h, c, "5")
 	for _, zone := range []string{"America/Vancouver", "Asia/Manila", "Europe/Moscow", "Europe/Kyiv"} {
 		id := clockID(t, sqlDB, zone)
-		rec := serve(h, adminRequest(http.MethodDelete, timezonesPath+"/"+id+"?page=2", nil, c))
+		rec := serve(h, adminRequest(http.MethodDelete, clocksPath+"/"+id+"?page=2", nil, c))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("delete %s: status = %d, want 200", zone, rec.Code)
 		}
 	}
-	body := tableBody(t, h, c, timezonesPath+"?page=2")
+	body := tableBody(t, h, c, clocksPath+"?page=2")
 	if !strings.Contains(body, "Page 1 of 1") || !strings.Contains(body, "Showing 1–5 of 5 records.") {
 		t.Errorf("page not clamped after deleting the last page:\n%s", body)
 	}
@@ -469,9 +469,9 @@ func TestTableUnknownRecord(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
-	missing := timezonesPath + "/999999"
+	missing := clocksPath + "/999999"
 
-	form := url.Values{"label": {"X"}, "zone": {"UTC"}, "enabled": {"1"}, "sort": {"99"}}
+	form := url.Values{"label": {"X"}, "timezone": {"UTC"}, "enabled": {"1"}, "sort": {"99"}}
 	for _, req := range []*http.Request{
 		adminRequest(http.MethodPost, missing+"?page=1", form, c),
 		adminRequest(http.MethodDelete, missing+"?page=1", nil, c),
@@ -517,12 +517,12 @@ func TestTableNeedsSessionAndHTMX(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	req := httptest.NewRequest(http.MethodGet, timezonesPath, nil)
+	req := httptest.NewRequest(http.MethodGet, clocksPath, nil)
 	req.Header.Set("HX-Request", "true")
 	if rec := serve(h, req); rec.Code != http.StatusUnauthorized {
 		t.Errorf("GET without session: status = %d, want 401", rec.Code)
 	}
-	if rec := serve(h, httptest.NewRequest(http.MethodGet, timezonesPath, nil)); rec.Code != http.StatusSeeOther {
+	if rec := serve(h, httptest.NewRequest(http.MethodGet, clocksPath, nil)); rec.Code != http.StatusSeeOther {
 		t.Errorf("plain GET without session: status = %d, want 303", rec.Code)
 	}
 
@@ -530,11 +530,11 @@ func TestTableNeedsSessionAndHTMX(t *testing.T) {
 	if c == nil {
 		t.Fatal("login did not set a cookie")
 	}
-	form := url.Values{"label": {"X"}, "zone": {"UTC"}, "enabled": {"1"}, "sort": {"99"}}
+	form := url.Values{"label": {"X"}, "timezone": {"UTC"}, "enabled": {"1"}, "sort": {"99"}}
 	for _, req := range []*http.Request{
-		withCookie(httptest.NewRequest(http.MethodPost, timezonesPath, strings.NewReader(form.Encode())), c),
-		withCookie(httptest.NewRequest(http.MethodDelete, timezonesPath+"/1", nil), c),
-		withCookie(httptest.NewRequest(http.MethodPost, timezonesPath+"/1", strings.NewReader(form.Encode())), c),
+		withCookie(httptest.NewRequest(http.MethodPost, clocksPath, strings.NewReader(form.Encode())), c),
+		withCookie(httptest.NewRequest(http.MethodDelete, clocksPath+"/1", nil), c),
+		withCookie(httptest.NewRequest(http.MethodPost, clocksPath+"/1", strings.NewReader(form.Encode())), c),
 	} {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		if rec := serve(h, req); rec.Code != http.StatusForbidden {
@@ -554,12 +554,12 @@ func TestTableChangesAreAudited(t *testing.T) {
 	h := srv.Handler()
 	c := adminSession(t, h, sqlDB)
 
-	form := url.Values{"label": {"Honolulu"}, "zone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"42"}}
-	serve(h, adminRequest(http.MethodPost, timezonesPath, form, c))
+	form := url.Values{"label": {"Honolulu"}, "timezone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"42"}}
+	serve(h, adminRequest(http.MethodPost, clocksPath, form, c))
 	id := clockID(t, sqlDB, "Asia/Kolkata")
-	update := url.Values{"label": {"Delhi"}, "zone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"3"}}
-	serve(h, adminRequest(http.MethodPost, timezonesPath+"/"+id+"?page=1", update, c))
-	serve(h, adminRequest(http.MethodDelete, timezonesPath+"/"+id+"?page=1", nil, c))
+	update := url.Values{"label": {"Delhi"}, "timezone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"3"}}
+	serve(h, adminRequest(http.MethodPost, clocksPath+"/"+id+"?page=1", update, c))
+	serve(h, adminRequest(http.MethodDelete, clocksPath+"/"+id+"?page=1", nil, c))
 
 	var lines []string
 	for _, line := range auditLines(t, logPath) {
@@ -571,9 +571,9 @@ func TestTableChangesAreAudited(t *testing.T) {
 		t.Fatalf("audit lines = %d, want 3:\n%s", len(lines), strings.Join(lines, "\n"))
 	}
 	for i, want := range []string{
-		"POST " + timezonesPath + " 200",
-		"POST " + timezonesPath + "/" + id + " 200",
-		"DELETE " + timezonesPath + "/" + id + " 200",
+		"POST " + clocksPath + " 200",
+		"POST " + clocksPath + "/" + id + " 200",
+		"DELETE " + clocksPath + "/" + id + " 200",
 	} {
 		if !strings.Contains(lines[i], want) {
 			t.Errorf("line %d = %q, want it to contain %q", i, lines[i], want)
@@ -672,12 +672,12 @@ func TestTablePagerURLs(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	setPageSize(t, h, c, "5")
 
-	body := tableBody(t, h, c, timezonesPath)
-	if !strings.Contains(body, `hx-get="`+timezonesPath+`?page=2"`) {
+	body := tableBody(t, h, c, clocksPath)
+	if !strings.Contains(body, `hx-get="`+clocksPath+`?page=2"`) {
 		t.Errorf("next-page URL missing:\n%s", body)
 	}
-	second := tableBody(t, h, c, timezonesPath+"?page=2")
-	if !strings.Contains(second, `hx-get="`+timezonesPath+`?page=1"`) {
+	second := tableBody(t, h, c, clocksPath+"?page=2")
+	if !strings.Contains(second, `hx-get="`+clocksPath+`?page=1"`) {
 		t.Errorf("previous-page URL missing:\n%s", second)
 	}
 }
@@ -687,7 +687,7 @@ func TestTableSearchFormIsBeforeAddRecord(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	body := tableFullPage(t, h, c, timezonesPath)
+	body := tableFullPage(t, h, c, clocksPath)
 	searchAt := strings.Index(body, `data-testid="table-search"`)
 	addAt := strings.Index(body, `data-testid="add-record"`)
 	if searchAt < 0 || addAt < 0 {
@@ -698,7 +698,7 @@ func TestTableSearchFormIsBeforeAddRecord(t *testing.T) {
 	}
 	for _, want := range []string{
 		`id="table-search-input" name="q" type="search"`,
-		`hx-get="` + timezonesPath + `"`,
+		`hx-get="` + clocksPath + `"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("search form missing %q", want)
@@ -711,7 +711,7 @@ func TestTableSearchFiltersRows(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	body := tableBody(t, h, c, timezonesPath+"?q=Asia")
+	body := tableBody(t, h, c, clocksPath+"?q=Asia")
 	if n := strings.Count(body, `data-testid="table-row"`); n != 3 {
 		t.Errorf("rows = %d, want 3 matching Asia:\n%s", n, body)
 	}
@@ -728,13 +728,13 @@ func TestTableSearchFiltersRows(t *testing.T) {
 	}
 
 	// A normal page load shows the search text in the box.
-	full := tableFullPage(t, h, c, timezonesPath+"?q=Asia")
+	full := tableFullPage(t, h, c, clocksPath+"?q=Asia")
 	if !strings.Contains(full, `value="Asia"`) {
 		t.Error("the search box should keep the active search text")
 	}
 
 	// The filter is case-insensitive for ASCII.
-	lower := tableBody(t, h, c, timezonesPath+"?q=asia")
+	lower := tableBody(t, h, c, clocksPath+"?q=asia")
 	if n := strings.Count(lower, `data-testid="table-row"`); n != 3 {
 		t.Errorf("case-insensitive rows = %d, want 3", n)
 	}
@@ -746,7 +746,7 @@ func TestTableSearchPreservedInLinks(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	setPageSize(t, h, c, "5")
 
-	body := tableBody(t, h, c, timezonesPath+"?q=a")
+	body := tableBody(t, h, c, clocksPath+"?q=a")
 	if !strings.Contains(body, "?page=2&amp;q=a") && !strings.Contains(body, "?page=2&q=a") {
 		t.Errorf("next-page URL should keep the search:\n%s", body)
 	}
@@ -754,7 +754,7 @@ func TestTableSearchPreservedInLinks(t *testing.T) {
 		t.Errorf("edit URL should keep the search:\n%s", body)
 	}
 
-	second := tableBody(t, h, c, timezonesPath+"?q=a&page=2")
+	second := tableBody(t, h, c, clocksPath+"?q=a&page=2")
 	if n := strings.Count(second, `data-testid="table-row"`); n == 0 {
 		t.Errorf("page 2 of the search has no rows:\n%s", second)
 	}
@@ -768,7 +768,7 @@ func TestTableSearchNoMatches(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	body := tableBody(t, h, c, timezonesPath+"?q=Nowhere")
+	body := tableBody(t, h, c, clocksPath+"?q=Nowhere")
 	if !strings.Contains(body, "No records found.") {
 		t.Errorf("no-match message missing:\n%s", body)
 	}
@@ -777,8 +777,8 @@ func TestTableSearchNoMatches(t *testing.T) {
 	}
 
 	// An empty table without a search keeps the old message.
-	exec(t, sqlDB, `DELETE FROM timezones`)
-	if empty := tableBody(t, h, c, timezonesPath); !strings.Contains(empty, "No records yet.") {
+	exec(t, sqlDB, `DELETE FROM clocks`)
+	if empty := tableBody(t, h, c, clocksPath); !strings.Contains(empty, "No records yet.") {
 		t.Errorf("empty table message missing:\n%s", empty)
 	}
 }

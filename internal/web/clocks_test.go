@@ -69,7 +69,7 @@ func exec(t *testing.T, sqlDB *sql.DB, query string) {
 }
 
 // tileRE captures each tile's zone, UTC flag and displayed time, in order.
-var tileRE = regexp.MustCompile(`data-zone="([^"]*)" data-utc="(true|false)">[\s\S]*?<time datetime="([^"]*)">`)
+var tileRE = regexp.MustCompile(`data-timezone="([^"]*)" data-utc="(true|false)">[\s\S]*?<time datetime="([^"]*)">`)
 
 type tile struct{ zone, utc, time string }
 
@@ -145,10 +145,10 @@ func TestClocksPageTilesMarkup(t *testing.T) {
 	if n := strings.Count(body, `data-testid="clock"`); n != 9 {
 		t.Errorf("clock tiles = %d, want 9", n)
 	}
-	if !strings.Contains(body, `class="tile utc" data-testid="clock" data-zone="UTC" data-utc="true"`) {
+	if !strings.Contains(body, `class="tile utc" data-testid="clock" data-timezone="UTC" data-utc="true"`) {
 		t.Errorf("UTC tile should use the utc class:\n%s", body)
 	}
-	if !strings.Contains(body, `class="tile clock" data-testid="clock" data-zone="Asia/Kolkata"`) {
+	if !strings.Contains(body, `class="tile clock" data-testid="clock" data-timezone="Asia/Kolkata"`) {
 		t.Errorf("non-UTC tile should use the clock class:\n%s", body)
 	}
 	if !strings.Contains(body, `<div class="label">New Zealand</div>`) {
@@ -159,7 +159,7 @@ func TestClocksPageTilesMarkup(t *testing.T) {
 func TestClocksPageHidesDisabledClocks(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
-	exec(t, sqlDB, `UPDATE timezones SET enabled = 0 WHERE zone = 'Asia/Kolkata'`)
+	exec(t, sqlDB, `UPDATE clocks SET enabled = 0 WHERE timezone = 'Asia/Kolkata'`)
 
 	body := getClocksFragment(t, h).Body.String()
 	if strings.Contains(body, "Asia/Kolkata") {
@@ -173,7 +173,7 @@ func TestClocksPageHidesDisabledClocks(t *testing.T) {
 func TestClocksPageEmptyMessage(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
-	exec(t, sqlDB, `UPDATE timezones SET enabled = 0`)
+	exec(t, sqlDB, `UPDATE clocks SET enabled = 0`)
 
 	body := getClocksFragment(t, h).Body.String()
 	if !strings.Contains(body, "No clocks are enabled.") {
@@ -203,7 +203,7 @@ func TestClocksPageTitle(t *testing.T) {
 func TestClocksPageEscapesLabelsAndZones(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
-	exec(t, sqlDB, `UPDATE timezones SET label = '<script>x</script>' WHERE zone = 'UTC'`)
+	exec(t, sqlDB, `UPDATE clocks SET label = '<script>x</script>' WHERE timezone = 'UTC'`)
 
 	body := getClocksFragment(t, h).Body.String()
 	if strings.Contains(body, "<script>x</script>") {
@@ -217,7 +217,7 @@ func TestClocksPageEscapesLabelsAndZones(t *testing.T) {
 func TestClocksPageInvalidZoneShowsPlaceholder(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
-	exec(t, sqlDB, `UPDATE timezones SET zone = 'Not/AZone' WHERE zone = 'Europe/Kyiv'`)
+	exec(t, sqlDB, `UPDATE clocks SET timezone = 'Not/AZone' WHERE timezone = 'Europe/Kyiv'`)
 
 	got := tiles(getClocksFragment(t, h).Body.String())
 	if last := got[len(got)-1]; last.time != "--:--" {

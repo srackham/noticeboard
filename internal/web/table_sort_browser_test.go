@@ -18,8 +18,8 @@ func TestTableSortInBrowser(t *testing.T) {
 	ctx := browserContext(t)
 	loginInBrowser(t, ctx, ts.URL)
 
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/admin/tables/timezones")); err != nil {
-		t.Fatalf("navigate to the timezones table: %v", err)
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/admin/tables/clocks")); err != nil {
+		t.Fatalf("navigate to the clocks table: %v", err)
 	}
 	labelHeading := `a.sort[href*="sort=label"]`
 	if err := waitFor(ctx, `document.querySelector('`+labelHeading+`') !== null`); err != nil {

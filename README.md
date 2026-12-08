@@ -10,7 +10,7 @@ A Web application written in Go + HTMX + SQLite to mimic the functionality of th
 - A public exchange rates page showing the base-currency value of each configured currency, with rates from Open Exchange Rates.
 - Scheduled exchange rate updates, plus an Update Now button on the administration settings page.
 - A ship schedule downloaded from the Port of Tauranga shipping CSV feed, updated at scheduled times or with an Update Now button, and cached in the `ships` table.
-- A paginated, searchable administration table for the `timezones` records behind the clocks, with Edit, Delete, and CSV/JSON export. The clocks are added, edited, enabled or disabled, reordered and deleted here.
+- A paginated, searchable administration table for the `clocks` records, with Edit, Delete, and CSV/JSON export. The clocks are added, edited, enabled or disabled, reordered and deleted here.
 - A paginated, searchable administration table for the cached `xrates` records, with Edit, Delete, and CSV/JSON export.
 - A paginated, searchable administration table for the cached `ships` records, with Edit, Delete, and CSV/JSON export.
 - Each clock's time zone is chosen from a list of IANA zones, so daylight saving is applied automatically.
