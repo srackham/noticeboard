@@ -8,5 +8,6 @@ func All(db *sql.DB) []Table {
 	return []Table{
 		NewTimezones(db),
 		NewXrates(db),
+		NewShips(db),
 	}
 }

@@ -112,7 +112,7 @@
     {{- end}}
   </select>
   {{- else}}
-  <input id="field-{{.Name}}" name="{{.Name}}" type="text"{{with .MaxLength}} maxlength="{{.}}"{{end}} value="{{.Value}}" required>
+  <input id="field-{{.Name}}" name="{{.Name}}" type="text"{{with .MaxLength}} maxlength="{{.}}"{{end}} value="{{.Value}}"{{if not .Optional}} required{{end}}>
   {{- end}}
   {{if .Error}}<p class="field-error" data-testid="error-{{.Name}}">{{.Error}}</p>{{end}}
   {{- end}}

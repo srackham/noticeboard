@@ -41,6 +41,7 @@ type Settings struct {
 	BaseCurrency     string  // ISO 4217 code the exchange rates are calculated against
 	CurrencyCodes    string  // comma-separated codes, in display order
 	XratesSchedule   string  // comma-separated HH:MM times; empty disables automatic updates
+	ShipsSchedule    string  // comma-separated HH:MM times; empty disables automatic updates
 	RatesKey         string  // Open Exchange Rates app ID; set from the CLI only
 }
 
@@ -63,6 +64,7 @@ const (
 	FieldBaseCurrency     = "base_currency"
 	FieldCurrencyCodes    = "currency_codes"
 	FieldXratesSchedule   = "xrates_schedule"
+	FieldShipsSchedule    = "ships_schedule"
 )
 
 // Errors maps a field name to a message for the user. It is returned as an
@@ -133,6 +135,12 @@ func Validate(s Settings) (Settings, Errors) {
 		s.XratesSchedule = strings.Join(times, ",")
 	}
 
+	if times, err := ParseSchedule(s.ShipsSchedule); err != nil {
+		fail(FieldShipsSchedule, err.Error())
+	} else {
+		s.ShipsSchedule = strings.Join(times, ",")
+	}
+
 	colours := []struct {
 		field string
 		label string
@@ -160,10 +168,12 @@ func Get(ctx context.Context, db *sql.DB) (Settings, error) {
 	var s Settings
 	err := db.QueryRowContext(ctx, `
 		SELECT title, refresh_seconds, colour_background, colour_label, colour_clock, colour_utc,
-		       table_page_size, login_timeout, base_currency, currency_codes, xrates_schedule, rates_key
+		       table_page_size, login_timeout, base_currency, currency_codes, xrates_schedule, rates_key,
+		       ships_schedule
 		FROM settings WHERE id = 1`).Scan(
 		&s.Title, &s.RefreshSeconds, &s.ColourBackground, &s.ColourLabel, &s.ColourClock, &s.ColourUTC,
 		&s.TablePageSize, &s.LoginTimeout, &s.BaseCurrency, &s.CurrencyCodes, &s.XratesSchedule, &s.RatesKey,
+		&s.ShipsSchedule,
 	)
 	if err != nil {
 		return Settings{}, fmt.Errorf("read settings: %w", err)
@@ -183,11 +193,13 @@ func Update(ctx context.Context, db *sql.DB, s Settings) (Settings, error) {
 		UPDATE settings SET
 			title = ?, refresh_seconds = ?, colour_background = ?,
 			colour_label = ?, colour_clock = ?, colour_utc = ?, table_page_size = ?,
-			login_timeout = ?, base_currency = ?, currency_codes = ?, xrates_schedule = ?
+			login_timeout = ?, base_currency = ?, currency_codes = ?, xrates_schedule = ?,
+			ships_schedule = ?
 		WHERE id = 1`,
 		clean.Title, clean.RefreshSeconds, clean.ColourBackground,
 		clean.ColourLabel, clean.ColourClock, clean.ColourUTC, clean.TablePageSize,
 		clean.LoginTimeout, clean.BaseCurrency, clean.CurrencyCodes, clean.XratesSchedule,
+		clean.ShipsSchedule,
 	)
 	if err != nil {
 		return s, fmt.Errorf("update settings: %w", err)
@@ -218,6 +230,7 @@ type Input struct {
 	BaseCurrency     string
 	CurrencyCodes    string
 	XratesSchedule   string
+	ShipsSchedule    string
 }
 
 // ParseInput parses and validates a form submission. It returns the normalised
@@ -234,6 +247,7 @@ func ParseInput(in Input) (Settings, Errors) {
 		BaseCurrency:     in.BaseCurrency,
 		CurrencyCodes:    in.CurrencyCodes,
 		XratesSchedule:   in.XratesSchedule,
+		ShipsSchedule:    in.ShipsSchedule,
 	}
 	var errs Errors
 	fail := func(field, msg string) {
@@ -322,9 +336,14 @@ func (s Settings) CurrencyCodeList() ([]string, error) {
 	return ParseCurrencyCodes(s.CurrencyCodes)
 }
 
-// ScheduleList returns the stored automatic update times.
+// ScheduleList returns the stored automatic exchange rate update times.
 func (s Settings) ScheduleList() ([]string, error) {
 	return ParseSchedule(s.XratesSchedule)
+}
+
+// ShipsScheduleList returns the stored automatic ship schedule update times.
+func (s Settings) ShipsScheduleList() ([]string, error) {
+	return ParseSchedule(s.ShipsSchedule)
 }
 
 // refreshMessage is the message for an invalid refresh interval.

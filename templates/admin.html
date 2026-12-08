@@ -186,6 +186,21 @@
     {{if not .HasRatesKey}}<p class="hint" data-testid="rates-key-hint">No Open Exchange Rates app ID is set. Run <code>noticeboard set rates-key RATES_KEY</code>.</p>{{end}}
   </fieldset>
 
+  <fieldset class="settings-group">
+    <legend>Ships</legend>
+    <div class="field">
+      <label for="ships_schedule">Schedule</label>
+      <div class="field-row">
+        <input id="ships_schedule" name="ships_schedule" type="text" value="{{.ShipsSchedule}}">
+        <button type="button" data-testid="update-ships" hx-disabled-elt="this"
+                hx-post="/admin/settings" hx-vals='{"update_ships":"1"}'
+                hx-include="#settings-form" hx-target="#settings-form" hx-swap="outerHTML">Update Now</button>
+      </div>
+      <p class="hint">Comma-separated times in HH:MM format; empty disables automatic updates.</p>
+      {{with index .Errors "ships_schedule"}}<p class="field-error" data-testid="error-ships_schedule">{{.}}</p>{{end}}
+    </div>
+  </fieldset>
+
   <fieldset class="settings-group colour-fields">
     <legend>Colours</legend>
     <div class="field">

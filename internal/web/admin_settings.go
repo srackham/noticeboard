@@ -29,6 +29,7 @@ type settingsFormView struct {
 	BaseCurrency     string
 	CurrencyCodes    string
 	XratesSchedule   string
+	ShipsSchedule    string
 	HasRatesKey      bool            // an Open Exchange Rates app ID is stored
 	Errors           settings.Errors // field messages, keyed by form field name
 	MaxTitleLength   int             // the HTML maxlength of the title field
@@ -50,6 +51,7 @@ func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool) 
 		BaseCurrency:     in.BaseCurrency,
 		CurrencyCodes:    in.CurrencyCodes,
 		XratesSchedule:   in.XratesSchedule,
+		ShipsSchedule:    in.ShipsSchedule,
 		HasRatesKey:      hasRatesKey,
 		MaxTitleLength:   settings.MaxTitleLength,
 		Errors:           errs,
@@ -70,6 +72,7 @@ func inputFrom(st settings.Settings) settings.Input {
 		BaseCurrency:     st.BaseCurrency,
 		CurrencyCodes:    st.CurrencyCodes,
 		XratesSchedule:   st.XratesSchedule,
+		ShipsSchedule:    st.ShipsSchedule,
 	}
 }
 
@@ -113,6 +116,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		BaseCurrency:     r.PostForm.Get("base_currency"),
 		CurrencyCodes:    r.PostForm.Get("currency_codes"),
 		XratesSchedule:   r.PostForm.Get("xrates_schedule"),
+		ShipsSchedule:    r.PostForm.Get("ships_schedule"),
 	}
 
 	clean, errs := settings.ParseInput(in)
@@ -146,6 +150,16 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		} else {
 			local := updatedAt.Local()
 			view.Status = fmt.Sprintf("Rates updated at %d:%02d", local.Hour(), local.Minute())
+			view.StatusClass = "status-ok"
+		}
+	case r.PostForm.Get("update_ships") == "1":
+		updatedAt, err := s.ships.Update(r.Context())
+		if err != nil {
+			view.Status = "Ships update failed: " + err.Error()
+			view.StatusClass = "status-error"
+		} else {
+			local := updatedAt.Local()
+			view.Status = fmt.Sprintf("Ships updated at %d:%02d", local.Hour(), local.Minute())
 			view.StatusClass = "status-ok"
 		}
 	default:

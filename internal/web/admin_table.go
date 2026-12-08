@@ -71,6 +71,7 @@ type tableFormField struct {
 	Label     string
 	Value     string
 	MaxLength int
+	Optional  bool               // the field may be blank
 	Groups    []admintable.Group // set for select fields
 	Error     string
 }
@@ -212,6 +213,7 @@ func newTableFormView(t admintable.Table, heading, action string, values adminta
 			Label:     f.Label,
 			Value:     value,
 			MaxLength: f.MaxLength,
+			Optional:  f.Optional,
 			Error:     errs[f.Name],
 		}
 		if f.Options != nil {

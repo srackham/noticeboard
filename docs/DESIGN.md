@@ -23,14 +23,14 @@ Reference mock-up: [`docs/time-display.png`](time-display.png)
 - A public exchange rates page showing the base-currency value of each configured currency, using rates from Open Exchange Rates.
 - An administration dashboard, protected by login, for managing:
   - the clocks (add, edit, enable/disable, reorder, delete);
-  - the clock display settings (title, colours, refresh interval), the exchange-rate settings, and the table page size;
-  - the `timezones` and `xrates` tables through a paginated explorer with their raw columns, Edit and Delete per row, built on a generic table layer (section 5.3).
-- Scheduled exchange rate updates and an Update Now action on the dashboard.
+  - the clock display settings (title, colours, refresh interval), the exchange-rate settings, the ship schedule, and the table page size;
+  - the `timezones`, `xrates` and `ships` tables through a paginated explorer with their raw columns, Edit and Delete per row, built on a generic table layer (section 5.3).
+- Scheduled exchange rate and ship schedule updates, and an Update Now action for each, on the dashboard.
 - Run as a web server, or as a desktop-style app window with `serve --launch`; `open [--addr ADDR]` opens an already-running clocks page without starting a server.
 
 **Out of scope (for now)**
 
-- Notices or messages other than clocks and exchange rates. The project README mentions the original GSM_Display application; this version covers those two displays.
+- Notices or messages other than clocks, exchange rates and the ship schedule. The project README mentions the original GSM_Display application; this version covers those displays.
 - Localisation. The UI is English only.
 - Functional (end-to-end) tests. The markup is made Playwright-friendly, but no Playwright tests are written in this phase.
 - TLS, login throttling and multiple users. The app runs on a VPN (section 4.3).
@@ -62,6 +62,7 @@ noticeboard/
 │   ├── zones/              # timezones table: repository and validation
 │   ├── settings/           # settings singleton: read, validate, update
 │   ├── xrates/             # Open Exchange Rates fetch, cache, page and scheduler
+│   ├── ships/              # Port of Tauranga CSV fetch, cache, parser and scheduler
 │   ├── paging/             # page arithmetic: Clamp, LastPage (no I/O)
 │   ├── admintable/         # generic table pages: contract, registry, adapters
 │   │   ├── table.go        # Table interface and its types
@@ -69,7 +70,8 @@ noticeboard/
 │   │   ├── region.go       # zone drop-down grouped by region
 │   │   ├── registry.go     # All(db): the registered tables
 │   │   ├── timezones.go    # the timezones adapter over internal/zones
-│   │   └── xrates.go       # the xrates adapter over internal/xrates
+│   │   ├── xrates.go       # the xrates adapter over internal/xrates
+│   │   └── ships.go        # the ships adapter over internal/ships
 │   ├── auth/               # admin account, password hashing, sessions
 │   ├── auditlog/           # text audit log, capped at 1000 lines
 │   └── web/                # HTTP handlers and rendering
@@ -99,7 +101,7 @@ noticeboard/
 ### 2.2 Server behaviour
 
 - **Startup:** open the database (creating and migrating it if absent) and the audit log, then listen. Once listening, delete every session, so an admin login from a previous run does not survive a restart. A listen failure (for example, port in use) exits with status 1 and leaves the running server's sessions alone.
-- **Exchange rate updates:** after listening, a scheduler checks the configured local `HH:MM` times and refreshes the cache when due; the dashboard's Update Now action refreshes it on demand. The scheduler stops during graceful shutdown.
+- **Exchange rate and ship schedule updates:** after listening, a scheduler for each checks the configured local `HH:MM` times and refreshes its cache when due; the dashboard's Update Now actions refresh them on demand. Both schedulers stop during graceful shutdown.
 - **Shutdown:** on SIGINT or SIGTERM, stop accepting connections, let in-flight requests finish for up to 5 seconds, then exit with status 0.
 - **Timeouts:** `http.Server` sets `ReadHeaderTimeout` to 10 seconds.
 - **Body size:** request bodies are limited to 64 KiB with `http.MaxBytesReader`.
@@ -145,11 +147,13 @@ A singleton: exactly one row, enforced by `CHECK (id = 1)` and created by the in
 | `base_currency`     | TEXT    | `NZD`          | ISO 4217 code the displayed amounts are calculated against |
 | `currency_codes`    | TEXT    | `USD,AUD,CNY,EUR,JPY` | comma-separated codes, in display order |
 | `xrates_schedule`   | TEXT    | `01:00`        | comma-separated `HH:MM` local times; empty disables automatic updates |
+| `ships_schedule`    | TEXT    | `01:00`        | comma-separated `HH:MM` local times; empty disables automatic updates |
 | `rates_key`         | TEXT    | `''`           | Open Exchange Rates app ID; set only by `noticeboard set rates-key` |
 
 - `table_page_size` applies to every administration table page (section 5.3). It is edited on the dashboard, in the settings form's "Tables" fieldset.
 - `login_timeout` is the idle log-out period of the admin pages (section 4.2). It is edited on the dashboard, in the settings form's "General" fieldset, and may be fractional, such as `1.5` minutes. The pages receive it in whole seconds as `data-idle-timeout`.
 - `base_currency`, `currency_codes` and `xrates_schedule` are edited in the dashboard's "Exchange Rates" fieldset. `rates_key` is never rendered and is changed only from the command line.
+- `ships_schedule` is edited in the dashboard's "Ships" fieldset.
 - Colours are accepted in either case and stored in lowercase.
 - Label text is fixed white. It is not a setting.
 - The colour defaults are approximations taken by eye from the mock-up and must be checked on the real display.
@@ -215,6 +219,32 @@ A cache of the latest Open Exchange Rates data. The updater clears the table and
 - A failed fetch leaves the previous rows untouched. A successful fetch replaces every row.
 - Manual edits through `/admin/tables/xrates` are temporary: the next update clears them.
 - The public page polls `/xrates` every 60 seconds, so a scheduled update refreshes both the table and the `Updated at` status. The status is swapped out of band.
+
+### 3.7 `ships`
+
+A cache of the Port of Tauranga shipping CSV feed at <http://www.port-tauranga.co.nz/shippingcsv.php>. The updater clears the table and inserts every usable row from the feed. The `id` column exists so the generic administration table layer can address a row.
+
+| Field        | Type    | Constraints |
+| ------------ | ------- | ----------- |
+| `id`         | INTEGER | primary key, autoincrement (used by the administration table page) |
+| `updated_at` | TEXT    | required; the feed's generation time (its `Date` column) in RFC3339 UTC |
+| `ship_name`  | TEXT    | the feed's `Vessel Name` |
+| `imo`        | TEXT    | the feed's `IMO` |
+| `arrives_at` | TEXT    | the feed's `Arrives`, RFC3339 UTC, or empty |
+| `departs_at` | TEXT    | the feed's `Departs`, RFC3339 UTC, or empty |
+| `berth`      | TEXT    | the feed's `Berth` (not always a number, such as `SEA`) |
+| `agent`      | TEXT    | the feed's `Agent` |
+| `cargo`      | TEXT    | the feed's `Cargo` (the feed uses `-` for none) |
+| `last_port`  | TEXT    | the feed's `Last Port` |
+| `next_port`  | TEXT    | the feed's `Next Port` |
+
+- The feed's date and time columns are local times at the port (Pacific/Auckland); they are stored in RFC3339 UTC, like `xrates.updated_at`.
+- The feed has section titles (`In Port`, `Expected Arrivals`, `Departed Vessels`), repeated header rows and blank lines. Only lines whose first field is a feed time are data; the rest are ignored.
+- The feed is not quoted CSV: it appends a trailing comma to every line and `Last Port`/`Next Port` can contain commas, such as `BINTULU, SARAWAK`. After stripping the trailing comma, the two ports are split at the first comma followed by a non-space character, so `BINTULU, SARAWAK,NAPIER` gives `BINTULU, SARAWAK` and `NAPIER`.
+- A data line with fewer than eight fields, or with an unreadable `Date`, `Arrives` or `Departs`, is skipped and counted in the log. A blank `Arrives` or `Departs` is allowed.
+- Rows are kept in feed order. Duplicate vessels in the feed are kept: they are different visits.
+- A failed download, an empty feed, or a store failure leaves the previous rows untouched; a successful parse replaces every row in one transaction.
+- Manual edits through `/admin/tables/ships` are temporary: the next update clears them.
 
 ## 4. Administration and authentication
 
@@ -305,7 +335,7 @@ The application runs on a VPN, so the design relies on the network for protectio
 
 **Responses**
 
-- **Success:** create, edit, toggle, move and delete return the updated clock list (`#zones`) and an empty form region, as out-of-band swaps. A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now button saves the form and then fetches rates: a successful fetch gives "Rates updated at … UTC"; a failure gives "Rates update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
+- **Success:** create, edit, toggle, move and delete return the updated clock list (`#zones`) and an empty form region, as out-of-band swaps. A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now buttons save the form and then fetch their data: the exchange-rate button gives "Rates updated at … UTC" or "Rates update failed: …"; the ships button gives "Ships updated at …" or "Ships update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
 - **Validation failure:** HTTP 422 with the form re-rendered, containing the error messages, in its own region. HTMX does not swap 4xx responses by default, so `app.js` enables the swap for 422 (section 6.5).
 - **Unsaved changes:** `app.js` compares the settings form with its state after the last successful save. Leaving or reloading `/admin` with unsaved edits cancels `beforeunload` and sets the message "Discard unsaved changes?". A 200 response resets the saved state; a 422 does not. Modern browsers show their own generic wording with Leave and Cancel buttons.
 - **Unknown clock `{id}`:** 404. Invalid `dir`: 400.
@@ -315,7 +345,7 @@ The dashboard is a full page. Its regions are `#zones` (clock list), the form re
 
 ### 5.3 Administration table pages
 
-The table pages are generic. `{table}` is a registered slug (`admintable.All`); `timezones` and `xrates` are registered. An unknown slug gives 404. The slug is never used to build SQL.
+The table pages are generic. `{table}` is a registered slug (`admintable.All`); `timezones`, `xrates` and `ships` are registered. An unknown slug gives 404. The slug is never used to build SQL.
 
 | Method | Path                                               | Purpose                                                    |
 | ------ | -------------------------------------------------- | ---------------------------------------------------------- |
@@ -327,14 +357,14 @@ The table pages are generic. `{table}` is a registered slug (`admintable.All`); 
 | DELETE | `/admin/tables/{table}/{id}?page=N`                | Delete (after `hx-confirm`)                                |
 | GET    | `/admin/tables/{table}/export?format=csv\|json`    | Download every row matching the active search              |
 
-- **Grid:** the table's own columns, in schema order, with raw values, and an Actions column holding Edit and Delete only. For `timezones` that is `id`, `label`, `zone`, `enabled` (`1`/`0`), `sort`; for `xrates` it is `id`, `updated_at`, `rate`, `currency_code`. The adapter's `List` decides the order; `timezones` uses `sort` ascending, and `xrates` uses `currency_code` ascending.
+- **Grid:** the table's own columns, in schema order, with raw values, and an Actions column holding Edit and Delete only. For `timezones` that is `id`, `label`, `zone`, `enabled` (`1`/`0`), `sort`; for `xrates` it is `id`, `updated_at`, `rate`, `currency_code`; for `ships` it is its eleven columns. The adapter's `List` decides the order; `timezones` uses `sort` ascending, `xrates` uses `currency_code` ascending, and `ships` uses `id` ascending (feed order).
 - **Search:** a search box sits above the Add Record and export buttons and spans their width; pressing Enter applies the search. `q` keeps only the records with a value containing the text in any column (`LIKE`, so without case for ASCII; `%` and `_` are literal). The total, pages and clamping use the filtered set, and `q` is kept in the pager and Edit/Delete URLs. The box is an `<input type="search">`, so the browser's own clear (x) removes the filter and reloads the grid unfiltered. No match shows "No records found.".
 - **Export:** Add Record sits to the left of Export CSV, then Export JSON. Export CSV and Export JSON download every row matching the active `q` filter, not just the current page. CSV has a header row; JSON is an array of objects keyed by column name. Both use the raw cell values and are named after the table slug, such as `timezones.csv` and `timezones.json`. The export links are refreshed out of band with the grid, so they keep the current filter after a search.
-- **Form:** every column except the ID, so `enabled` and `sort` are edited here as well as `label` and `zone`. For `xrates` the fields are `updated_at` (RFC3339), `rate` (positive number) and `currency_code` (three uppercase letters, unique). A new record is prefilled from the adapter's defaults; for `timezones` that is `enabled = 1` and `sort = max + 1`, and for `xrates` it is the current UTC time and rate `1`. `sort` must be unique, and enabling a tenth clock is refused, both with 422 messages.
+- **Form:** every column except the ID, so `enabled` and `sort` are edited here as well as `label` and `zone`. For `xrates` the fields are `updated_at` (RFC3339), `rate` (positive number) and `currency_code` (three uppercase letters, unique). For `ships` the fields are `updated_at`, `ship_name`, `imo`, `arrives_at`, `departs_at`, `berth`, `agent`, `cargo`, `last_port` and `next_port`; the three time fields must be RFC3339, and the times may be blank. A new record is prefilled from the adapter's defaults; for `timezones` that is `enabled = 1` and `sort = max + 1`, for `xrates` it is the current UTC time and rate `1`, and for `ships` it is the current UTC time. `sort` must be unique, and enabling a tenth clock is refused, both with 422 messages.
 - **Paging:** `page` is 1-based; missing means page 1; anything else that is not a positive whole number gives 400; a page past the end shows the last page. The count and rows are read in one transaction, and the clamping rule is `internal/paging.Clamp`. `List(ctx, pg, search)` applies the search before counting.
 - **Regions:** `#table-grid` and `#table-form`. Responses are out-of-band swaps of the grid and the form, as for the clock list.
 - **Errors:** a refusal gives 422 with the message in the form region, and a stale `{id}` gives 404 with the refreshed grid and "That record no longer exists.".
-- **Sidebar menu:** both admin pages (`/admin` and `/admin/tables/{table}`) share a fixed vertical menu in a left sidebar, which does not scroll with the page: `Applications` (a heading, not a link) with the indented `Clocks` (`/clocks`) and `Exchange Rates` (`/xrates`), `Tables` (a heading, not a link) with the indented `timezones` (`/admin/tables/timezones`) and `xrates` (`/admin/tables/xrates`), `Settings` (`/admin`), and `Log out` (the `POST /admin/logout` form). All items are bold dark grey and look the same; the current page's item also carries `aria-current="page"` for assistive technology.
+- **Sidebar menu:** both admin pages (`/admin` and `/admin/tables/{table}`) share a fixed vertical menu in a left sidebar, which does not scroll with the page: `Applications` (a heading, not a link) with the indented `Clocks` (`/clocks`) and `Exchange Rates` (`/xrates`), `Tables` (a heading, not a link) with the indented `timezones` (`/admin/tables/timezones`), `xrates` (`/admin/tables/xrates`) and `ships` (`/admin/tables/ships`), `Settings` (`/admin`), and `Log out` (the `POST /admin/logout` form). All items are bold dark grey and look the same; the current page's item also carries `aria-current="page"` for assistive technology.
 - **Adding a table:** an adapter in `internal/admintable` plus one line in `All`. No handler, route or template changes.
 
 ## 6. Clock display
@@ -399,7 +429,7 @@ Each poll replaces the entire wrapper. A change to the title, colours or refresh
 
 ## 8. Configuration
 
-The clocks and exchange rates pages are configured from the admin dashboard. There are no environment variables or config files. The command-line options are:
+The clocks, exchange rates and ship schedule are configured from the admin dashboard. There are no environment variables or config files. The command-line options are:
 
 | Command / flag          | Default             | Purpose                                                                                           |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
@@ -423,6 +453,7 @@ The clocks and exchange rates pages are configured from the admin dashboard. The
 - **Clocks:** the `timezones` table.
 - **Clock display settings:** the `settings` singleton (section 3.2).
 - **Exchange rates:** the `xrates` cache, refreshed from Open Exchange Rates at the configured local times or with Update Now (section 3.6).
+- **Ship schedule:** the `ships` cache, refreshed from the Port of Tauranga feed at the configured local times or with Update Now (section 3.7).
 
 ## 9. Desktop mode
 
@@ -468,8 +499,9 @@ Per the project guidelines. Every test builds its own database and server, so th
   - `internal/settings`: validation rules (title trimming and length, colour format, refresh range, table page size, exchange-rate fields), currency-code and schedule parsing, and setting or clearing the app ID.
   - `internal/zones`: label and zone trimming, uniqueness, rejection of `""` and `Local`, the nine-enabled limit, and move at the ends of the list; `ListPage` paging, clamping and totals.
   - `internal/xrates`: cache create/get/update/delete, bulk replacement and rollback on failure, paging and search, display calculations, the updater against a fake Open Exchange Rates server, and the scheduler's due-time check.
+  - `internal/ships`: parsing the feed (section titles, header rows, trailing commas, ports with commas, blank times, unreadable rows, UTC conversion), cache create/get/update/delete, replacement and rollback on failure, paging and search, the updater against a fake feed server, and the scheduler's due-time check.
   - `internal/paging`: `Clamp` at the ends, beyond the last page, the `LastPage` sentinel and an empty table.
-  - `internal/admintable`: region grouping, and the timezones and xrates adapters' columns, defaults, raw cells, `Load`, create/update values and error mapping.
+  - `internal/admintable`: region grouping, and the timezones, xrates and ships adapters' columns, defaults, raw cells, `Load`, create/update values and error mapping.
   - `internal/db`: migrations apply in order, once, and are idempotent; a newer `user_version` is refused.
   - `internal/auth`: password hashing, username validation and normalisation, and session storage.
   - `internal/auditlog`: the 1000-line cap removes the oldest lines.
@@ -479,8 +511,9 @@ Per the project guidelines. Every test builds its own database and server, so th
   - Table pages: page parsing, the page size setting, the full page and fragment (`Vary: HX-Request`), the raw columns and Edit/Delete buttons, the prefilled new-record form, create, update, delete, validation and refusal, search (filtering, totals, literal wildcards, filter kept in pager and record URLs, no-match message), stale-record 404s, unknown slug, middleware, auditing, and a test-only second adapter proving the layer is generic.
   - Clocks page rendering with the current settings, including the empty message.
   - Exchange rates: `/xrates` rendering, missing rates and the empty cache, Update Now success, API failure and a missing app ID, and the xrates administration table's create, edit and delete.
+  - Ship schedule: Update Now success and failure, the stored feed rows, and the ships administration table's grid and sidebar link.
 - **CLI tests:** `set rates-key` stores and clears the key, and rejects missing, extra or whitespace-containing arguments.
-- **Browser tests** use `github.com/chromedp/chromedp` to drive headless Chrome against an `httptest` server. They skip when Chrome or Chromium is not installed (or with `-short`). They check `/clocks` (document title, the nine tiles, the clock colours that come from the stylesheet, and that the HTMX poll picks up a settings change without a reload); logging in with the login page's Log in button and logging out with the admin menu's Log out button (after which `/admin` redirects to the login page); the dashboard's settings status line (green `Settings saved`, red `Failed to save settings` with the field error, including the computed colours); the Update Now button fetching from a fake Open Exchange Rates server and `/xrates` showing the result; every clock list action through its button (add, edit, toggle, move, and delete with the `hx-confirm` dialog accepted and dismissed); the sidebar links to the table page and back; a saved title appearing on `/clocks`; and the idle log-out, which uses the shortest login timeout twice and so takes about ten seconds. The markup in section 6.4 supports adding more later.
+- **Browser tests** use `github.com/chromedp/chromedp` to drive headless Chrome against an `httptest` server. They skip when Chrome or Chromium is not installed (or with `-short`). They check `/clocks` (document title, the nine tiles, the clock colours that come from the stylesheet, and that the HTMX poll picks up a settings change without a reload); logging in with the login page's Log in button and logging out with the admin menu's Log out button (after which `/admin` redirects to the login page); the dashboard's settings status line (green `Settings saved`, red `Failed to save settings` with the field error, including the computed colours); the Exchange Rates Update Now button fetching from a fake Open Exchange Rates server and `/xrates` showing the result; the Ships Update Now button fetching from a fake feed and `/admin/tables/ships` showing the result; every clock list action through its button (add, edit, toggle, move, and delete with the `hx-confirm` dialog accepted and dismissed); the sidebar links to the table page and back; a saved title appearing on `/clocks`; and the idle log-out, which uses the shortest login timeout twice and so takes about ten seconds. The markup in section 6.4 supports adding more later.
 - **testify** is a test-only dependency, used only where it clearly simplifies an assertion.
 
 ## 12. Implementation plan
@@ -496,6 +529,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 9. **Desktop mode:** `serve --launch` and `open [--addr ADDR]`.
 10. **Polish:** test IDs, README run instructions (including the PocketBase reference, which is now wrong), mise tasks, the DSEG7 side-by-side check.
 11. **Exchange rates:** `internal/xrates` fetch, cache and scheduler; `settings` exchange-rate fields; `set rates-key`; the dashboard fieldset and Update Now; the public `/xrates` page; and the `/admin/tables/xrates` adapter.
+12. **Ship schedule:** `internal/ships` feed parser, cache and scheduler; `settings.ships_schedule`; the dashboard "Ships" fieldset and Update Now; and the `/admin/tables/ships` adapter.
 
 ## 13. Decisions and assumptions
 
@@ -541,7 +575,12 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Exchange rate schedule      | Local server time, default `01:00`, comma-separated `HH:MM`; empty disables automatic updates                                                               |
 | Exchange rate display       | Public `/xrates`, static page; column 3 is the base-currency value of one unit of column 1; missing rows show `—`                                            |
 | xrates admin table          | Generic `/admin/tables/xrates`; the table has an `id` for the generic layer; manual edits are overwritten by the next rate update                            |
-| Scope                       | Clocks and exchange rates; English only                                                                                                                    |
+| Ship schedule               | `ships` cache from the Port of Tauranga CSV feed; `updated_at` is the feed's generation time; rows are replaced only after a successful download            |
+| Ship schedule settings      | `settings.ships_schedule`, comma-separated local `HH:MM`, default `01:00`; empty disables automatic updates                                                |
+| Ship times                  | Feed times are Pacific/Auckland local; stored in RFC3339 UTC                                                                                                |
+| Ship ports                  | The feed is unquoted, so the two ports are split at the first comma followed by a non-space character                                                      |
+| ships admin table           | Generic `/admin/tables/ships`; the table has an `id` for the generic layer; manual edits are overwritten by the next download                               |
+| Scope                       | Clocks, exchange rates and the ship schedule; English only                                                                                                 |
 | UTC label                   | "UTC" (mock-up says "G.M.T.")                                                                                                                              |
 | Canada zone                 | `America/Vancouver` (matches the mock-up during PDT; an assumption)                                                                                        |
 | Repository                  | `.gitignore` covers the binary, database and journal files, audit log, and `sessions/`                                                                     |

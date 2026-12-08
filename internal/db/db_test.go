@@ -161,6 +161,56 @@ func TestXratesCheckConstraints(t *testing.T) {
 	}
 }
 
+func TestShipsSchemaAndDefaults(t *testing.T) {
+	sqlDB, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer sqlDB.Close()
+
+	var schedule string
+	if err := sqlDB.QueryRow(`SELECT ships_schedule FROM settings WHERE id = 1`).Scan(&schedule); err != nil {
+		t.Fatalf("read ships_schedule: %v", err)
+	}
+	if schedule != "01:00" {
+		t.Errorf("default ships_schedule = %q, want 01:00", schedule)
+	}
+
+	rows, err := sqlDB.Query(`PRAGMA table_info(ships)`)
+	if err != nil {
+		t.Fatalf("table_info: %v", err)
+	}
+	defer rows.Close()
+	columns := map[string]bool{}
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, typ string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			t.Fatalf("scan column: %v", err)
+		}
+		columns[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("table_info rows: %v", err)
+	}
+	for _, want := range []string{
+		"id", "updated_at", "ship_name", "imo", "arrives_at", "departs_at",
+		"berth", "agent", "cargo", "last_port", "next_port",
+	} {
+		if !columns[want] {
+			t.Errorf("ships has no %s column: %v", want, columns)
+		}
+	}
+
+	if _, err := sqlDB.Exec(`INSERT INTO ships (updated_at, ship_name) VALUES ('2026-12-05T04:56:00Z', 'KORIMAKO')`); err != nil {
+		t.Fatalf("valid insert: %v", err)
+	}
+	if _, err := sqlDB.Exec(`INSERT INTO ships (updated_at, ship_name) VALUES ('', 'KORIMAKO')`); err == nil {
+		t.Error("an empty updated_at was accepted, want a CHECK failure")
+	}
+}
+
 // TestSettingsRejectBadTablePageSize checks the CHECK constraint on the new
 // column, which holds even when the row is written by an external client.
 func TestSettingsRejectBadTablePageSize(t *testing.T) {

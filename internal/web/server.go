@@ -14,6 +14,7 @@ import (
 
 	"noticeboard/internal/admintable"
 	"noticeboard/internal/auditlog"
+	"noticeboard/internal/ships"
 	"noticeboard/internal/xrates"
 )
 
@@ -25,6 +26,7 @@ type Server struct {
 	audit     *auditlog.Logger   // nil disables audit logging
 	tables    []admintable.Table // the registered table pages; tests may replace them
 	rates     *xrates.Updater    // fetches and stores exchange rates
+	ships     *ships.Updater     // fetches and stores the ship schedule
 	now       func() time.Time   // injected by tests
 }
 
@@ -47,6 +49,7 @@ func New(db *sql.DB, assets fs.FS, audit *auditlog.Logger) (*Server, error) {
 		audit:     audit,
 		tables:    admintable.All(db),
 		rates:     xrates.New(db),
+		ships:     ships.New(db),
 		now:       time.Now,
 	}, nil
 }
@@ -108,6 +111,12 @@ func (s *Server) Handler() http.Handler {
 // ctx is cancelled.
 func (s *Server) RunRatesScheduler(ctx context.Context) {
 	s.rates.RunScheduler(ctx)
+}
+
+// RunShipsScheduler updates the ship schedule at the configured times until
+// ctx is cancelled.
+func (s *Server) RunShipsScheduler(ctx context.Context) {
+	s.ships.RunScheduler(ctx)
 }
 
 // execute renders the named template into a buffer and writes it with the given

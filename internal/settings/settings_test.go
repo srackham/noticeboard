@@ -24,6 +24,7 @@ func validSettings() Settings {
 		BaseCurrency:     "NZD",
 		CurrencyCodes:    "USD,AUD,CNY,EUR,JPY",
 		XratesSchedule:   "01:00",
+		ShipsSchedule:    "01:00",
 	}
 }
 
@@ -158,11 +159,13 @@ func TestValidateReportsEachField(t *testing.T) {
 		BaseCurrency:     "",
 		CurrencyCodes:    "",
 		XratesSchedule:   "25:00",
+		ShipsSchedule:    "25:00",
 	}
 	_, errs := Validate(in)
 	for _, field := range []string{
 		"title", "refresh_seconds", "colour_background", "colour_label", "colour_clock", "colour_utc",
 		"table_page_size", "login_timeout", "base_currency", "currency_codes", "xrates_schedule",
+		"ships_schedule",
 	} {
 		if _, ok := errs[field]; !ok {
 			t.Errorf("missing error for %s: %v", field, errs)
@@ -301,6 +304,7 @@ func TestUpdateStoresNormalisedValues(t *testing.T) {
 	in.BaseCurrency = " usd "
 	in.CurrencyCodes = " usd, aud, usd "
 	in.XratesSchedule = " 13:00, 01:00 "
+	in.ShipsSchedule = " 14:00, 02:00 "
 	stored, err := Update(ctx, database, in)
 	if err != nil {
 		t.Fatalf("Update: %v", err)
@@ -310,6 +314,9 @@ func TestUpdateStoresNormalisedValues(t *testing.T) {
 	}
 	if stored.BaseCurrency != "USD" || stored.CurrencyCodes != "USD,AUD" || stored.XratesSchedule != "01:00,13:00" {
 		t.Errorf("Update returned %+v, want normalised exchange-rate settings", stored)
+	}
+	if stored.ShipsSchedule != "02:00,14:00" {
+		t.Errorf("ShipsSchedule = %q, want 02:00,14:00", stored.ShipsSchedule)
 	}
 
 	got, err := Get(ctx, database)

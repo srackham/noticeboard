@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	_ "time/tzdata" // embeds the IANA zone database, so zones load without system tzdata (Windows)
@@ -365,14 +366,19 @@ func serveHTTP(addr string, sqlDB *sql.DB, audit *auditlog.Logger, stdout io.Wri
 	defer stop()
 
 	schedulerCtx, stopScheduler := context.WithCancel(ctx)
-	schedulerDone := make(chan struct{})
+	var schedulers sync.WaitGroup
+	schedulers.Add(2)
 	go func() {
-		defer close(schedulerDone)
+		defer schedulers.Done()
 		site.RunRatesScheduler(schedulerCtx)
+	}()
+	go func() {
+		defer schedulers.Done()
+		site.RunShipsScheduler(schedulerCtx)
 	}()
 	defer func() {
 		stopScheduler()
-		<-schedulerDone
+		schedulers.Wait()
 	}()
 
 	if onListen != nil {

@@ -26,6 +26,7 @@ func validSettingsForm() url.Values {
 		"base_currency":     {"NZD"},
 		"currency_codes":    {"USD,AUD,CNY,EUR,JPY"},
 		"xrates_schedule":   {"01:00"},
+		"ships_schedule":    {"01:00"},
 	}
 }
 
@@ -60,11 +61,15 @@ func TestDashboardShowsSettingsForm(t *testing.T) {
 		`name="currency_codes" type="text" value="USD,AUD,CNY,EUR,JPY"`,
 		`name="xrates_schedule" type="text" value="01:00"`,
 		`data-testid="update-rates"`,
+		`<legend>Ships</legend>`,
+		`name="ships_schedule" type="text" value="01:00"`,
+		`data-testid="update-ships"`,
 		`data-testid="rates-key-hint"`,
 		`<legend>Tables</legend>`,
 		`data-testid="menu-timezones"`,
 		`data-testid="menu-xrates"`,
 		`data-testid="menu-xrates-table"`,
+		`data-testid="menu-ships-table"`,
 		`data-testid="menu-applications"`,
 		`data-testid="menu-administration"`,
 		`aria-current="page">Settings</a>`,
@@ -232,7 +237,7 @@ func TestAdminMenuOrder(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "timezones", "xrates", "Settings", "Log out"}
+	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "timezones", "xrates", "ships", "Settings", "Log out"}
 	for _, page := range []string{"/admin", timezonesPath} {
 		body := tableFullPage(t, h, c, page)
 		got := menuLinks(t, body)

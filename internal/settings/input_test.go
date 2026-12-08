@@ -20,6 +20,7 @@ func validInput() Input {
 		BaseCurrency:     " nzd ",
 		CurrencyCodes:    " usd, aud, USD ",
 		XratesSchedule:   " 13:00, 01:00 ",
+		ShipsSchedule:    " 14:00, 02:00 ",
 	}
 }
 
@@ -39,6 +40,9 @@ func TestParseInputAcceptsAndNormalises(t *testing.T) {
 	}
 	if s.BaseCurrency != "NZD" || s.CurrencyCodes != "USD,AUD" || s.XratesSchedule != "01:00,13:00" {
 		t.Errorf("exchange-rate settings = %+v, want normalised values", s)
+	}
+	if s.ShipsSchedule != "02:00,14:00" {
+		t.Errorf("ShipsSchedule = %q, want 02:00,14:00", s.ShipsSchedule)
 	}
 }
 
@@ -69,6 +73,7 @@ func TestParseInputReportsField(t *testing.T) {
 		{name: "base currency empty", mutate: func(in *Input) { in.BaseCurrency = "" }, wantField: FieldBaseCurrency},
 		{name: "currencies empty", mutate: func(in *Input) { in.CurrencyCodes = "" }, wantField: FieldCurrencyCodes},
 		{name: "schedule invalid", mutate: func(in *Input) { in.XratesSchedule = "25:00" }, wantField: FieldXratesSchedule},
+		{name: "ships schedule invalid", mutate: func(in *Input) { in.ShipsSchedule = "25:00" }, wantField: FieldShipsSchedule},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -115,12 +120,13 @@ func TestParseInputAcceptsFractionalLoginTimeout(t *testing.T) {
 func TestParseInputAcceptsEmptySchedule(t *testing.T) {
 	form := validInput()
 	form.XratesSchedule = "  "
+	form.ShipsSchedule = "  "
 	s, errs := ParseInput(form)
 	if len(errs) != 0 {
 		t.Fatalf("unexpected errors: %v", errs)
 	}
-	if s.XratesSchedule != "" {
-		t.Errorf("XratesSchedule = %q, want empty", s.XratesSchedule)
+	if s.XratesSchedule != "" || s.ShipsSchedule != "" {
+		t.Errorf("schedules = %q, %q; want empty", s.XratesSchedule, s.ShipsSchedule)
 	}
 }
 
