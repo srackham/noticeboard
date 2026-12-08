@@ -5,7 +5,8 @@
 -- id column exists so the generic administration table layer can address a
 -- row; the rate logic uses currency_code.
 --
--- updated_at is the fetch time in RFC3339 UTC. rate is the number of units of
+-- updated_at is the fetch time as server-local wall time (yyyy-mm-dd hh:mm).
+-- rate is the number of units of
 -- currency_code per 1 USD.
 
 CREATE TABLE xrates (

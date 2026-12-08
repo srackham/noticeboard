@@ -4,9 +4,20 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"noticeboard/internal/db"
+	"noticeboard/internal/localtime"
 )
+
+// localStamp converts an RFC3339 UTC test instant to the stored local wall time.
+func localStamp(rfc3339 string) string {
+	t, err := time.Parse(time.RFC3339, rfc3339)
+	if err != nil {
+		panic(err)
+	}
+	return localtime.Format(t)
+}
 
 func newTestDB(t *testing.T) *sql.DB {
 	t.Helper()
@@ -20,11 +31,11 @@ func newTestDB(t *testing.T) *sql.DB {
 
 func sampleValues() Values {
 	return Values{
-		UpdatedAt: "2026-12-05T04:56:00Z",
+		UpdatedAt: localStamp("2026-12-05T04:56:00Z"),
 		ShipName:  "KORIMAKO",
 		IMO:       "9557161",
-		ArrivesAt: "2026-10-07T00:55:00Z",
-		DepartsAt: "2027-01-31T10:59:00Z",
+		ArrivesAt: localStamp("2026-10-07T00:55:00Z"),
+		DepartsAt: localStamp("2027-01-31T10:59:00Z"),
 		Berth:     "05",
 		Agent:     "Port of Tauranga Limited",
 		Cargo:     "-",
@@ -159,10 +170,10 @@ func TestValidateValues(t *testing.T) {
 		wantField string
 	}{
 		{name: "updated at empty", mutate: func(v *Values) { v.UpdatedAt = " " }, wantField: "updated_at"},
-		{name: "updated at not RFC3339", mutate: func(v *Values) { v.UpdatedAt = "05/12/2026 17:56" }, wantField: "updated_at"},
+		{name: "updated at not a local time", mutate: func(v *Values) { v.UpdatedAt = "05/12/2026 17:56" }, wantField: "updated_at"},
 		{name: "ship name empty", mutate: func(v *Values) { v.ShipName = "" }, wantField: "ship_name"},
-		{name: "arrives not RFC3339", mutate: func(v *Values) { v.ArrivesAt = "yesterday" }, wantField: "arrives_at"},
-		{name: "departs not RFC3339", mutate: func(v *Values) { v.DepartsAt = "later" }, wantField: "departs_at"},
+		{name: "arrives not a local time", mutate: func(v *Values) { v.ArrivesAt = "yesterday" }, wantField: "arrives_at"},
+		{name: "departs not a local time", mutate: func(v *Values) { v.DepartsAt = "later" }, wantField: "departs_at"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

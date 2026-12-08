@@ -6,7 +6,18 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"noticeboard/internal/localtime"
 )
+
+// localStamp converts an RFC3339 UTC test instant to the stored local wall time.
+func localStamp(rfc3339 string) string {
+	t, err := time.Parse(time.RFC3339, rfc3339)
+	if err != nil {
+		panic(err)
+	}
+	return localtime.Format(t)
+}
 
 // insertRate adds a row directly, so the adapter tests start from known data.
 func insertRate(t *testing.T, sqlDB *sql.DB, updatedAt string, rate float64, code string) {
@@ -55,17 +66,17 @@ func TestXratesDefaults(t *testing.T) {
 	if values["currency_code"] != "" {
 		t.Errorf("default currency_code = %q, want empty", values["currency_code"])
 	}
-	if _, err := time.Parse(time.RFC3339, values["updated_at"]); err != nil {
-		t.Errorf("default updated_at = %q, want RFC3339: %v", values["updated_at"], err)
+	if _, err := localtime.Parse(values["updated_at"]); err != nil {
+		t.Errorf("default updated_at = %q, want a local time: %v", values["updated_at"], err)
 	}
 }
 
 func TestXratesListAndSearch(t *testing.T) {
 	sqlDB := newTestDB(t)
 	tbl := NewXrates(sqlDB)
-	insertRate(t, sqlDB, "2024-06-01T14:05:00Z", 1, "USD")
-	insertRate(t, sqlDB, "2024-06-01T14:05:00Z", 1.5, "NZD")
-	insertRate(t, sqlDB, "2024-06-01T14:05:00Z", 0.9, "AUD")
+	insertRate(t, sqlDB, localStamp("2024-06-01T14:05:00Z"), 1, "USD")
+	insertRate(t, sqlDB, localStamp("2024-06-01T14:05:00Z"), 1.5, "NZD")
+	insertRate(t, sqlDB, localStamp("2024-06-01T14:05:00Z"), 0.9, "AUD")
 
 	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 2}, "", Order{})
 	if err != nil {
@@ -78,7 +89,7 @@ func TestXratesListAndSearch(t *testing.T) {
 		t.Fatalf("rows = %d, want 2", len(p.Rows))
 	}
 	// The adapter orders by currency code.
-	want := []string{"3", "2024-06-01T14:05:00Z", "0.9", "AUD"}
+	want := []string{"3", localStamp("2024-06-01T14:05:00Z"), "0.9", "AUD"}
 	if !slices.Equal(p.Rows[0].Cells, want) {
 		t.Errorf("first cells = %v, want %v", p.Rows[0].Cells, want)
 	}
@@ -103,7 +114,7 @@ func TestXratesListAndSearch(t *testing.T) {
 func TestXratesLoad(t *testing.T) {
 	sqlDB := newTestDB(t)
 	tbl := NewXrates(sqlDB)
-	insertRate(t, sqlDB, "2024-06-01T14:05:00Z", 1.5, "NZD")
+	insertRate(t, sqlDB, localStamp("2024-06-01T14:05:00Z"), 1.5, "NZD")
 
 	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "", Order{})
 	if err != nil {
@@ -113,7 +124,7 @@ func TestXratesLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	want := Values{"updated_at": "2024-06-01T14:05:00Z", "rate": "1.5", "currency_code": "NZD"}
+	want := Values{"updated_at": localStamp("2024-06-01T14:05:00Z"), "rate": "1.5", "currency_code": "NZD"}
 	for name, v := range want {
 		if values[name] != v {
 			t.Errorf("Load[%s] = %q, want %q", name, values[name], v)
@@ -131,7 +142,7 @@ func TestXratesCreateUpdateDelete(t *testing.T) {
 	ctx := t.Context()
 
 	if err := tbl.Create(ctx, Values{
-		"updated_at":    "2024-06-01T14:05:00Z",
+		"updated_at":    localStamp("2024-06-01T14:05:00Z"),
 		"rate":          "1.5",
 		"currency_code": "nzd",
 	}); err != nil {
@@ -148,7 +159,7 @@ func TestXratesCreateUpdateDelete(t *testing.T) {
 	}
 
 	if err := tbl.Update(ctx, id, Values{
-		"updated_at":    "2024-06-02T01:00:00Z",
+		"updated_at":    localStamp("2024-06-02T01:00:00Z"),
 		"rate":          "2.5",
 		"currency_code": "NZD",
 	}); err != nil {
@@ -158,7 +169,7 @@ func TestXratesCreateUpdateDelete(t *testing.T) {
 	if err := sqlDB.QueryRow(`SELECT updated_at, rate FROM xrates WHERE id = ?`, id).Scan(&updatedAt, &rate); err != nil {
 		t.Fatalf("read updated rate: %v", err)
 	}
-	if updatedAt != "2024-06-02T01:00:00Z" || rate != 2.5 {
+	if updatedAt != localStamp("2024-06-02T01:00:00Z") || rate != 2.5 {
 		t.Errorf("updated rate = %q, %v; want 2024-06-02T01:00:00Z, 2.5", updatedAt, rate)
 	}
 
@@ -173,7 +184,7 @@ func TestXratesCreateUpdateDelete(t *testing.T) {
 func TestXratesCreateValidation(t *testing.T) {
 	sqlDB := newTestDB(t)
 	tbl := NewXrates(sqlDB)
-	insertRate(t, sqlDB, "2024-06-01T14:05:00Z", 1, "USD")
+	insertRate(t, sqlDB, localStamp("2024-06-01T14:05:00Z"), 1, "USD")
 	ctx := t.Context()
 
 	tests := []struct {
@@ -183,32 +194,32 @@ func TestXratesCreateValidation(t *testing.T) {
 		wantText  string
 	}{
 		{
-			name:      "updated at not RFC3339",
+			name:      "updated at not a local time",
 			values:    Values{"updated_at": "soon", "rate": "1", "currency_code": "NZD"},
 			wantField: "updated_at",
-			wantText:  "RFC3339",
+			wantText:  "local time",
 		},
 		{
 			name:      "rate not a number",
-			values:    Values{"updated_at": "2024-06-01T14:05:00Z", "rate": "soon", "currency_code": "NZD"},
+			values:    Values{"updated_at": localStamp("2024-06-01T14:05:00Z"), "rate": "soon", "currency_code": "NZD"},
 			wantField: "rate",
 			wantText:  "number",
 		},
 		{
 			name:      "rate not positive",
-			values:    Values{"updated_at": "2024-06-01T14:05:00Z", "rate": "0", "currency_code": "NZD"},
+			values:    Values{"updated_at": localStamp("2024-06-01T14:05:00Z"), "rate": "0", "currency_code": "NZD"},
 			wantField: "rate",
 			wantText:  "positive",
 		},
 		{
 			name:      "currency code too short",
-			values:    Values{"updated_at": "2024-06-01T14:05:00Z", "rate": "1", "currency_code": "US"},
+			values:    Values{"updated_at": localStamp("2024-06-01T14:05:00Z"), "rate": "1", "currency_code": "US"},
 			wantField: "currency_code",
 			wantText:  "three letters",
 		},
 		{
 			name:      "duplicate currency code",
-			values:    Values{"updated_at": "2024-06-01T14:05:00Z", "rate": "1", "currency_code": "USD"},
+			values:    Values{"updated_at": localStamp("2024-06-01T14:05:00Z"), "rate": "1", "currency_code": "USD"},
 			wantField: "currency_code",
 			wantText:  "already exists",
 		},

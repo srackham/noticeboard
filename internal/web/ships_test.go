@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/ships"
 )
 
@@ -50,7 +51,7 @@ func TestUpdateShipsNowDownloads(t *testing.T) {
 	}
 	body := rec.Body.String()
 	updated := time.Date(2026, time.December, 5, 4, 56, 0, 0, time.UTC) // 17:56 NZDT
-	wantUpdated := fmt.Sprintf("Ships updated at %d:%02d", updated.Local().Hour(), updated.Local().Minute())
+	wantUpdated := "Ships updated at " + localtime.Format(updated)
 	for _, want := range []string{
 		`class="hint status-ok"`,
 		wantUpdated,

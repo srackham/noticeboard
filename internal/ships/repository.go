@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/paging"
 )
 
@@ -75,8 +75,8 @@ func validateValues(v Values) (Values, FieldErrors) {
 	v.UpdatedAt = strings.TrimSpace(v.UpdatedAt)
 	if v.UpdatedAt == "" {
 		errs["updated_at"] = "Updated at is required."
-	} else if _, err := time.Parse(time.RFC3339, v.UpdatedAt); err != nil {
-		errs["updated_at"] = "Updated at must be an RFC3339 time, such as 2026-01-02T15:04:05Z."
+	} else if _, err := localtime.Parse(v.UpdatedAt); err != nil {
+		errs["updated_at"] = "Updated at must be a local time, such as 2026-01-02 15:04."
 	}
 
 	v.ShipName = strings.TrimSpace(v.ShipName)
@@ -86,14 +86,14 @@ func validateValues(v Values) (Values, FieldErrors) {
 
 	v.ArrivesAt = strings.TrimSpace(v.ArrivesAt)
 	if v.ArrivesAt != "" {
-		if _, err := time.Parse(time.RFC3339, v.ArrivesAt); err != nil {
-			errs["arrives_at"] = "Arrives at must be an RFC3339 time, such as 2026-01-02T15:04:05Z, or blank."
+		if _, err := localtime.Parse(v.ArrivesAt); err != nil {
+			errs["arrives_at"] = "Arrives at must be a local time, such as 2026-01-02 15:04, or blank."
 		}
 	}
 	v.DepartsAt = strings.TrimSpace(v.DepartsAt)
 	if v.DepartsAt != "" {
-		if _, err := time.Parse(time.RFC3339, v.DepartsAt); err != nil {
-			errs["departs_at"] = "Departs at must be an RFC3339 time, such as 2026-01-02T15:04:05Z, or blank."
+		if _, err := localtime.Parse(v.DepartsAt); err != nil {
+			errs["departs_at"] = "Departs at must be a local time, such as 2026-01-02 15:04, or blank."
 		}
 	}
 

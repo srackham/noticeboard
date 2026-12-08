@@ -93,7 +93,7 @@ func (u *Updater) Update(ctx context.Context) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	updatedAt := u.now().UTC()
+	updatedAt := u.now()
 	if err := Replace(ctx, u.db, updatedAt, rates, codes, base); err != nil {
 		return time.Time{}, err
 	}

@@ -3,11 +3,11 @@ package xrates
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/settings"
 )
 
@@ -43,14 +43,13 @@ func DisplayPage(ctx context.Context, db *sql.DB, st settings.Settings) (Display
 
 	var newest time.Time
 	for _, r := range rates {
-		if t, err := time.Parse(time.RFC3339, r.UpdatedAt); err == nil && t.After(newest) {
+		if t, err := localtime.Parse(r.UpdatedAt); err == nil && t.After(newest) {
 			newest = t
 		}
 	}
 	updatedAt := ""
 	if !newest.IsZero() {
-		t := newest.Local()
-		updatedAt = fmt.Sprintf("%d:%02d %s", t.Hour(), t.Minute(), t.Format("02-Jan-2006"))
+		updatedAt = localtime.Format(newest)
 	}
 
 	baseRate, hasBase := rates[base]

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // the feed's times are at the port, so the zone data must always load
+
+	"noticeboard/internal/localtime"
 )
 
 // feedLocation is the time zone of the Port of Tauranga feed's date and time
@@ -81,9 +83,9 @@ func Parse(r io.Reader) (ships []Ship, skipped int, err error) {
 	return ships, skipped, nil
 }
 
-// parseFeedTime parses a feed time as the port's local time and returns it in
-// RFC3339 UTC. A blank value gives "", true, so an absent time is not an
-// error. The second result is false when s is not a feed time.
+// parseFeedTime parses a feed time as the port's local time and returns it as
+// the server's local wall time. A blank value gives "", true, so an absent time
+// is not an error. The second result is false when s is not a feed time.
 func parseFeedTime(s string, loc *time.Location) (string, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -93,7 +95,7 @@ func parseFeedTime(s string, loc *time.Location) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	return t.UTC().Format(time.RFC3339), true
+	return localtime.Format(t), true
 }
 
 // splitPorts splits the feed's raw "Last Port,Next Port" remainder. The feed

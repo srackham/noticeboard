@@ -12,9 +12,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"noticeboard/internal/auditlog"
 	"noticeboard/internal/auth"
+	"noticeboard/internal/localtime"
 )
 
 const (
@@ -22,6 +24,15 @@ const (
 	adminPassword = "correct horse"
 	wrongMessage  = "Username or password is incorrect."
 )
+
+// localStamp converts an RFC3339 UTC test instant to the stored local wall time.
+func localStamp(rfc3339 string) string {
+	t, err := time.Parse(time.RFC3339, rfc3339)
+	if err != nil {
+		panic(err)
+	}
+	return localtime.Format(t)
+}
 
 // seedAdmin creates the administrator account used by the tests.
 func seedAdmin(t *testing.T, sqlDB *sql.DB) {

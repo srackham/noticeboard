@@ -109,6 +109,8 @@ noticeboard/
 
 SQLite tables, created by the embedded migrations (section 2.1). There is **no REST API**: all data is read and written by server-side handlers, so nothing is exposed to anonymous clients beyond the rendered clocks page.
 
+Stored date/times (`xrates.updated_at` and the `ships` times) are the server's local wall time, `yyyy-mm-dd hh:mm`, to the minute. No zone is stored, so a wall time that falls in a daylight-saving overlap is ambiguous, and changing the server zone does not rewrite existing values.
+
 ### 3.1 `clocks`
 
 One record per clock.
@@ -206,7 +208,7 @@ A cache of the latest Open Exchange Rates data. The updater clears the table and
 | Field           | Type    | Constraints |
 | --------------- | ------- | ----------- |
 | `id`            | INTEGER | primary key, autoincrement (used by the administration table page) |
-| `updated_at`    | TEXT    | required; the fetch time in RFC3339 UTC |
+| `updated_at`    | TEXT    | required; the fetch time as server-local wall time, `yyyy-mm-dd hh:mm` |
 | `rate`          | REAL    | required, positive; units of `currency_code` per 1 USD |
 | `currency_code` | TEXT    | required, unique; three uppercase letters |
 
@@ -224,18 +226,18 @@ A cache of the Port of Tauranga shipping CSV feed at <http://www.port-tauranga.c
 | Field        | Type    | Constraints |
 | ------------ | ------- | ----------- |
 | `id`         | INTEGER | primary key, autoincrement (used by the administration table page) |
-| `updated_at` | TEXT    | required; the feed's generation time (its `Date` column) in RFC3339 UTC |
+| `updated_at` | TEXT    | required; the feed's generation time (its `Date` column) as server-local wall time, `yyyy-mm-dd hh:mm` |
 | `ship_name`  | TEXT    | the feed's `Vessel Name` |
 | `imo`        | TEXT    | the feed's `IMO` |
-| `arrives_at` | TEXT    | the feed's `Arrives`, RFC3339 UTC, or empty |
-| `departs_at` | TEXT    | the feed's `Departs`, RFC3339 UTC, or empty |
+| `arrives_at` | TEXT    | the feed's `Arrives`, server-local wall time, or empty |
+| `departs_at` | TEXT    | the feed's `Departs`, server-local wall time, or empty |
 | `berth`      | TEXT    | the feed's `Berth` (not always a number, such as `SEA`) |
 | `agent`      | TEXT    | the feed's `Agent` |
 | `cargo`      | TEXT    | the feed's `Cargo` (the feed uses `-` for none) |
 | `last_port`  | TEXT    | the feed's `Last Port` |
 | `next_port`  | TEXT    | the feed's `Next Port` |
 
-- The feed's date and time columns are local times at the port (Pacific/Auckland); they are stored in RFC3339 UTC, like `xrates.updated_at`.
+- The feed's date and time columns are local times at the port (Pacific/Auckland); they are converted to the server's local wall time, like `xrates.updated_at`.
 - The feed has section titles (`In Port`, `Expected Arrivals`, `Departed Vessels`), repeated header rows and blank lines. Only lines whose first field is a feed time are data; the rest are ignored.
 - The feed is not quoted CSV: it appends a trailing comma to every line and `Last Port`/`Next Port` can contain commas, such as `BINTULU, SARAWAK`. After stripping the trailing comma, the two ports are split at the first comma followed by a non-space character, so `BINTULU, SARAWAK,NAPIER` gives `BINTULU, SARAWAK` and `NAPIER`.
 - A data line with fewer than eight fields, or with an unreadable `Date`, `Arrives` or `Departs`, is skipped and counted in the log. A blank `Arrives` or `Departs` is allowed.
@@ -297,7 +299,7 @@ The application runs on a VPN, so the design relies on the network for protectio
 
 - `internal/auditlog` appends to the file given by `serve --log` (default `./noticeboard.log`).
 - One line is written for each login attempt, successful or not, and for each `POST` or `DELETE` request under `/admin`, including failed ones and logout. `GET` requests are not logged. Passwords are never logged.
-- Each line has the form `<RFC 3339 UTC time> <client IP> <METHOD> <path> <status> [detail]`. The client IP is the host part of `r.RemoteAddr`; proxy headers are not trusted. Login lines carry the detail `login ok <username>` or `login failed <username>`.
+- Each line has the form `<server-local time, yyyy-mm-dd hh:mm> <client IP> <METHOD> <path> <status> [detail]`. The client IP is the host part of `r.RemoteAddr`; proxy headers are not trusted. Login lines carry the detail `login ok <username>` or `login failed <username>`.
 - The file holds at most 1000 lines. When a new line would exceed that, the oldest lines are removed.
 - If the log cannot be written, the error is printed to stderr and the request is still handled.
 
@@ -325,7 +327,7 @@ The application runs on a VPN, so the design relies on the network for protectio
 
 **Responses**
 
-- **Success:** A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save Settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now buttons save the form and then fetch their data: the exchange-rate button gives "Rates updated at … UTC" or "Rates update failed: …"; the ships button gives "Ships updated at …" or "Ships update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
+- **Success:** A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save Settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now buttons save the form and then fetch their data: the exchange-rate button gives "Rates updated at yyyy-mm-dd hh:mm" or "Rates update failed: …"; the ships button gives "Ships updated at yyyy-mm-dd hh:mm" or "Ships update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
 - **Validation failure:** HTTP 422 with the form re-rendered, containing the error messages, in its own region. HTMX does not swap 4xx responses by default, so `app.js` enables the swap for 422 (section 6.5).
 - **Unsaved changes:** `app.js` compares the settings form with its state after the last successful save. Leaving or reloading `/admin` with unsaved edits cancels `beforeunload` and sets the message "Discard unsaved changes?". A 200 response resets the saved state; a 422 does not. Modern browsers show their own generic wording with Leave and Cancel buttons.
 - **Login and logout:** as section 4.2.
@@ -350,7 +352,7 @@ The table pages are generic. `{table}` is a registered slug (`admintable.All`); 
 - **Sorting:** each column heading is a link (an `hx-get` swap of `#table-grid`) that orders the rows by that column, and clicking the sorted heading again reverses the order. `sort` names the column and `dir` is `asc` (the default) or `desc`; the page returns to 1 when the ordering changes. A `sort` that is not one of the table's columns, or a `dir` that is neither value, gives 400. The adapter applies the order in SQL, with the row ID breaking ties so paging is stable. A heading marks its column with `aria-sort` and a ▲ or ▼ triangle. The ordering is kept in the pager, heading, Edit/Delete and export URLs, and after a save or delete.
 - **Search:** a search box sits above the Add Record and export buttons and spans their width; pressing Enter applies the search. `q` keeps only the records with a value containing the text in any column (`LIKE`, so without case for ASCII; `%` and `_` are literal). The total, pages and clamping use the filtered set, and `q` is kept in the pager and Edit/Delete URLs. The box is an `<input type="search">`, so the browser's own clear (x) removes the filter and reloads the grid unfiltered. No match shows "No records found.".
 - **Export:** Add Record sits to the left of Export CSV, then Export JSON. Export CSV and Export JSON download every row matching the active `q` filter and `sort` order, not just the current page. CSV has a header row; JSON is an array of objects keyed by column name. Both use the raw cell values and are named after the table slug, such as `clocks.csv` and `clocks.json`. The export links are refreshed out of band with the grid, so they keep the current filter and ordering after a search or sort.
-- **Form:** every column except the ID, so `enabled` and `sort` are edited here as well as `label` and `timezone`. For `xrates` the fields are `updated_at` (RFC3339), `rate` (positive number) and `currency_code` (three uppercase letters, unique). For `ships` the fields are `updated_at`, `ship_name`, `imo`, `arrives_at`, `departs_at`, `berth`, `agent`, `cargo`, `last_port` and `next_port`; the three time fields must be RFC3339, and the times may be blank. A new record is prefilled from the adapter's defaults; for `clocks` that is `enabled = 1` and `sort = max + 1`, for `xrates` it is the current UTC time and rate `1`, and for `ships` it is the current UTC time. `sort` must be unique, and enabling a tenth clock is refused, both with 422 messages.
+- **Form:** every column except the ID, so `enabled` and `sort` are edited here as well as `label` and `timezone`. For `xrates` the fields are `updated_at` (`yyyy-mm-dd hh:mm`), `rate` (positive number) and `currency_code` (three uppercase letters, unique). For `ships` the fields are `updated_at`, `ship_name`, `imo`, `arrives_at`, `departs_at`, `berth`, `agent`, `cargo`, `last_port` and `next_port`; the three time fields must be `yyyy-mm-dd hh:mm` local times, and they may be blank. A new record is prefilled from the adapter's defaults; for `clocks` that is `enabled = 1` and `sort = max + 1`, for `xrates` it is the current local time and rate `1`, and for `ships` it is the current local time. `sort` must be unique, and enabling a tenth clock is refused, both with 422 messages.
 - **Paging:** `page` is 1-based; missing means page 1; anything else that is not a positive whole number gives 400; a page past the end shows the last page. The count and rows are read in one transaction, and the clamping rule is `internal/paging.Clamp`. `List(ctx, pg, search, order)` applies the search before counting.
 - **Regions:** `#table-grid` and `#table-form`. Responses are out-of-band swaps of the grid and an empty form region.
 - **Errors:** a refusal gives 422 with the message in the form region, and a stale `{id}` gives 404 with the refreshed grid and "That record no longer exists.".
@@ -489,7 +491,7 @@ Per the project guidelines. Every test builds its own database and server, so th
   - `internal/settings`: validation rules (title trimming and length, colour format, refresh range, table page size, exchange-rate fields), currency-code and schedule parsing, and setting or clearing the app ID.
   - `internal/clocks`: label and time zone trimming, uniqueness, rejection of `""` and `Local`, the nine-enabled limit, `ListEnabled`, and `ListPage` paging, clamping, ordering and totals.
   - `internal/xrates`: cache create/get/update/delete, bulk replacement and rollback on failure, paging and search, display calculations, the updater against a fake Open Exchange Rates server, and the scheduler's due-time check.
-  - `internal/ships`: parsing the feed (section titles, header rows, trailing commas, ports with commas, blank times, unreadable rows, UTC conversion), cache create/get/update/delete, replacement and rollback on failure, paging and search, the updater against a fake feed server, and the scheduler's due-time check.
+  - `internal/ships`: parsing the feed (section titles, header rows, trailing commas, ports with commas, blank times, unreadable rows, conversion to the server-local time), cache create/get/update/delete, replacement and rollback on failure, paging and search, the updater against a fake feed server, and the scheduler's due-time check.
   - `internal/paging`: `Clamp` at the ends, beyond the last page, the `LastPage` sentinel and an empty table.
   - `internal/admintable`: region grouping, and the clocks, xrates and ships adapters' columns, defaults, raw cells, `Load`, create/update values and error mapping.
   - `internal/db`: migrations apply in order, once, and are idempotent; a newer `user_version` is refused.
@@ -568,7 +570,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 | xrates admin table          | Generic `/admin/tables/xrates`; the table has an `id` for the generic layer; manual edits are overwritten by the next rate update                            |
 | Ship schedule               | `ships` cache from the Port of Tauranga CSV feed; `updated_at` is the feed's generation time; rows are replaced only after a successful download            |
 | Ship schedule settings      | `settings.ships_schedule`, comma-separated local `HH:MM`, default `01:00`; empty disables automatic updates                                                |
-| Ship times                  | Feed times are Pacific/Auckland local; stored in RFC3339 UTC                                                                                                |
+| Ship times                  | Feed times are Pacific/Auckland local; stored as server-local wall time (`yyyy-mm-dd hh:mm`)                                                                                                |
 | Ship ports                  | The feed is unquoted, so the two ports are split at the first comma followed by a non-space character                                                      |
 | ships admin table           | Generic `/admin/tables/ships`; the table has an `id` for the generic layer; manual edits are overwritten by the next download                               |
 | Scope                       | Clocks, exchange rates and the ship schedule; English only                                                                                                 |

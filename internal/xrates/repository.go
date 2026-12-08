@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/paging"
 )
 
@@ -80,8 +81,8 @@ func validateValues(v Values) (Values, FieldErrors) {
 	v.UpdatedAt = strings.TrimSpace(v.UpdatedAt)
 	if v.UpdatedAt == "" {
 		errs["updated_at"] = "Updated at is required."
-	} else if _, err := time.Parse(time.RFC3339, v.UpdatedAt); err != nil {
-		errs["updated_at"] = "Updated at must be an RFC3339 time, such as 2026-01-02T15:04:05Z."
+	} else if _, err := localtime.Parse(v.UpdatedAt); err != nil {
+		errs["updated_at"] = "Updated at must be a local time, such as 2026-01-02 15:04."
 	}
 
 	if math.IsNaN(v.Rate) || math.IsInf(v.Rate, 0) || v.Rate <= 0 {
@@ -289,7 +290,7 @@ func AllRates(ctx context.Context, db *sql.DB) (map[string]Rate, error) {
 // base currency. It is used only after a successful fetch, so a failure leaves
 // the previous rates in place.
 func Replace(ctx context.Context, db *sql.DB, updatedAt time.Time, rates map[string]float64, codes []string, base string) error {
-	timestamp := updatedAt.UTC().Format(time.RFC3339)
+	timestamp := localtime.Format(updatedAt)
 	return withTx(ctx, db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM xrates`); err != nil {
 			return fmt.Errorf("clear rates: %w", err)

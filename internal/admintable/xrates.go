@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/xrates"
 )
 
@@ -36,7 +37,7 @@ func (t *Xrates) Columns() []string {
 // Fields are the editable columns: every column except the ID.
 func (t *Xrates) Fields() []Field {
 	return []Field{
-		{Name: "updated_at", Label: "Updated at (RFC3339 UTC)"},
+		{Name: "updated_at", Label: "Updated at (YYYY-MM-DD HH:MM)"},
 		{Name: "rate", Label: "Rate (per USD)"},
 		{Name: "currency_code", Label: "Currency code", MaxLength: 3},
 	}
@@ -45,7 +46,7 @@ func (t *Xrates) Fields() []Field {
 // Defaults returns a new record's values.
 func (t *Xrates) Defaults(ctx context.Context) (Values, error) {
 	return Values{
-		"updated_at":    time.Now().UTC().Format(time.RFC3339),
+		"updated_at":    localtime.Format(time.Now()),
 		"rate":          "1",
 		"currency_code": "",
 	}, nil

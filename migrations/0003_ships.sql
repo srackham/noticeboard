@@ -4,9 +4,10 @@
 -- updater clears it and inserts every usable row from the feed. The id column
 -- exists so the generic administration table layer can address a row.
 --
--- updated_at is the feed's generation time (its Date column) in RFC3339 UTC.
--- arrives_at and departs_at are the feed's Arrives and Departs times, also in
--- RFC3339 UTC (the feed gives local times at the port, Pacific/Auckland).
+-- updated_at is the feed's generation time (its Date column) as server-local
+-- wall time (yyyy-mm-dd hh:mm). arrives_at and departs_at are the feed's Arrives
+-- and Departs times, also as server-local wall time (the feed gives local times
+-- at the port, Pacific/Auckland).
 -- A blank arrives_at or departs_at is stored as an empty string.
 
 CREATE TABLE ships (

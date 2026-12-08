@@ -85,7 +85,7 @@ func TestUpdaterStoresConfiguredRates(t *testing.T) {
 		if r.Rate != want {
 			t.Errorf("%s rate = %v, want %v", code, r.Rate, want)
 		}
-		if r.UpdatedAt != "2024-06-01T14:05:00Z" {
+		if r.UpdatedAt != localStamp("2024-06-01T14:05:00Z") {
 			t.Errorf("%s updated_at = %q, want fetch time", code, r.UpdatedAt)
 		}
 	}
@@ -109,7 +109,7 @@ func TestUpdaterFailureKeepsOldRates(t *testing.T) {
 		t.Fatalf("SetRatesKey: %v", err)
 	}
 	if err := Create(ctx, sqlDB, Values{
-		UpdatedAt: "2024-05-01T00:00:00Z", Rate: 9, CurrencyCode: "USD",
+		UpdatedAt: localStamp("2024-05-01T00:00:00Z"), Rate: 9, CurrencyCode: "USD",
 	}); err != nil {
 		t.Fatalf("seed rate: %v", err)
 	}
@@ -125,7 +125,7 @@ func TestUpdaterFailureKeepsOldRates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllRates: %v", err)
 	}
-	if r, ok := got["USD"]; !ok || r.Rate != 9 || r.UpdatedAt != "2024-05-01T00:00:00Z" {
+	if r, ok := got["USD"]; !ok || r.Rate != 9 || r.UpdatedAt != localStamp("2024-05-01T00:00:00Z") {
 		t.Errorf("old rates changed after failure: %+v", got)
 	}
 }

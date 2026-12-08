@@ -1,7 +1,6 @@
 package web
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/chromedp/chromedp"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/ships"
 )
 
@@ -29,7 +29,7 @@ func TestShipsUpdateNowInBrowser(t *testing.T) {
 		t.Fatalf("click Ships Update Now: %v", err)
 	}
 	updated := time.Date(2026, time.December, 5, 4, 56, 0, 0, time.UTC) // 17:56 NZDT
-	want := fmt.Sprintf("Ships updated at %d:%02d", updated.Local().Hour(), updated.Local().Minute())
+	want := "Ships updated at " + localtime.Format(updated)
 	if err := waitFor(ctx, settingsStatus("status-ok", want)); err != nil {
 		t.Fatalf("Ships Update Now status not shown: %v", err)
 	}

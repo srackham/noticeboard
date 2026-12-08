@@ -146,13 +146,13 @@ func TestXratesCheckConstraints(t *testing.T) {
 	}
 	defer sqlDB.Close()
 
-	if _, err := sqlDB.Exec(`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01T14:05:00Z', 1.5, 'NZD')`); err != nil {
+	if _, err := sqlDB.Exec(`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01 14:05', 1.5, 'NZD')`); err != nil {
 		t.Fatalf("valid insert: %v", err)
 	}
 	for _, bad := range []string{
-		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01T14:05:00Z', 2, 'NZD')`,
-		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01T14:05:00Z', 0, 'AUD')`,
-		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01T14:05:00Z', 1, 'aud')`,
+		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01 14:05', 2, 'NZD')`,
+		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01 14:05', 0, 'AUD')`,
+		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2024-06-01 14:05', 1, 'aud')`,
 		`INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('', 1, 'AUD')`,
 	} {
 		if _, err := sqlDB.Exec(bad); err == nil {
@@ -203,7 +203,7 @@ func TestShipsSchemaAndDefaults(t *testing.T) {
 		}
 	}
 
-	if _, err := sqlDB.Exec(`INSERT INTO ships (updated_at, ship_name) VALUES ('2026-12-05T04:56:00Z', 'KORIMAKO')`); err != nil {
+	if _, err := sqlDB.Exec(`INSERT INTO ships (updated_at, ship_name) VALUES ('2026-12-05 04:56', 'KORIMAKO')`); err != nil {
 		t.Fatalf("valid insert: %v", err)
 	}
 	if _, err := sqlDB.Exec(`INSERT INTO ships (updated_at, ship_name) VALUES ('', 'KORIMAKO')`); err == nil {

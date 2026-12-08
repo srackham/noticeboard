@@ -4,7 +4,8 @@ import (
 	"database/sql"
 	"slices"
 	"testing"
-	"time"
+
+	"noticeboard/internal/localtime"
 )
 
 // insertShip adds a row directly, so the adapter tests start from known data.
@@ -12,8 +13,9 @@ func insertShip(t *testing.T, sqlDB *sql.DB, name, lastPort, nextPort string) {
 	t.Helper()
 	if _, err := sqlDB.Exec(`INSERT INTO ships
 			(updated_at, ship_name, imo, arrives_at, departs_at, berth, agent, cargo, last_port, next_port)
-		VALUES ('2026-12-05T04:56:00Z', ?, '9557161', '2026-10-07T00:55:00Z', '2027-01-31T10:59:00Z',
-			'05', 'Port of Tauranga Limited', '-', ?, ?)`, name, lastPort, nextPort); err != nil {
+		VALUES (?, ?, '9557161', ?, ?, '05', 'Port of Tauranga Limited', '-', ?, ?)`,
+		localStamp("2026-12-05T04:56:00Z"), name, localStamp("2026-10-07T00:55:00Z"),
+		localStamp("2027-01-31T10:59:00Z"), lastPort, nextPort); err != nil {
 		t.Fatalf("insert ship %s: %v", name, err)
 	}
 }
@@ -55,8 +57,8 @@ func TestShipsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Defaults: %v", err)
 	}
-	if _, err := time.Parse(time.RFC3339, values["updated_at"]); err != nil {
-		t.Errorf("default updated_at = %q, want RFC3339: %v", values["updated_at"], err)
+	if _, err := localtime.Parse(values["updated_at"]); err != nil {
+		t.Errorf("default updated_at = %q, want a local time: %v", values["updated_at"], err)
 	}
 }
 
@@ -115,11 +117,11 @@ func TestShipsLoad(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	want := Values{
-		"updated_at": "2026-12-05T04:56:00Z",
+		"updated_at": localStamp("2026-12-05T04:56:00Z"),
 		"ship_name":  "KORIMAKO",
 		"imo":        "9557161",
-		"arrives_at": "2026-10-07T00:55:00Z",
-		"departs_at": "2027-01-31T10:59:00Z",
+		"arrives_at": localStamp("2026-10-07T00:55:00Z"),
+		"departs_at": localStamp("2027-01-31T10:59:00Z"),
 		"berth":      "05",
 		"agent":      "Port of Tauranga Limited",
 		"cargo":      "-",
@@ -143,11 +145,11 @@ func TestShipsCreateUpdateDelete(t *testing.T) {
 	ctx := t.Context()
 
 	values := Values{
-		"updated_at": "2026-12-05T04:56:00Z",
+		"updated_at": localStamp("2026-12-05T04:56:00Z"),
 		"ship_name":  " KORIMAKO ",
 		"imo":        "9557161",
-		"arrives_at": "2026-10-07T00:55:00Z",
-		"departs_at": "2027-01-31T10:59:00Z",
+		"arrives_at": localStamp("2026-10-07T00:55:00Z"),
+		"departs_at": localStamp("2027-01-31T10:59:00Z"),
 		"berth":      "05",
 		"agent":      "Port of Tauranga Limited",
 		"cargo":      "-",
@@ -197,7 +199,7 @@ func TestShipsCreateValidation(t *testing.T) {
 		wantField string
 	}{
 		{
-			name: "updated at not RFC3339",
+			name: "updated at not a local time",
 			values: Values{
 				"updated_at": "soon", "ship_name": "KORIMAKO",
 			},
@@ -206,14 +208,14 @@ func TestShipsCreateValidation(t *testing.T) {
 		{
 			name: "ship name missing",
 			values: Values{
-				"updated_at": "2026-12-05T04:56:00Z", "ship_name": " ",
+				"updated_at": localStamp("2026-12-05T04:56:00Z"), "ship_name": " ",
 			},
 			wantField: "ship_name",
 		},
 		{
-			name: "arrives at not RFC3339",
+			name: "arrives at not a local time",
 			values: Values{
-				"updated_at": "2026-12-05T04:56:00Z", "ship_name": "KORIMAKO", "arrives_at": "later",
+				"updated_at": localStamp("2026-12-05T04:56:00Z"), "ship_name": "KORIMAKO", "arrives_at": "later",
 			},
 			wantField: "arrives_at",
 		},

@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"noticeboard/internal/localtime"
 )
 
 // MaxLines is the most lines the file holds. The oldest lines are removed first.
@@ -43,13 +45,13 @@ func Open(path string) (*Logger, error) {
 
 // Record appends one line in the form
 //
-//	<RFC 3339 UTC time> <client IP> <METHOD> <path> <status> [detail]
+//	<server-local time> <client IP> <METHOD> <path> <status> [detail]
 //
 // Control characters in the fields are replaced by '_', so a field cannot
 // start a new line.
 func (l *Logger) Record(now time.Time, ip, method, path string, status int, detail string) error {
 	fields := []string{
-		now.UTC().Format(time.RFC3339),
+		localtime.Format(now),
 		clean(ip),
 		clean(method),
 		clean(path),

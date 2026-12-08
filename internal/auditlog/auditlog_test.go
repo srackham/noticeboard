@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"noticeboard/internal/localtime"
 )
 
 // readLines returns the lines of the log file at path.
@@ -31,7 +33,7 @@ func newLog(t *testing.T) (*Logger, string) {
 
 func TestRecordFormat(t *testing.T) {
 	l, path := newLog(t)
-	// The record is written in UTC, whatever the local zone of the time.
+	// The record is written in the server's local zone, whatever the zone of the time.
 	when := time.Date(2024, time.June, 1, 14, 5, 0, 0, time.FixedZone("UTC+5", 5*3600))
 
 	if err := l.Record(when, "192.0.2.1", "POST", "/admin/login", 422, "login failed a@example.com"); err != nil {
@@ -42,9 +44,10 @@ func TestRecordFormat(t *testing.T) {
 	}
 
 	lines := readLines(t, path)
+	stamp := localtime.Format(when)
 	want := []string{
-		"2024-06-01T09:05:00Z 192.0.2.1 POST /admin/login 422 login failed a@example.com",
-		"2024-06-01T09:05:00Z 192.0.2.1 POST /admin/logout 204",
+		stamp + " 192.0.2.1 POST /admin/login 422 login failed a@example.com",
+		stamp + " 192.0.2.1 POST /admin/logout 204",
 	}
 	if len(lines) != len(want) {
 		t.Fatalf("lines = %q, want %q", lines, want)

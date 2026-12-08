@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"noticeboard/internal/db"
+	"noticeboard/internal/localtime"
 )
 
 func newTestDB(t *testing.T) *sql.DB {
@@ -25,12 +26,21 @@ func defaultUpdatedAt() time.Time {
 	return time.Date(2024, time.June, 1, 14, 5, 0, 0, time.UTC)
 }
 
+// localStamp converts an RFC3339 UTC test instant to the stored local wall time.
+func localStamp(rfc3339 string) string {
+	t, err := time.Parse(time.RFC3339, rfc3339)
+	if err != nil {
+		panic(err)
+	}
+	return localtime.Format(t)
+}
+
 func TestReplaceAndAllRates(t *testing.T) {
 	sqlDB := newTestDB(t)
 	ctx := t.Context()
 
 	if err := Create(ctx, sqlDB, Values{
-		UpdatedAt:    "2024-05-01T00:00:00Z",
+		UpdatedAt:    localStamp("2024-05-01T00:00:00Z"),
 		Rate:         9,
 		CurrencyCode: "GBP",
 	}); err != nil {
@@ -58,7 +68,7 @@ func TestReplaceAndAllRates(t *testing.T) {
 		if r.Rate != rates[code] {
 			t.Errorf("%s rate = %v, want %v", code, r.Rate, rates[code])
 		}
-		if r.UpdatedAt != "2024-06-01T14:05:00Z" {
+		if r.UpdatedAt != localStamp("2024-06-01T14:05:00Z") {
 			t.Errorf("%s updated_at = %q, want fetch time", code, r.UpdatedAt)
 		}
 	}
@@ -73,7 +83,7 @@ func TestReplaceAndAllRates(t *testing.T) {
 func TestReplaceFailureKeepsOldRows(t *testing.T) {
 	sqlDB := newTestDB(t)
 	ctx := t.Context()
-	seed := Values{UpdatedAt: "2024-05-01T00:00:00Z", Rate: 9, CurrencyCode: "USD"}
+	seed := Values{UpdatedAt: localStamp("2024-05-01T00:00:00Z"), Rate: 9, CurrencyCode: "USD"}
 	if err := Create(ctx, sqlDB, seed); err != nil {
 		t.Fatalf("seed Create: %v", err)
 	}
@@ -97,7 +107,7 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	ctx := t.Context()
 
 	if err := Create(ctx, sqlDB, Values{
-		UpdatedAt:    "2024-06-01T14:05:00Z",
+		UpdatedAt:    localStamp("2024-06-01T14:05:00Z"),
 		Rate:         1.5,
 		CurrencyCode: "nzd",
 	}); err != nil {
@@ -125,7 +135,7 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	}
 
 	if err := Update(ctx, sqlDB, r.ID, Values{
-		UpdatedAt:    "2024-06-02T01:00:00Z",
+		UpdatedAt:    localStamp("2024-06-02T01:00:00Z"),
 		Rate:         2.5,
 		CurrencyCode: "NZD",
 	}); err != nil {
@@ -135,7 +145,7 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get after update: %v", err)
 	}
-	if got.Rate != 2.5 || got.UpdatedAt != "2024-06-02T01:00:00Z" {
+	if got.Rate != 2.5 || got.UpdatedAt != localStamp("2024-06-02T01:00:00Z") {
 		t.Errorf("updated rate = %+v", got)
 	}
 
@@ -154,7 +164,7 @@ func TestCreateValidation(t *testing.T) {
 	sqlDB := newTestDB(t)
 	ctx := t.Context()
 	if err := Create(ctx, sqlDB, Values{
-		UpdatedAt: "2024-06-01T14:05:00Z", Rate: 1, CurrencyCode: "USD",
+		UpdatedAt: localStamp("2024-06-01T14:05:00Z"), Rate: 1, CurrencyCode: "USD",
 	}); err != nil {
 		t.Fatalf("seed Create: %v", err)
 	}
@@ -165,12 +175,12 @@ func TestCreateValidation(t *testing.T) {
 		wantField string
 	}{
 		{name: "updated at empty", values: Values{Rate: 1, CurrencyCode: "NZD"}, wantField: "updated_at"},
-		{name: "updated at not RFC3339", values: Values{UpdatedAt: "soon", Rate: 1, CurrencyCode: "NZD"}, wantField: "updated_at"},
-		{name: "rate zero", values: Values{UpdatedAt: "2024-06-01T14:05:00Z", Rate: 0, CurrencyCode: "NZD"}, wantField: "rate"},
-		{name: "rate negative", values: Values{UpdatedAt: "2024-06-01T14:05:00Z", Rate: -1, CurrencyCode: "NZD"}, wantField: "rate"},
-		{name: "code too short", values: Values{UpdatedAt: "2024-06-01T14:05:00Z", Rate: 1, CurrencyCode: "US"}, wantField: "currency_code"},
-		{name: "code not letters", values: Values{UpdatedAt: "2024-06-01T14:05:00Z", Rate: 1, CurrencyCode: "US1"}, wantField: "currency_code"},
-		{name: "duplicate code", values: Values{UpdatedAt: "2024-06-01T14:05:00Z", Rate: 1, CurrencyCode: "USD"}, wantField: "currency_code"},
+		{name: "updated at not a local time", values: Values{UpdatedAt: "soon", Rate: 1, CurrencyCode: "NZD"}, wantField: "updated_at"},
+		{name: "rate zero", values: Values{UpdatedAt: localStamp("2024-06-01T14:05:00Z"), Rate: 0, CurrencyCode: "NZD"}, wantField: "rate"},
+		{name: "rate negative", values: Values{UpdatedAt: localStamp("2024-06-01T14:05:00Z"), Rate: -1, CurrencyCode: "NZD"}, wantField: "rate"},
+		{name: "code too short", values: Values{UpdatedAt: localStamp("2024-06-01T14:05:00Z"), Rate: 1, CurrencyCode: "US"}, wantField: "currency_code"},
+		{name: "code not letters", values: Values{UpdatedAt: localStamp("2024-06-01T14:05:00Z"), Rate: 1, CurrencyCode: "US1"}, wantField: "currency_code"},
+		{name: "duplicate code", values: Values{UpdatedAt: localStamp("2024-06-01T14:05:00Z"), Rate: 1, CurrencyCode: "USD"}, wantField: "currency_code"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -191,7 +201,7 @@ func TestListPageAndSearch(t *testing.T) {
 	ctx := t.Context()
 	for _, code := range []string{"USD", "AUD", "NZD"} {
 		if err := Create(ctx, sqlDB, Values{
-			UpdatedAt: "2024-06-01T14:05:00Z", Rate: 1, CurrencyCode: code,
+			UpdatedAt: localStamp("2024-06-01T14:05:00Z"), Rate: 1, CurrencyCode: code,
 		}); err != nil {
 			t.Fatalf("Create %s: %v", code, err)
 		}
@@ -250,7 +260,7 @@ func TestListPageOrdersByColumn(t *testing.T) {
 
 	for code, rate := range map[string]float64{"USD": 1, "AUD": 0.9, "NZD": 1.5, "EUR": 0.5} {
 		if err := Create(ctx, sqlDB, Values{
-			UpdatedAt: "2024-06-01T14:05:00Z", Rate: rate, CurrencyCode: code,
+			UpdatedAt: localStamp("2024-06-01T14:05:00Z"), Rate: rate, CurrencyCode: code,
 		}); err != nil {
 			t.Fatalf("Create %s: %v", code, err)
 		}

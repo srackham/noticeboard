@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"noticeboard/internal/localtime"
 )
 
 // DefaultURL is the Port of Tauranga shipping schedule CSV feed.
@@ -97,7 +99,7 @@ func (u *Updater) Update(ctx context.Context) (time.Time, error) {
 	if err := Replace(ctx, u.db, rows); err != nil {
 		return time.Time{}, err
 	}
-	updatedAt, err := time.Parse(time.RFC3339, rows[0].UpdatedAt)
+	updatedAt, err := localtime.Parse(rows[0].UpdatedAt)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("shipping CSV date: %w", err)
 	}

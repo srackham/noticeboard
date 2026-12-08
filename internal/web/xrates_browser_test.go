@@ -9,6 +9,7 @@ import (
 
 	"github.com/chromedp/chromedp"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/settings"
 	"noticeboard/internal/xrates"
 )
@@ -35,7 +36,7 @@ func TestUpdateNowInBrowser(t *testing.T) {
 	if err := chromedp.Do(ctx, chromedp.Click(`[data-testid="update-rates"]`)); err != nil {
 		t.Fatalf("click Update Now: %v", err)
 	}
-	want := fmt.Sprintf("Rates updated at %d:%02d", fixedNow.Local().Hour(), fixedNow.Local().Minute())
+	want := "Rates updated at " + localtime.Format(fixedNow)
 	if err := waitFor(ctx, settingsStatus("status-ok", want)); err != nil {
 		t.Fatalf("Update Now status not shown: %v", err)
 	}
@@ -74,7 +75,7 @@ func TestXratesStatusUpdatesInBrowser(t *testing.T) {
 		t.Fatalf("status element did not load: %v", err)
 	}
 
-	exec(t, sqlDB, `UPDATE xrates SET updated_at = '2024-06-02T01:02:00Z'`)
+	exec(t, sqlDB, `UPDATE xrates SET updated_at = strftime('%Y-%m-%d %H:%M','2024-06-02T01:02:00Z','localtime')`)
 	if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
 		htmx.ajax("GET", "/xrates", { target: "#xrates", swap: "outerHTML" });
 		return true;
@@ -86,8 +87,7 @@ func TestXratesStatusUpdatesInBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse updated_at: %v", err)
 	}
-	want := fmt.Sprintf("Rates updated at: %d:%02d %s",
-		updated.Local().Hour(), updated.Local().Minute(), updated.Local().Format("02-Jan-2006"))
+	want := "Rates updated at: " + localtime.Format(updated)
 	if err := waitFor(ctx, fmt.Sprintf(
 		`document.getElementById("xrates-updated").textContent.trim() === %q`, want)); err != nil {
 		t.Fatalf("status did not update: %v", err)

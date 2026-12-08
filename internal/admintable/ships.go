@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/ships"
 )
 
@@ -39,11 +40,11 @@ func (t *Ships) Columns() []string {
 // Fields are the editable columns: every column except the ID.
 func (t *Ships) Fields() []Field {
 	return []Field{
-		{Name: "updated_at", Label: "Updated at (RFC3339 UTC)"},
+		{Name: "updated_at", Label: "Updated at (YYYY-MM-DD HH:MM)"},
 		{Name: "ship_name", Label: "Ship name"},
 		{Name: "imo", Label: "IMO", Optional: true},
-		{Name: "arrives_at", Label: "Arrives at (RFC3339 UTC, or blank)", Optional: true},
-		{Name: "departs_at", Label: "Departs at (RFC3339 UTC, or blank)", Optional: true},
+		{Name: "arrives_at", Label: "Arrives at (YYYY-MM-DD HH:MM, or blank)", Optional: true},
+		{Name: "departs_at", Label: "Departs at (YYYY-MM-DD HH:MM, or blank)", Optional: true},
 		{Name: "berth", Label: "Berth", Optional: true},
 		{Name: "agent", Label: "Agent", Optional: true},
 		{Name: "cargo", Label: "Cargo", Optional: true},
@@ -55,7 +56,7 @@ func (t *Ships) Fields() []Field {
 // Defaults returns a new record's values.
 func (t *Ships) Defaults(ctx context.Context) (Values, error) {
 	return Values{
-		"updated_at": time.Now().UTC().Format(time.RFC3339),
+		"updated_at": localtime.Format(time.Now()),
 	}, nil
 }
 

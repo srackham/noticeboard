@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/settings"
 	"noticeboard/internal/xrates"
 )
@@ -44,12 +44,12 @@ func fakeRatesServer(t *testing.T, status int, body string) *httptest.Server {
 func seedRates(t *testing.T, sqlDB *sql.DB) {
 	t.Helper()
 	exec(t, sqlDB, `INSERT INTO xrates (updated_at, rate, currency_code) VALUES
-		('2024-06-01T14:05:00Z', 1.0,  'USD'),
-		('2024-06-01T14:05:00Z', 0.9,  'AUD'),
-		('2024-06-01T14:05:00Z', 0.2,  'CNY'),
-		('2024-06-01T14:05:00Z', 0.5,  'EUR'),
-		('2024-06-01T14:05:00Z', 0.01, 'JPY'),
-		('2024-06-01T14:05:00Z', 1.5,  'NZD')`)
+		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 1.0,  'USD'),
+		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 0.9,  'AUD'),
+		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 0.2,  'CNY'),
+		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 0.5,  'EUR'),
+		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 0.01, 'JPY'),
+		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 1.5,  'NZD')`)
 }
 
 func TestXratesPageShowsConfiguredRows(t *testing.T) {
@@ -160,8 +160,8 @@ func TestXratesPageShowsDashForMissingRate(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	exec(t, sqlDB, `INSERT INTO xrates (updated_at, rate, currency_code) VALUES
-		('2024-06-01T14:05:00Z', 1.0, 'USD'),
-		('2024-06-01T14:05:00Z', 1.5, 'NZD')`)
+		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 1.0, 'USD'),
+		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 1.5, 'NZD')`)
 
 	body := serve(h, httptest.NewRequest(http.MethodGet, "/xrates", nil)).Body.String()
 	if !strings.Contains(body, `data-currency="AUD"`) || !strings.Contains(body, "—") {
@@ -191,7 +191,7 @@ func TestUpdateNowUpdatesRates(t *testing.T) {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	wantUpdated := fmt.Sprintf("Rates updated at %d:%02d", fixedNow.Local().Hour(), fixedNow.Local().Minute())
+	wantUpdated := "Rates updated at " + localtime.Format(fixedNow)
 	for _, want := range []string{
 		`class="hint status-ok"`,
 		wantUpdated,
@@ -288,7 +288,7 @@ func TestXratesAdminTablePage(t *testing.T) {
 	}
 
 	form := url.Values{
-		"updated_at":    {"2024-06-01T14:05:00Z"},
+		"updated_at":    {localStamp("2024-06-01T14:05:00Z")},
 		"rate":          {"1.5"},
 		"currency_code": {"NZD"},
 	}

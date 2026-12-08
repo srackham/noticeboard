@@ -36,11 +36,11 @@ func TestParse(t *testing.T) {
 
 	first := ships[0]
 	want := Ship{
-		UpdatedAt: "2026-12-05T04:56:00Z", // 17:56 NZDT
+		UpdatedAt: localStamp("2026-12-05T04:56:00Z"), // 17:56 NZDT
 		ShipName:  "KORIMAKO",
 		IMO:       "9557161",
-		ArrivesAt: "2026-10-07T00:55:00Z",
-		DepartsAt: "2027-01-31T10:59:00Z",
+		ArrivesAt: localStamp("2026-10-07T00:55:00Z"),
+		DepartsAt: localStamp("2027-01-31T10:59:00Z"),
 		Berth:     "05",
 		Agent:     "Port of Tauranga Limited",
 		Cargo:     "-",
@@ -71,10 +71,11 @@ func TestParse(t *testing.T) {
 	if winter.ShipName != "WINTER" {
 		t.Fatalf("last ship = %q, want WINTER", winter.ShipName)
 	}
-	if winter.UpdatedAt != "2026-07-05T05:56:00Z" {
-		t.Errorf("winter updated_at = %q, want 2026-07-05T05:56:00Z", winter.UpdatedAt)
+	wantWinter := localStamp("2026-07-05T05:56:00Z")
+	if winter.UpdatedAt != wantWinter {
+		t.Errorf("winter updated_at = %q, want %q", winter.UpdatedAt, wantWinter)
 	}
-	if winter.ArrivesAt != "2026-07-05T05:56:00Z" || winter.DepartsAt != "" {
+	if winter.ArrivesAt != wantWinter || winter.DepartsAt != "" {
 		t.Errorf("winter times = %q, %q; want the arrival and a blank departure", winter.ArrivesAt, winter.DepartsAt)
 	}
 	if winter.LastPort != "SEA" || winter.NextPort != "" {

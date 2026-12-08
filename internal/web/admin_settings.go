@@ -1,10 +1,10 @@
 package web
 
 import (
-	"fmt"
 	"net/http"
 	"strconv"
 
+	"noticeboard/internal/localtime"
 	"noticeboard/internal/settings"
 )
 
@@ -141,8 +141,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			view.Status = "Rates update failed: " + err.Error()
 			view.StatusClass = "status-error"
 		} else {
-			local := updatedAt.Local()
-			view.Status = fmt.Sprintf("Rates updated at %d:%02d", local.Hour(), local.Minute())
+			view.Status = "Rates updated at " + localtime.Format(updatedAt)
 			view.StatusClass = "status-ok"
 		}
 	case r.PostForm.Get("update_ships") == "1":
@@ -151,8 +150,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			view.Status = "Ships update failed: " + err.Error()
 			view.StatusClass = "status-error"
 		} else {
-			local := updatedAt.Local()
-			view.Status = fmt.Sprintf("Ships updated at %d:%02d", local.Hour(), local.Minute())
+			view.Status = "Ships updated at " + localtime.Format(updatedAt)
 			view.StatusClass = "status-ok"
 		}
 	default:

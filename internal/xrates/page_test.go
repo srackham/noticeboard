@@ -117,7 +117,7 @@ func TestDisplayPageMissingBase(t *testing.T) {
 	sqlDB := newTestDB(t)
 	ctx := t.Context()
 	if err := Create(ctx, sqlDB, Values{
-		UpdatedAt: "2024-06-01T14:05:00Z", Rate: 0.9, CurrencyCode: "AUD",
+		UpdatedAt: localStamp("2024-06-01T14:05:00Z"), Rate: 0.9, CurrencyCode: "AUD",
 	}); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
