@@ -17,16 +17,18 @@ type Page struct {
 	Total  int // clocks on the page's filter, enabled or not
 }
 
-// ListPage returns one page of every clock, enabled or not, in display order.
-// The count and the rows are read in one transaction, so they agree. A page
-// outside the range is clamped to the nearest end, and the page shown is
-// returned.
+// ListPage returns one page of every clock, enabled or not. The count and the
+// rows are read in one transaction, so they agree. A page outside the range is
+// clamped to the nearest end, and the page shown is returned.
 //
 // A non-empty search keeps only the clocks that have a value containing it, in
 // any column shown in the table (id, label, zone, enabled, sort). The match is
 // case-insensitive for ASCII, which is what SQLite's LIKE provides. The total
 // and the page count are then those of the filtered set.
-func ListPage(ctx context.Context, db *sql.DB, page, size int, search string) (Page, error) {
+//
+// order is one of the table's column names, or "" for the display order
+// (sort ascending). desc reverses it. A name that is not a column is ignored.
+func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order string, desc bool) (Page, error) {
 	where, args := searchFilter(search)
 
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
@@ -47,12 +49,27 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search string) (P
 
 	args = append(args, size, offset)
 	zs, err := query(ctx, tx,
-		`SELECT id, label, zone, enabled, sort FROM timezones`+where+` ORDER BY sort LIMIT ? OFFSET ?`,
+		`SELECT id, label, zone, enabled, sort FROM timezones`+where+orderClause(order, desc)+` LIMIT ? OFFSET ?`,
 		args...)
 	if err != nil {
 		return Page{}, err
 	}
 	return Page{Zones: zs, Number: number, Pages: pages, Total: total}, nil
+}
+
+// orderClause returns the ORDER BY clause for a column, or the display order
+// when the column is not one of the table's. The ID breaks ties, so a column
+// with repeated values still pages deterministically.
+func orderClause(column string, desc bool) string {
+	direction := ""
+	if desc {
+		direction = " DESC"
+	}
+	switch column {
+	case "id", "label", "zone", "enabled", "sort":
+		return " ORDER BY " + column + direction + ", id"
+	}
+	return " ORDER BY sort"
 }
 
 // searchFilter returns the WHERE clause and its arguments for a search. It

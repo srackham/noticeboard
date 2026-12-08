@@ -299,7 +299,7 @@ func TestXratesAdminTablePage(t *testing.T) {
 	if body := rec.Body.String(); !strings.Contains(body, "<td>NZD</td>") || !strings.Contains(body, "<td>1.5</td>") {
 		t.Errorf("created record missing from grid:\n%s", body)
 	}
-	for _, want := range []string{"<th>id</th>", "<th>updated_at</th>", "<th>rate</th>", "<th>currency_code</th>"} {
+	for _, want := range []string{">id</a>", ">updated_at</a>", ">rate</a>", ">currency_code</a>"} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("created grid missing %q:\n%s", want, rec.Body.String())
 		}

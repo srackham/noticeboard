@@ -366,6 +366,22 @@ table.zones tr.disabled td {
   color: #888;
 }
 
+/* A column heading sorts the grid and looks like plain header text. */
+table.zones th a {
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+table.zones th a:hover,
+table.zones th a:focus {
+  text-decoration: underline;
+}
+
+.sort-arrow {
+  font-size: 0.8em;
+}
+
 .actions {
   white-space: nowrap;
 }

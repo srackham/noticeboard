@@ -28,9 +28,10 @@ type Table interface {
 	// Defaults returns the form values for a new record, such as the next sort
 	// value. It may return nil for an empty form.
 	Defaults(ctx context.Context) (Values, error)
-	// List returns one page of rows. A non-empty search keeps only the
-	// records whose values contain it, in any of the table's columns.
-	List(ctx context.Context, pg Paging, search string) (Page, error)
+	// List returns one page of rows in the given order. A non-empty search
+	// keeps only the records whose values contain it, in any of the table's
+	// columns.
+	List(ctx context.Context, pg Paging, search string, order Order) (Page, error)
 	// Load returns the form values for the record with the given ID, or
 	// ErrNotFound.
 	Load(ctx context.Context, id int64) (Values, error)
@@ -49,6 +50,13 @@ type Table interface {
 type Paging struct {
 	Page int
 	Size int
+}
+
+// Order is the grid's row ordering. Column is one of Table.Columns; an empty
+// Column means the table's default order.
+type Order struct {
+	Column string
+	Desc   bool
 }
 
 // Page is one page of a table.

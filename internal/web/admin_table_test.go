@@ -57,11 +57,12 @@ func TestTablePageShowsRawColumns(t *testing.T) {
 	body := tableFullPage(t, h, c, timezonesPath)
 	for _, want := range []string{
 		"<!DOCTYPE html>",
-		"<th>id</th>",
-		"<th>label</th>",
-		"<th>zone</th>",
-		"<th>enabled</th>",
-		"<th>sort</th>",
+		`>id</a>`,
+		`>label</a>`,
+		`>zone</a>`,
+		`>enabled</a>`,
+		`>sort</a>`,
+		"<th>Actions</th>",
 		"Showing 1–9 of 9 records.",
 		"Page 1 of 1",
 		`hx-get="` + timezonesPath + `/new"`,
@@ -595,7 +596,7 @@ func (n *notebookTable) Fields() []admintable.Field {
 func (n *notebookTable) Defaults(ctx context.Context) (admintable.Values, error) {
 	return admintable.Values{"text": "note"}, nil
 }
-func (n *notebookTable) List(ctx context.Context, pg admintable.Paging, search string) (admintable.Page, error) {
+func (n *notebookTable) List(ctx context.Context, pg admintable.Paging, search string, order admintable.Order) (admintable.Page, error) {
 	rows := make([]admintable.Row, len(n.entries))
 	for i, e := range n.entries {
 		rows[i] = admintable.Row{ID: int64(i + 1), Cells: []string{strconv.Itoa(i + 1), e}}
@@ -637,7 +638,7 @@ func TestTableLayerIsGeneric(t *testing.T) {
 		t.Errorf("generic page title missing:\n%s", full)
 	}
 	body := tableBody(t, h, c, "/admin/tables/notebook")
-	for _, want := range []string{"first", "<th>id</th>", "<th>text</th>", "Showing 1–1 of 1 records."} {
+	for _, want := range []string{"first", ">id</a>", ">text</a>", "Showing 1–1 of 1 records."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("generic grid missing %q:\n%s", want, body)
 		}

@@ -24,7 +24,7 @@ func TestListPage(t *testing.T) {
 	sqlDB := openPagesDB(t)
 	ctx := t.Context()
 
-	first, err := ListPage(ctx, sqlDB, 1, 4, "")
+	first, err := ListPage(ctx, sqlDB, 1, 4, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestListPage(t *testing.T) {
 		t.Errorf("first page zones = %v, want four rows starting with UTC", first.Zones)
 	}
 
-	last, err := ListPage(ctx, sqlDB, 3, 4, "")
+	last, err := ListPage(ctx, sqlDB, 3, 4, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage page 3: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestListPage(t *testing.T) {
 	}
 
 	// A page past the end is clamped, and the page shown is returned.
-	over, err := ListPage(ctx, sqlDB, 99, 4, "")
+	over, err := ListPage(ctx, sqlDB, 99, 4, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage page 99: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestListPage(t *testing.T) {
 	if err := Toggle(ctx, sqlDB, first.Zones[1].ID); err != nil {
 		t.Fatalf("Toggle: %v", err)
 	}
-	p, err := ListPage(ctx, sqlDB, 1, 4, "")
+	p, err := ListPage(ctx, sqlDB, 1, 4, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestListPageEmpty(t *testing.T) {
 	if _, err := sqlDB.Exec(`DELETE FROM timezones`); err != nil {
 		t.Fatalf("delete clocks: %v", err)
 	}
-	p, err := ListPage(t.Context(), sqlDB, 5, 20, "")
+	p, err := ListPage(t.Context(), sqlDB, 5, 20, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestListPageFollowsSortOrder(t *testing.T) {
 	if err := Move(ctx, sqlDB, id, Down); err != nil {
 		t.Fatalf("Move: %v", err)
 	}
-	p, err := ListPage(ctx, sqlDB, 1, 2, "")
+	p, err := ListPage(ctx, sqlDB, 1, 2, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestListPageSearch(t *testing.T) {
 	ctx := t.Context()
 
 	// Matches the zone of India, China and the Philippines.
-	p, err := ListPage(ctx, sqlDB, 1, 20, "Asia")
+	p, err := ListPage(ctx, sqlDB, 1, 20, "Asia", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestListPageSearch(t *testing.T) {
 	}
 
 	// The match is case-insensitive for ASCII.
-	lower, err := ListPage(ctx, sqlDB, 1, 20, "asia")
+	lower, err := ListPage(ctx, sqlDB, 1, 20, "asia", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -125,7 +125,7 @@ func TestListPageSearch(t *testing.T) {
 	}
 
 	// Rows can also match on the numeric columns.
-	byID, err := ListPage(ctx, sqlDB, 1, 20, "UTC")
+	byID, err := ListPage(ctx, sqlDB, 1, 20, "UTC", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestListPageSearch(t *testing.T) {
 	}
 
 	// A blank search keeps every clock.
-	blank, err := ListPage(ctx, sqlDB, 1, 20, "   ")
+	blank, err := ListPage(ctx, sqlDB, 1, 20, "   ", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestListPageSearch(t *testing.T) {
 
 	// LIKE's wildcards are matched literally.
 	for _, wildcard := range []string{"%", "_"} {
-		none, err := ListPage(ctx, sqlDB, 1, 20, wildcard)
+		none, err := ListPage(ctx, sqlDB, 1, 20, wildcard, "", false)
 		if err != nil {
 			t.Fatalf("ListPage %q: %v", wildcard, err)
 		}
@@ -154,7 +154,7 @@ func TestListPageSearch(t *testing.T) {
 	}
 
 	// No match gives an empty page 1 of 1.
-	none, err := ListPage(ctx, sqlDB, 3, 20, "Nowhere")
+	none, err := ListPage(ctx, sqlDB, 3, 20, "Nowhere", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -167,18 +167,42 @@ func TestListPageSearchPaginates(t *testing.T) {
 	sqlDB := openPagesDB(t)
 	ctx := t.Context()
 
-	first, err := ListPage(ctx, sqlDB, 1, 2, "a")
+	first, err := ListPage(ctx, sqlDB, 1, 2, "a", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
 	if first.Pages < 3 || first.Total < 3 {
 		t.Errorf("search 'a' = %d pages of %d rows, want several", first.Pages, first.Total)
 	}
-	second, err := ListPage(ctx, sqlDB, 2, 2, "a")
+	second, err := ListPage(ctx, sqlDB, 2, 2, "a", "", false)
 	if err != nil {
 		t.Fatalf("ListPage page 2: %v", err)
 	}
 	if second.Number != 2 || second.Total != first.Total {
 		t.Errorf("page 2 = %+v, want page 2 of the same filtered total %d", second, first.Total)
+	}
+}
+
+func TestListPageOrdersByColumn(t *testing.T) {
+	sqlDB := openPagesDB(t)
+	ctx := t.Context()
+
+	desc, err := ListPage(ctx, sqlDB, 1, 20, "", "label", true)
+	if err != nil {
+		t.Fatalf("ListPage: %v", err)
+	}
+	if got := desc.Zones[0].Label; got != "Ukraine" {
+		t.Errorf("label descending starts at %q, want Ukraine", got)
+	}
+	if got := desc.Zones[len(desc.Zones)-1].Label; got != "Canada" {
+		t.Errorf("label descending ends at %q, want Canada", got)
+	}
+
+	second, err := ListPage(ctx, sqlDB, 2, 4, "", "label", false)
+	if err != nil {
+		t.Fatalf("ListPage page 2: %v", err)
+	}
+	if len(second.Zones) != 4 || second.Zones[0].Label != "New Zealand" {
+		t.Errorf("label ascending page 2 = %v, want it to start at New Zealand", second.Zones)
 	}
 }

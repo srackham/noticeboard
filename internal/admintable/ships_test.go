@@ -67,7 +67,7 @@ func TestShipsListAndSearch(t *testing.T) {
 	insertShip(t, sqlDB, "KOTA LESTARI", "AUCKLAND", "HONG KONG")
 	insertShip(t, sqlDB, "ELBE", "TAURANGA", "TAURANGA")
 
-	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 2}, "")
+	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 2}, "", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestShipsListAndSearch(t *testing.T) {
 		t.Errorf("cells = %d, want one per column", len(p.Rows[0].Cells))
 	}
 
-	found, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "HONG KONG")
+	found, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "HONG KONG", Order{})
 	if err != nil {
 		t.Fatalf("List search: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestShipsListAndSearch(t *testing.T) {
 		t.Errorf("search = %+v, want only KOTA LESTARI", found)
 	}
 
-	none, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "Nowhere")
+	none, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "Nowhere", Order{})
 	if err != nil {
 		t.Fatalf("List no match: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestShipsLoad(t *testing.T) {
 	tbl := NewShips(sqlDB)
 	insertShip(t, sqlDB, "KORIMAKO", "TAURANGA", "TAURANGA")
 
-	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "")
+	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}

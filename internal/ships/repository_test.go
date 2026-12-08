@@ -58,7 +58,7 @@ func TestReplaceAndListPage(t *testing.T) {
 		t.Fatalf("Replace: %v", err)
 	}
 
-	page, err := ListPage(ctx, sqlDB, 1, 2, "")
+	page, err := ListPage(ctx, sqlDB, 1, 2, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -72,7 +72,7 @@ func TestReplaceAndListPage(t *testing.T) {
 		t.Errorf("IDs = %d, %d; want feed order", page.Ships[0].ID, page.Ships[1].ID)
 	}
 
-	page, err = ListPage(ctx, sqlDB, 2, 2, "ELBE")
+	page, err = ListPage(ctx, sqlDB, 2, 2, "ELBE", "", false)
 	if err != nil {
 		t.Fatalf("ListPage search: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestReplaceKeepsPreviousRowsOnFailure(t *testing.T) {
 		t.Fatal("Replace accepted an empty updated_at")
 	}
 
-	page, err := ListPage(ctx, sqlDB, 1, 10, "")
+	page, err := ListPage(ctx, sqlDB, 1, 10, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -119,7 +119,7 @@ func TestCreateUpdateDelete(t *testing.T) {
 	if err := Create(ctx, sqlDB, v); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	page, err := ListPage(ctx, sqlDB, 1, 10, "KORIMAKO")
+	page, err := ListPage(ctx, sqlDB, 1, 10, "KORIMAKO", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -193,11 +193,36 @@ func TestListPageSearchEscapesWildcards(t *testing.T) {
 	if err := Replace(ctx, sqlDB, rows); err != nil {
 		t.Fatalf("Replace: %v", err)
 	}
-	page, err := ListPage(ctx, sqlDB, 1, 10, "100%")
+	page, err := ListPage(ctx, sqlDB, 1, 10, "100%", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
 	if page.Total != 1 || page.Ships[0].Agent != "100% Marine" {
 		t.Errorf("search 100%% = %+v, want only the literal match", page)
+	}
+}
+
+func TestListPageOrdersByColumn(t *testing.T) {
+	sqlDB := newTestDB(t)
+	ctx := t.Context()
+
+	rows := []Ship{
+		shipFromValues(sampleValues()),
+		func() Ship { s := shipFromValues(sampleValues()); s.ShipName = "KOTA LESTARI"; return s }(),
+		func() Ship { s := shipFromValues(sampleValues()); s.ShipName = "ELBE"; return s }(),
+	}
+	if err := Replace(ctx, sqlDB, rows); err != nil {
+		t.Fatalf("Replace: %v", err)
+	}
+
+	page, err := ListPage(ctx, sqlDB, 1, 10, "", "ship_name", true)
+	if err != nil {
+		t.Fatalf("ListPage: %v", err)
+	}
+	want := []string{"KOTA LESTARI", "KORIMAKO", "ELBE"}
+	for i, name := range want {
+		if page.Ships[i].ShipName != name {
+			t.Fatalf("ship_name descending = %+v, want %v", page.Ships, want)
+		}
 	}
 }

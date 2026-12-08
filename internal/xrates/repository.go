@@ -113,10 +113,14 @@ func checkCodeUnique(ctx context.Context, q queryer, id int64, code string) (Fie
 	return nil, nil
 }
 
-// ListPage returns one page of rates, ordered by currency code. A non-empty
-// search keeps only the rows with a value containing it, in any column. The
-// count and the rows are read in one transaction, so they agree.
-func ListPage(ctx context.Context, db *sql.DB, page, size int, search string) (Page, error) {
+// ListPage returns one page of rates. A non-empty search keeps only the rows
+// with a value containing it, in any column. The count and the rows are read in
+// one transaction, so they agree.
+//
+// order is one of the table's column names, or "" for the default order
+// (currency code ascending). desc reverses it. A name that is not a column is
+// ignored.
+func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order string, desc bool) (Page, error) {
 	where, args := searchFilter(search)
 
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
@@ -138,7 +142,7 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search string) (P
 	args = append(args, size, offset)
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, updated_at, rate, currency_code FROM xrates`+where+
-			` ORDER BY currency_code LIMIT ? OFFSET ?`, args...)
+			orderClause(order, desc)+` LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return Page{}, fmt.Errorf("list rates: %w", err)
 	}
@@ -156,6 +160,21 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search string) (P
 		return Page{}, fmt.Errorf("list rates: %w", err)
 	}
 	return Page{Rates: rates, Number: number, Pages: pages, Total: total, Offset: offset}, nil
+}
+
+// orderClause returns the ORDER BY clause for a column, or the default order
+// when the column is not one of the table's. The ID breaks ties, so a column
+// with repeated values still pages deterministically.
+func orderClause(column string, desc bool) string {
+	direction := ""
+	if desc {
+		direction = " DESC"
+	}
+	switch column {
+	case "id", "updated_at", "rate", "currency_code":
+		return " ORDER BY " + column + direction + ", id"
+	}
+	return " ORDER BY currency_code"
 }
 
 // Get returns the rate with the given ID, or ErrNotFound.

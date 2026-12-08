@@ -110,10 +110,13 @@ func validateValues(v Values) (Values, FieldErrors) {
 	return v, errs
 }
 
-// ListPage returns one page of ships in feed order. A non-empty search keeps
-// only the rows with a value containing it, in any column. The count and the
-// rows are read in one transaction, so they agree.
-func ListPage(ctx context.Context, db *sql.DB, page, size int, search string) (Page, error) {
+// ListPage returns one page of ships. A non-empty search keeps only the rows
+// with a value containing it, in any column. The count and the rows are read in
+// one transaction, so they agree.
+//
+// order is one of the table's column names, or "" for feed order (id
+// ascending). desc reverses it. A name that is not a column is ignored.
+func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order string, desc bool) (Page, error) {
 	where, args := searchFilter(search)
 
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
@@ -134,7 +137,7 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search string) (P
 
 	args = append(args, size, offset)
 	rows, err := tx.QueryContext(ctx, `SELECT `+columns+` FROM ships`+where+
-		` ORDER BY id LIMIT ? OFFSET ?`, args...)
+		orderClause(order, desc)+` LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return Page{}, fmt.Errorf("list ships: %w", err)
 	}
@@ -152,6 +155,22 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search string) (P
 		return Page{}, fmt.Errorf("list ships: %w", err)
 	}
 	return Page{Ships: ships, Number: number, Pages: pages, Total: total, Offset: offset}, nil
+}
+
+// orderClause returns the ORDER BY clause for a column, or feed order when the
+// column is not one of the table's. The ID breaks ties, so a column with
+// repeated values still pages deterministically.
+func orderClause(column string, desc bool) string {
+	direction := ""
+	if desc {
+		direction = " DESC"
+	}
+	switch column {
+	case "id", "updated_at", "ship_name", "imo", "arrives_at", "departs_at",
+		"berth", "agent", "cargo", "last_port", "next_port":
+		return " ORDER BY " + column + direction + ", id"
+	}
+	return " ORDER BY id"
 }
 
 // columns are the table's columns, in schema order.

@@ -67,7 +67,7 @@ func TestXratesListAndSearch(t *testing.T) {
 	insertRate(t, sqlDB, "2024-06-01T14:05:00Z", 1.5, "NZD")
 	insertRate(t, sqlDB, "2024-06-01T14:05:00Z", 0.9, "AUD")
 
-	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 2}, "")
+	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 2}, "", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestXratesListAndSearch(t *testing.T) {
 		t.Errorf("first cells = %v, want %v", p.Rows[0].Cells, want)
 	}
 
-	found, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "NZD")
+	found, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "NZD", Order{})
 	if err != nil {
 		t.Fatalf("List search: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestXratesListAndSearch(t *testing.T) {
 		t.Errorf("search NZD = %+v, want one NZD row", found)
 	}
 
-	none, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "Nowhere")
+	none, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "Nowhere", Order{})
 	if err != nil {
 		t.Fatalf("List no match: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestXratesLoad(t *testing.T) {
 	tbl := NewXrates(sqlDB)
 	insertRate(t, sqlDB, "2024-06-01T14:05:00Z", 1.5, "NZD")
 
-	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "")
+	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}

@@ -104,7 +104,7 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 		t.Fatalf("Create: %v", err)
 	}
 
-	p, err := ListPage(ctx, sqlDB, 1, 20, "")
+	p, err := ListPage(ctx, sqlDB, 1, 20, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestListPageAndSearch(t *testing.T) {
 		}
 	}
 
-	p, err := ListPage(ctx, sqlDB, 1, 2, "")
+	p, err := ListPage(ctx, sqlDB, 1, 2, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestListPageAndSearch(t *testing.T) {
 		t.Errorf("page 1 rates = %+v, want AUD, NZD", p.Rates)
 	}
 
-	p, err = ListPage(ctx, sqlDB, 2, 2, "")
+	p, err = ListPage(ctx, sqlDB, 2, 2, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage page 2: %v", err)
 	}
@@ -216,7 +216,7 @@ func TestListPageAndSearch(t *testing.T) {
 		t.Errorf("page 2 = %+v, want USD at offset 2", p)
 	}
 
-	found, err := ListPage(ctx, sqlDB, 1, 20, "nzd")
+	found, err := ListPage(ctx, sqlDB, 1, 20, "nzd", "", false)
 	if err != nil {
 		t.Fatalf("ListPage search: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestListPageAndSearch(t *testing.T) {
 		t.Errorf("search nzd = %+v, want one NZD row", found)
 	}
 
-	none, err := ListPage(ctx, sqlDB, 1, 20, "Nowhere")
+	none, err := ListPage(ctx, sqlDB, 1, 20, "Nowhere", "", false)
 	if err != nil {
 		t.Fatalf("ListPage no match: %v", err)
 	}
@@ -241,5 +241,29 @@ func TestAllRatesEmpty(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Errorf("AllRates = %v, want empty", got)
+	}
+}
+
+func TestListPageOrdersByColumn(t *testing.T) {
+	sqlDB := newTestDB(t)
+	ctx := t.Context()
+
+	for code, rate := range map[string]float64{"USD": 1, "AUD": 0.9, "NZD": 1.5, "EUR": 0.5} {
+		if err := Create(ctx, sqlDB, Values{
+			UpdatedAt: "2024-06-01T14:05:00Z", Rate: rate, CurrencyCode: code,
+		}); err != nil {
+			t.Fatalf("Create %s: %v", code, err)
+		}
+	}
+
+	p, err := ListPage(ctx, sqlDB, 1, 20, "", "rate", true)
+	if err != nil {
+		t.Fatalf("ListPage: %v", err)
+	}
+	want := []string{"NZD", "USD", "AUD", "EUR"}
+	for i, code := range want {
+		if p.Rates[i].CurrencyCode != code {
+			t.Fatalf("rate descending = %+v, want %v", p.Rates, want)
+		}
 	}
 }

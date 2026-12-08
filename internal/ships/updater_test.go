@@ -22,7 +22,7 @@ func fakeFeed(t *testing.T, status int, body string) *httptest.Server {
 
 func countShips(t *testing.T, u *Updater) int {
 	t.Helper()
-	page, err := ListPage(context.Background(), u.db, 1, 1000, "")
+	page, err := ListPage(context.Background(), u.db, 1, 1000, "", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestUpdaterStoresShips(t *testing.T) {
 		t.Errorf("rows = %d, want 5", n)
 	}
 
-	page, err := ListPage(t.Context(), sqlDB, 1, 1000, "TAIHUA")
+	page, err := ListPage(t.Context(), sqlDB, 1, 1000, "TAIHUA", "", false)
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}

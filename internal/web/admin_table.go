@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,6 +18,9 @@ import (
 
 // errBadPage reports a page query value that is not a positive whole number.
 var errBadPage = errors.New("page must be a positive whole number")
+
+// errBadQuery reports a sort or dir query value that the grid does not accept.
+var errBadQuery = errors.New("sort must be a column name and dir asc or desc")
 
 // tablePageView is the data for the full table page.
 type tablePageView struct {
@@ -29,7 +33,7 @@ type tablePageView struct {
 // tableView is the data for the grid region and its out-of-band refresh.
 type tableView struct {
 	Slug     string
-	Columns  []string
+	Headers  []tableHeader
 	Rows     []tableRow
 	Search   string // the active search text; empty means no filter
 	Number   int    // page shown
@@ -44,6 +48,15 @@ type tableView struct {
 
 	ExportCSVURL  string
 	ExportJSONURL string
+}
+
+// tableHeader is one grid column heading. The table's own columns are sort
+// links; the Actions heading is not.
+type tableHeader struct {
+	Label     string
+	URL       string // empty for the Actions column
+	AriaSort  string // "ascending" or "descending" for the sort column
+	Indicator string // the arrow shown after the sort column's label
 }
 
 // tableRow is one record in the grid. The URLs are built here so the template
@@ -127,78 +140,169 @@ func searchFor(r *http.Request) string {
 	return strings.TrimSpace(r.URL.Query().Get("q"))
 }
 
-// pageValues builds the query values shared by the page URLs: the page number
-// and, when present, the search text.
-func pageValues(page int, search string) url.Values {
-	v := url.Values{"page": {strconv.Itoa(page)}}
-	if search != "" {
-		v.Set("q", search)
+// orderFor parses the sort and dir query values. A missing sort keeps the
+// table's default order; a sort that is not a column, or a dir other than asc
+// or desc, gives errBadQuery.
+func orderFor(r *http.Request, t admintable.Table) (admintable.Order, error) {
+	column := r.URL.Query().Get("sort")
+	if column == "" {
+		return admintable.Order{}, nil
+	}
+	if !slices.Contains(t.Columns(), column) {
+		return admintable.Order{}, errBadQuery
+	}
+	order := admintable.Order{Column: column}
+	switch r.URL.Query().Get("dir") {
+	case "", "asc":
+	case "desc":
+		order.Desc = true
+	default:
+		return admintable.Order{}, errBadQuery
+	}
+	return order, nil
+}
+
+// tableQueryFor parses the page, search and ordering query values.
+func (s *Server) tableQueryFor(r *http.Request, t admintable.Table) (tableQuery, error) {
+	pg, err := s.pagingFor(r)
+	if err != nil {
+		return tableQuery{}, err
+	}
+	order, err := orderFor(r, t)
+	if err != nil {
+		return tableQuery{}, err
+	}
+	return tableQuery{Paging: pg, Search: searchFor(r), Order: order}, nil
+}
+
+// tableQuery is the grid state carried in the URL: the page window, the search
+// text and the column ordering.
+type tableQuery struct {
+	Paging admintable.Paging
+	Search string
+	Order  admintable.Order
+}
+
+// withPage returns q showing page.
+func (q tableQuery) withPage(page int) tableQuery {
+	q.Paging.Page = page
+	return q
+}
+
+// stateValues returns the query values that carry the search and ordering,
+// without the page: the create action and the export links use them.
+func (q tableQuery) stateValues() url.Values {
+	v := url.Values{}
+	if q.Search != "" {
+		v.Set("q", q.Search)
+	}
+	if q.Order.Column != "" {
+		v.Set("sort", q.Order.Column)
+		if q.Order.Desc {
+			v.Set("dir", "desc")
+		}
 	}
 	return v
 }
 
-// tableURL is the page URL for a table, page number and search text.
-func tableURL(slug string, page int, search string) string {
-	return "/admin/tables/" + slug + "?" + pageValues(page, search).Encode()
+// gridURL is the grid's URL for the state.
+func (q tableQuery) gridURL(slug string) string {
+	return "/admin/tables/" + slug + "?" + q.gridQuery()
 }
 
-// recordURL is the URL of a record's update or delete route, with the page and
-// search that the response should re-render.
-func recordURL(slug string, id int64, page int, search string) string {
-	return "/admin/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "?" + pageValues(page, search).Encode()
+// recordURL is the URL of a record's update or delete route, with the grid
+// state that the response should re-render.
+func recordURL(slug string, id int64, q tableQuery) string {
+	return "/admin/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "?" + q.gridQuery()
 }
 
-// tableAction is the create route's URL, with the search so the refreshed grid
-// keeps the filter.
-func tableAction(slug, search string) string {
-	if search == "" {
-		return "/admin/tables/" + slug
+// recordEditURL is the URL of a record's edit form, with the grid state.
+func recordEditURL(slug string, id int64, q tableQuery) string {
+	return "/admin/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "/edit?" + q.gridQuery()
+}
+
+// gridQuery is the encoded query string for the grid state.
+func (q tableQuery) gridQuery() string {
+	v := q.stateValues()
+	v.Set("page", strconv.Itoa(q.Paging.Page))
+	return v.Encode()
+}
+
+// tableAction is the create route's URL, with the search and ordering so the
+// refreshed grid keeps them.
+func tableAction(slug string, q tableQuery) string {
+	if v := q.stateValues(); len(v) > 0 {
+		return "/admin/tables/" + slug + "?" + v.Encode()
 	}
-	return "/admin/tables/" + slug + "?q=" + url.QueryEscape(search)
+	return "/admin/tables/" + slug
 }
 
-// newTableView builds the grid data from a page of records and the active search.
-func newTableView(slug string, p admintable.Page, search string) tableView {
+// sortURL is the URL that orders the grid by column, toggling the direction
+// when the grid is already ordered by that column. The page returns to 1.
+func sortURL(slug, column string, q tableQuery) string {
+	v := q.stateValues()
+	v.Del("sort")
+	v.Del("dir")
+	v.Set("sort", column)
+	if q.Order.Column == column && !q.Order.Desc {
+		v.Set("dir", "desc")
+	}
+	return "/admin/tables/" + slug + "?" + v.Encode()
+}
+
+// newTableView builds the grid data from a page of records, the grid state and
+// the table's columns, whose headings sort the grid.
+func newTableView(slug string, p admintable.Page, q tableQuery, columns []string) tableView {
+	q = q.withPage(p.Number)
 	view := tableView{
 		Slug:     slug,
-		Search:   search,
+		Search:   q.Search,
 		Rows:     make([]tableRow, len(p.Rows)),
 		Number:   p.Number,
 		Pages:    p.Pages,
 		Total:    p.Total,
 		First:    p.Offset + 1,
 		Last:     p.Offset + len(p.Rows),
-		PrevURL:  tableURL(slug, p.Number-1, search),
-		NextURL:  tableURL(slug, p.Number+1, search),
+		PrevURL:  q.withPage(p.Number - 1).gridURL(slug),
+		NextURL:  q.withPage(p.Number + 1).gridURL(slug),
 		Previous: p.Number > 1,
 		Next:     p.Number < p.Pages,
 
-		ExportCSVURL:  tableExportURL(slug, "csv", search),
-		ExportJSONURL: tableExportURL(slug, "json", search),
+		ExportCSVURL:  tableExportURL(slug, "csv", q),
+		ExportJSONURL: tableExportURL(slug, "json", q),
 	}
+	for _, column := range columns {
+		header := tableHeader{Label: column, URL: sortURL(slug, column, q)}
+		if q.Order.Column == column {
+			header.AriaSort = "ascending"
+			header.Indicator = "▲"
+			if q.Order.Desc {
+				header.AriaSort = "descending"
+				header.Indicator = "▼"
+			}
+		}
+		view.Headers = append(view.Headers, header)
+	}
+	view.Headers = append(view.Headers, tableHeader{Label: "Actions"})
 	for i, row := range p.Rows {
 		view.Rows[i] = tableRow{
 			ID:        row.ID,
 			Cells:     row.Cells,
-			EditURL:   "/admin/tables/" + slug + "/" + strconv.FormatInt(row.ID, 10) + "/edit?" + pageValues(p.Number, search).Encode(),
-			DeleteURL: recordURL(slug, row.ID, p.Number, search),
+			EditURL:   recordEditURL(slug, row.ID, q),
+			DeleteURL: recordURL(slug, row.ID, q),
 			Confirm:   "Delete record " + strconv.FormatInt(row.ID, 10) + "?",
 		}
 	}
 	return view
 }
 
-// loadGrid lists one page of a table and builds the grid data, for the search
-// text in the request.
-func (s *Server) loadGrid(r *http.Request, t admintable.Table, pg admintable.Paging) (tableView, error) {
-	search := searchFor(r)
-	p, err := t.List(r.Context(), pg, search)
+// loadGrid lists one page of a table and builds the grid data.
+func (s *Server) loadGrid(r *http.Request, t admintable.Table, q tableQuery) (tableView, error) {
+	p, err := t.List(r.Context(), q.Paging, q.Search, q.Order)
 	if err != nil {
 		return tableView{}, err
 	}
-	view := newTableView(t.Slug(), p, search)
-	view.Columns = t.Columns()
-	return view, nil
+	return newTableView(t.Slug(), p, q, t.Columns()), nil
 }
 
 // newTableFormView builds the form data, with the values as typed and any field
@@ -233,12 +337,12 @@ func (s *Server) handleTablePage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	pg, err := s.pagingFor(r)
+	q, err := s.tableQueryFor(r, t)
 	if err != nil {
-		s.pagingError(w, r, err)
+		s.tableQueryError(w, r, err)
 		return
 	}
-	grid, err := s.loadGrid(r, t, pg)
+	grid, err := s.loadGrid(r, t, q)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -263,12 +367,11 @@ func (s *Server) handleTablePage(w http.ResponseWriter, r *http.Request) {
 	s.execute(w, r, "table-page", view, http.StatusOK)
 }
 
-// tableExportURL is the download URL for a table and format, keeping the active search.
-func tableExportURL(slug, format, search string) string {
-	v := url.Values{"format": {format}}
-	if search != "" {
-		v.Set("q", search)
-	}
+// tableExportURL is the download URL for a table and format, keeping the active
+// search and ordering.
+func tableExportURL(slug, format string, q tableQuery) string {
+	v := q.stateValues()
+	v.Set("format", format)
 	return "/admin/tables/" + slug + "/export?" + v.Encode()
 }
 
@@ -286,8 +389,12 @@ func (s *Server) handleTableExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	search := searchFor(r)
-	first, err := t.List(r.Context(), admintable.Paging{Page: 1, Size: 1}, search)
+	q, err := s.tableQueryFor(r, t)
+	if err != nil {
+		s.tableQueryError(w, r, err)
+		return
+	}
+	first, err := t.List(r.Context(), admintable.Paging{Page: 1, Size: 1}, q.Search, q.Order)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -296,7 +403,7 @@ func (s *Server) handleTableExport(w http.ResponseWriter, r *http.Request) {
 	if size < 1 {
 		size = 1
 	}
-	page, err := t.List(r.Context(), admintable.Paging{Page: 1, Size: size}, search)
+	page, err := t.List(r.Context(), admintable.Paging{Page: 1, Size: size}, q.Search, q.Order)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -369,12 +476,17 @@ func (s *Server) handleTableNew(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	q, err := s.tableQueryFor(r, t)
+	if err != nil {
+		s.tableQueryError(w, r, err)
+		return
+	}
 	defaults, err := t.Defaults(r.Context())
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	view := newTableFormView(t, "New record", tableAction(t.Slug(), searchFor(r)), defaults, nil, "")
+	view := newTableFormView(t, "New record", tableAction(t.Slug(), q), defaults, nil, "")
 	s.execute(w, r, "table-form", view, http.StatusOK)
 }
 
@@ -390,9 +502,9 @@ func (s *Server) handleTableEdit(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	pg, err := s.pagingFor(r)
+	q, err := s.tableQueryFor(r, t)
 	if err != nil {
-		s.pagingError(w, r, err)
+		s.tableQueryError(w, r, err)
 		return
 	}
 	values, err := t.Load(r.Context(), id)
@@ -404,7 +516,7 @@ func (s *Server) handleTableEdit(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	action := recordURL(t.Slug(), id, pg.Page, searchFor(r))
+	action := recordURL(t.Slug(), id, q)
 	s.execute(w, r, "table-form", newTableFormView(t, "Edit record", action, values, nil, ""), http.StatusOK)
 }
 
@@ -416,21 +528,21 @@ func (s *Server) handleTableCreate(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	q, err := s.tableQueryFor(r, t)
+	if err != nil {
+		s.tableQueryError(w, r, err)
+		return
+	}
 	if err := r.ParseForm(); err != nil {
 		formError(w, err)
 		return
 	}
 	values := formValues(r, t)
 	if err := t.Create(r.Context(), values); err != nil {
-		s.tableFormFailure(w, r, t, err, "New record", tableAction(t.Slug(), searchFor(r)), values)
+		s.tableFormFailure(w, r, t, err, "New record", tableAction(t.Slug(), q), values)
 		return
 	}
-	size, err := s.tablePageSize(r)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	s.renderTableChange(w, r, t, admintable.Paging{Page: paging.LastPage, Size: size})
+	s.renderTableChange(w, r, t, q.withPage(paging.LastPage))
 }
 
 // handleTableUpdate changes a record's fields and re-renders the page the user
@@ -446,9 +558,9 @@ func (s *Server) handleTableUpdate(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	pg, err := s.pagingFor(r)
+	q, err := s.tableQueryFor(r, t)
 	if err != nil {
-		s.pagingError(w, r, err)
+		s.tableQueryError(w, r, err)
 		return
 	}
 	if err := r.ParseForm(); err != nil {
@@ -457,10 +569,10 @@ func (s *Server) handleTableUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	values := formValues(r, t)
 	if err := t.Update(r.Context(), id, values); err != nil {
-		s.tableFormFailure(w, r, t, err, "Edit record", recordURL(t.Slug(), id, pg.Page, searchFor(r)), values)
+		s.tableFormFailure(w, r, t, err, "Edit record", recordURL(t.Slug(), id, q), values)
 		return
 	}
-	s.renderTableChange(w, r, t, pg)
+	s.renderTableChange(w, r, t, q)
 }
 
 // handleTableDelete removes a record.
@@ -475,16 +587,16 @@ func (s *Server) handleTableDelete(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	pg, err := s.pagingFor(r)
+	q, err := s.tableQueryFor(r, t)
 	if err != nil {
-		s.pagingError(w, r, err)
+		s.tableQueryError(w, r, err)
 		return
 	}
 	switch err := t.Delete(r.Context(), id); {
 	case err == nil:
-		s.renderTableChange(w, r, t, pg)
+		s.renderTableChange(w, r, t, q)
 	case errors.Is(err, admintable.ErrNotFound):
-		s.tableMissing(w, r, t, pg)
+		s.tableMissing(w, r, t, q)
 	default:
 		s.serverError(w, r, err)
 	}
@@ -492,8 +604,8 @@ func (s *Server) handleTableDelete(w http.ResponseWriter, r *http.Request) {
 
 // renderTableChange answers a successful change with the refreshed grid and an
 // empty form region.
-func (s *Server) renderTableChange(w http.ResponseWriter, r *http.Request, t admintable.Table, pg admintable.Paging) {
-	grid, err := s.loadGrid(r, t, pg)
+func (s *Server) renderTableChange(w http.ResponseWriter, r *http.Request, t admintable.Table, q tableQuery) {
+	grid, err := s.loadGrid(r, t, q)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -503,8 +615,8 @@ func (s *Server) renderTableChange(w http.ResponseWriter, r *http.Request, t adm
 
 // tableMissing answers a stale record with 404, the refreshed grid and a
 // message in the form region.
-func (s *Server) tableMissing(w http.ResponseWriter, r *http.Request, t admintable.Table, pg admintable.Paging) {
-	grid, err := s.loadGrid(r, t, pg)
+func (s *Server) tableMissing(w http.ResponseWriter, r *http.Request, t admintable.Table, q tableQuery) {
+	grid, err := s.loadGrid(r, t, q)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -524,20 +636,21 @@ func (s *Server) tableFormFailure(w http.ResponseWriter, r *http.Request, t admi
 	case errors.As(err, &refused):
 		s.execute(w, r, "table-form", newTableFormView(t, heading, action, values, nil, refused.Message), http.StatusUnprocessableEntity)
 	case errors.Is(err, admintable.ErrNotFound):
-		pg, perr := s.pagingFor(r)
-		if perr != nil {
-			s.pagingError(w, r, perr)
+		q, qerr := s.tableQueryFor(r, t)
+		if qerr != nil {
+			s.tableQueryError(w, r, qerr)
 			return
 		}
-		s.tableMissing(w, r, t, pg)
+		s.tableMissing(w, r, t, q)
 	default:
 		s.serverError(w, r, err)
 	}
 }
 
-// pagingError answers a bad page value with 400 and anything else with 500.
-func (s *Server) pagingError(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, errBadPage) {
+// tableQueryError answers a bad page, sort or dir value with 400 and anything
+// else with 500.
+func (s *Server) tableQueryError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, errBadPage) || errors.Is(err, errBadQuery) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

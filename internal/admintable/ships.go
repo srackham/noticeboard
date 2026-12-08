@@ -59,9 +59,10 @@ func (t *Ships) Defaults(ctx context.Context) (Values, error) {
 	}, nil
 }
 
-// List returns one page of ships with their raw column values.
-func (t *Ships) List(ctx context.Context, pg Paging, search string) (Page, error) {
-	p, err := ships.ListPage(ctx, t.db, pg.Page, pg.Size, search)
+// List returns one page of ships with their raw column values, in the given
+// order.
+func (t *Ships) List(ctx context.Context, pg Paging, search string, order Order) (Page, error) {
+	p, err := ships.ListPage(ctx, t.db, pg.Page, pg.Size, search, order.Column, order.Desc)
 	if err != nil {
 		return Page{}, err
 	}

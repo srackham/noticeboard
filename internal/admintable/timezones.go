@@ -61,10 +61,10 @@ func (t *Timezones) Defaults(ctx context.Context) (Values, error) {
 	return Values{"enabled": "1", "sort": strconv.Itoa(next)}, nil
 }
 
-// List returns one page of clocks with their raw column values, in display
-// order. A search keeps only the clocks with a value containing it.
-func (t *Timezones) List(ctx context.Context, pg Paging, search string) (Page, error) {
-	p, err := zones.ListPage(ctx, t.db, pg.Page, pg.Size, search)
+// List returns one page of clocks with their raw column values. A search keeps
+// only the clocks with a value containing it; order is the grid's ordering.
+func (t *Timezones) List(ctx context.Context, pg Paging, search string, order Order) (Page, error) {
+	p, err := zones.ListPage(ctx, t.db, pg.Page, pg.Size, search, order.Column, order.Desc)
 	if err != nil {
 		return Page{}, err
 	}

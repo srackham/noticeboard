@@ -82,7 +82,7 @@ func TestTimezonesDefaults(t *testing.T) {
 func TestTimezonesListShowsRawColumns(t *testing.T) {
 	tbl := NewTimezones(newTestDB(t))
 
-	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 4}, "")
+	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 4}, "", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestTimezonesListShowsRawColumns(t *testing.T) {
 		}
 	}
 
-	last, err := tbl.List(t.Context(), Paging{Page: 3, Size: 4}, "")
+	last, err := tbl.List(t.Context(), Paging{Page: 3, Size: 4}, "", Order{})
 	if err != nil {
 		t.Fatalf("List page 3: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestTimezonesListShowsRawColumns(t *testing.T) {
 func TestTimezonesListSearch(t *testing.T) {
 	tbl := NewTimezones(newTestDB(t))
 
-	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "Asia")
+	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "Asia", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestTimezonesListSearch(t *testing.T) {
 		}
 	}
 
-	none, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "Nowhere")
+	none, err := tbl.List(t.Context(), Paging{Page: 1, Size: 20}, "Nowhere", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestTimezonesListSearch(t *testing.T) {
 
 func TestTimezonesLoad(t *testing.T) {
 	tbl := NewTimezones(newTestDB(t))
-	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 5}, "")
+	p, err := tbl.List(t.Context(), Paging{Page: 1, Size: 5}, "", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -182,7 +182,7 @@ func TestTimezonesCreateAndUpdate(t *testing.T) {
 	}
 
 	// Update every editable value. Nine clocks are enabled, so free a place first.
-	p, err := tbl.List(ctx, Paging{Page: 1, Size: 20}, "")
+	p, err := tbl.List(ctx, Paging{Page: 1, Size: 20}, "", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -279,7 +279,7 @@ func TestTimezonesUpdateValidation(t *testing.T) {
 	tbl := NewTimezones(sqlDB)
 	ctx := t.Context()
 
-	p, err := tbl.List(ctx, Paging{Page: 1, Size: 20}, "")
+	p, err := tbl.List(ctx, Paging{Page: 1, Size: 20}, "", Order{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}

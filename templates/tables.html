@@ -66,7 +66,11 @@
 <p class="count" data-testid="table-count">Showing {{.First}}–{{.Last}} of {{.Total}} records.</p>
 <table class="zones" data-testid="table-table">
   <thead>
-    <tr>{{range .Columns}}<th>{{.}}</th>{{end}}<th>Actions</th></tr>
+    <tr>
+      {{- range .Headers}}
+      <th{{if .AriaSort}} aria-sort="{{.AriaSort}}"{{end}}>{{if .URL}}<a class="sort" href="{{.URL}}" hx-get="{{.URL}}" hx-target="#table-grid" hx-swap="outerHTML" hx-push-url="true">{{.Label}}{{if .Indicator}} <span class="sort-arrow" aria-hidden="true">{{.Indicator}}</span>{{end}}</a>{{else}}{{.Label}}{{end}}</th>
+      {{- end}}
+    </tr>
   </thead>
   <tbody>
     {{- range .Rows}}
