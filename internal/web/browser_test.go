@@ -291,7 +291,7 @@ func settingsStatus(class, text string) string {
 	})()`, class, text)
 }
 
-// saveSettings presses the settings form's Save settings button.
+// saveSettings presses the settings form's Save Settings button.
 func saveSettings(t *testing.T, ctx context.Context) {
 	t.Helper()
 	if err := chromedp.Do(ctx, chromedp.Click(`#settings-form button[type="submit"]`)); err != nil {
