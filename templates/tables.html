@@ -11,14 +11,13 @@
 {{/* Idle log-out; the timeout is the settings form's Login timeout (app.js). */}}
 <body class="admin with-sidebar" data-idle-timeout="{{.IdleTimeout}}">
   {{template "admin-sidebar" .Slug}}
-  <main class="admin-main wide">
+  <main class="admin-main full">
     <header class="admin-bar">
-      <h1>{{.Title}}</h1>
+      <h1>{{.Slug}}</h1>
     </header>
 
     <section class="panel" data-testid="table-panel">
       <div class="panel-head">
-        <h2>{{.Title}}</h2>
         <div class="table-toolbar">
           <form id="table-search" class="table-search" data-testid="table-search"
                 hx-get="/admin/tables/{{.Slug}}" hx-target="#table-grid" hx-swap="outerHTML" hx-push-url="true">

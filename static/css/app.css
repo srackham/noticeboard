@@ -313,6 +313,11 @@ body.admin.with-sidebar .admin-main {
   max-width: 60rem;
 }
 
+/* The table pages have no width cap, so the panel fills the main column. */
+.admin-main.full {
+  max-width: none;
+}
+
 .panel {
   margin-top: 1rem;
   padding: 1rem;
@@ -342,8 +347,9 @@ body.admin.with-sidebar .admin-main {
   color: #666;
 }
 
+/* Content-sized: with a full-width panel, `width: 100%` stretches the widest
+   column far beyond its content. */
 table.zones {
-  width: 100%;
   margin-top: 0.5rem;
   border-collapse: collapse;
 }

@@ -633,7 +633,7 @@ func TestTableLayerIsGeneric(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 
 	full := tableFullPage(t, h, c, "/admin/tables/notebook")
-	if !strings.Contains(full, "<h1>Notebook</h1>") {
+	if !strings.Contains(full, "<h1>notebook</h1>") {
 		t.Errorf("generic page title missing:\n%s", full)
 	}
 	body := tableBody(t, h, c, "/admin/tables/notebook")

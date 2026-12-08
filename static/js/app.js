@@ -116,6 +116,24 @@
       }
     }
   });
+  // Add Record and Edit fill the record form region. Put the keyboard focus in
+  // its first field, which also scrolls a long page down to the form. The form's
+  // own submits are left alone.
+  document.body.addEventListener("htmx:afterSettle", function (evt) {
+    var detail = evt.detail;
+    if (!detail || !detail.target || detail.target.id !== "table-form") {
+      return;
+    }
+    var trigger = detail.requestConfig && detail.requestConfig.elt;
+    if (!trigger || trigger.tagName !== "BUTTON") {
+      return;
+    }
+    var field = detail.target.querySelector("input, select");
+    if (field) {
+      field.focus();
+    }
+  });
+
   // The table search box's own clear (x) fires "search". Submit the form then
   // so the grid reloads without the filter instead of only emptying the input.
   var tableSearch = document.getElementById("table-search-input");

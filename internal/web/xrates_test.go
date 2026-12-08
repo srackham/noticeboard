@@ -277,7 +277,7 @@ func TestXratesAdminTablePage(t *testing.T) {
 
 	body := tableFullPage(t, h, c, xratesPath)
 	for _, want := range []string{
-		"<h1>Exchange Rates</h1>",
+		"<h1>xrates</h1>",
 		"No records yet.",
 		`data-testid="menu-xrates-table"`,
 		`aria-current="page">xrates</a>`,
