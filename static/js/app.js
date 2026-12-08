@@ -144,7 +144,7 @@
       }
     });
   }
-  // Warn before leaving the dashboard when the settings form has been edited
+  // Warn before leaving the settings page when the settings form has been edited
   // since the last successful save. A 200 response means the settings were
   // saved, even when Update Now's rate fetch failed; a 422 means they were not.
   var settingsForm = document.getElementById("settings-form");

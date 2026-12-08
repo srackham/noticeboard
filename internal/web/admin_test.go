@@ -181,9 +181,9 @@ func TestLoginSucceeds(t *testing.T) {
 		t.Errorf("sessions rows = %d, want 1", countRows(t, sqlDB, "sessions"))
 	}
 
-	dash := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin", nil), c))
-	if dash.Code != http.StatusOK || !strings.Contains(dash.Body.String(), "<h1>Settings</h1>") {
-		t.Errorf("dashboard with session: status %d", dash.Code)
+	settings := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin", nil), c))
+	if settings.Code != http.StatusOK || !strings.Contains(settings.Body.String(), "<h1>Settings</h1>") {
+		t.Errorf("settings page with session: status %d", settings.Code)
 	}
 }
 
@@ -273,7 +273,7 @@ func TestLoginRejectsOversizedBody(t *testing.T) {
 	}
 }
 
-func TestAdminPageNeedsSession(t *testing.T) {
+func TestSettingsPageNeedsSession(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
 

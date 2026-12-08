@@ -12,7 +12,7 @@ import (
 	"noticeboard/internal/ships"
 )
 
-// TestShipsUpdateNowInBrowser presses the dashboard's Ships Update Now button,
+// TestShipsUpdateNowInBrowser presses the settings page's Ships Update Now button,
 // then opens the ships table page to check that the downloaded ships are shown.
 func TestShipsUpdateNowInBrowser(t *testing.T) {
 	srv, sqlDB := newServer(t, nil)

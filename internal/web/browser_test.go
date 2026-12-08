@@ -183,7 +183,7 @@ func waitForTimeout(context context.Context, expression string, timeout time.Dur
 }
 
 // loginInBrowser opens the login page, fills in the form and presses the Log in
-// button, then waits for the dashboard. It leaves the browser logged in.
+// button, then waits for the settings page. It leaves the browser logged in.
 func loginInBrowser(t *testing.T, ctx context.Context, baseURL string) {
 	t.Helper()
 	if _, err := chromedp.Run(ctx, chromedp.Navigate(baseURL+"/admin/login")); err != nil {
@@ -200,7 +200,7 @@ func loginInBrowser(t *testing.T, ctx context.Context, baseURL string) {
 	// The login response carries HX-Redirect: /admin, so HTMX navigates there.
 	if err := waitFor(ctx, `location.pathname === "/admin" &&
 		document.querySelector('[data-testid="logout"]') !== null`); err != nil {
-		t.Fatalf("dashboard did not load after logging in: %v", err)
+		t.Fatalf("settings page did not load after logging in: %v", err)
 	}
 }
 
@@ -246,12 +246,12 @@ func TestAdminLogoutInBrowser(t *testing.T) {
 		t.Fatalf("login page did not load after logging out: %v", err)
 	}
 
-	// The session is gone: a fresh request for the dashboard goes to the login page.
+	// The session is gone: a fresh request for the settings page goes to the login page.
 	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/admin")); err != nil {
-		t.Fatalf("navigate to the dashboard: %v", err)
+		t.Fatalf("navigate to the settings page: %v", err)
 	}
 	if err := waitFor(ctx, `location.pathname === "/admin/login"`); err != nil {
-		t.Fatalf("dashboard was reachable after logging out: %v", err)
+		t.Fatalf("settings page was reachable after logging out: %v", err)
 	}
 	if n := countRows(t, sqlDB, "sessions"); n != 0 {
 		t.Errorf("sessions rows = %d, want 0", n)
@@ -375,7 +375,7 @@ func TestAdminMenuNavigationInBrowser(t *testing.T) {
 	}
 	if err := waitFor(ctx, `location.pathname === "/admin" &&
 		document.querySelector('#settings-form') !== null`); err != nil {
-		t.Fatalf("the dashboard did not load: %v", err)
+		t.Fatalf("the settings page did not load: %v", err)
 	}
 	if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
 		`document.querySelector('[data-testid="menu-administration"]').getAttribute("aria-current") === "page"`)); err != nil || !ok {
@@ -383,7 +383,7 @@ func TestAdminMenuNavigationInBrowser(t *testing.T) {
 	}
 }
 
-// TestAdminSettingsReachClocksInBrowser saves a new title on the dashboard, then
+// TestAdminSettingsReachClocksInBrowser saves a new title on the settings page, then
 // loads the clocks page and checks that the same settings row is used there.
 func TestAdminSettingsReachClocksInBrowser(t *testing.T) {
 	h, sqlDB := newTestServer(t)

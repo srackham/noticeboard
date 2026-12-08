@@ -39,7 +39,7 @@ func tableFullPage(t *testing.T, h http.Handler, c *http.Cookie, path string) st
 	return rec.Body.String()
 }
 
-// setPageSize stores the rows per page through the dashboard form.
+// setPageSize stores the rows per page through the settings form.
 func setPageSize(t *testing.T, h http.Handler, c *http.Cookie, size string) {
 	t.Helper()
 	form := validSettingsForm()

@@ -20,7 +20,7 @@ type loginView struct {
 	NoAdmin  bool // no administrator exists yet, so show the command-line hint
 }
 
-// handleLoginPage serves the login form. A user who is already logged in is sent to the dashboard.
+// handleLoginPage serves the login form. A user who is already logged in is sent to the settings page.
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	ok, err := s.hasSession(r)
 	if err != nil {
@@ -90,9 +90,9 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleAdmin serves the dashboard: the settings form.
-func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
-	s.renderDashboard(w, r)
+// handleSettingsPage serves the settings page: the settings form.
+func (s *Server) handleSettingsPage(w http.ResponseWriter, r *http.Request) {
+	s.renderSettingsPage(w, r)
 }
 
 // requireSession lets the request through only with a valid session.

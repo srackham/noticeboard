@@ -8,8 +8,8 @@ import (
 	"noticeboard/internal/settings"
 )
 
-// dashboardView is the data for the dashboard: the settings form.
-type dashboardView struct {
+// settingsPageView is the data for the settings page: the settings form.
+type settingsPageView struct {
 	Settings    settingsFormView
 	IdleTimeout int // seconds without user activity before the admin pages sign out
 }
@@ -75,18 +75,18 @@ func inputFrom(st settings.Settings) settings.Input {
 	}
 }
 
-// renderDashboard serves the dashboard with the settings form.
-func (s *Server) renderDashboard(w http.ResponseWriter, r *http.Request) {
+// renderSettingsPage serves the settings page with the settings form.
+func (s *Server) renderSettingsPage(w http.ResponseWriter, r *http.Request) {
 	st, err := settings.Get(r.Context(), s.db)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	view := dashboardView{
+	view := settingsPageView{
 		Settings:    newSettingsView(inputFrom(st), nil, st.RatesKey != ""),
 		IdleTimeout: st.LoginTimeoutSeconds(),
 	}
-	s.execute(w, r, "admin-page", view, http.StatusOK)
+	s.execute(w, r, "settings-page", view, http.StatusOK)
 }
 
 // handleSettings saves the clock display settings. Invalid input gives 422 with the form

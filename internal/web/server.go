@@ -73,11 +73,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(s.static)))
 
 	// Administration. The login page and its POST are public. Logout and the
-	// dashboard need a session. Every other /admin path needs one too.
+	// settings page need a session. Every other /admin path needs one too.
 	mux.Handle("GET /admin/login", http.HandlerFunc(s.handleLoginPage))
 	mux.Handle("POST /admin/login", requireHTMX(http.HandlerFunc(s.handleLogin)))
 	mux.Handle("POST /admin/logout", s.requireSession(requireHTMX(http.HandlerFunc(s.handleLogout))))
-	mux.Handle("GET /admin", s.requireSession(http.HandlerFunc(s.handleAdmin)))
+	mux.Handle("GET /admin", s.requireSession(http.HandlerFunc(s.handleSettingsPage)))
 
 	// Clock display settings.
 	mux.Handle("POST /admin/settings", s.requireSession(requireHTMX(http.HandlerFunc(s.handleSettings))))

@@ -13,7 +13,7 @@ import (
 	"noticeboard/internal/xrates"
 )
 
-// TestUpdateNowInBrowser presses the dashboard's Update Now button, then opens
+// TestUpdateNowInBrowser presses the settings page's Update Now button, then opens
 // the exchange rates page to check that the fetched rates are shown.
 func TestUpdateNowInBrowser(t *testing.T) {
 	srv, sqlDB := newServer(t, nil)

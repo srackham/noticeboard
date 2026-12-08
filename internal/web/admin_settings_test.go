@@ -30,7 +30,7 @@ func validSettingsForm() url.Values {
 	}
 }
 
-func TestDashboardShowsSettingsForm(t *testing.T) {
+func TestSettingsPageShowsForm(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
@@ -75,7 +75,7 @@ func TestDashboardShowsSettingsForm(t *testing.T) {
 		`aria-current="page">Settings</a>`,
 	} {
 		if !strings.Contains(body, want) {
-			t.Errorf("dashboard missing %q", want)
+			t.Errorf("settings page missing %q", want)
 		}
 	}
 }

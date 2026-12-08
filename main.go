@@ -1,5 +1,5 @@
 // Command noticeboard serves world clocks and exchange rates on public pages
-// and provides an administration dashboard for managing them. Its open command
+// and provides an administration settings page for managing them. Its open command
 // launches an already-running clocks page in a browser window.
 package main
 
@@ -46,7 +46,7 @@ const topUsage = `Usage:
   noticeboard --help
 
 Commands:
-  serve    Run the web server (public board and admin dashboard)
+  serve    Run the web server (public board and admin settings page)
   open     Open the board in an app-mode browser window
   set      Set configuration parameters
 
