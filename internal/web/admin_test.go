@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -44,6 +45,40 @@ func formRequest(path string, form url.Values, hx bool) *http.Request {
 		req.Header.Set("HX-Request", "true")
 	}
 	return req
+}
+
+// adminSession seeds the administrator and returns a session cookie for it.
+func adminSession(t *testing.T, h http.Handler, sqlDB *sql.DB) *http.Cookie {
+	t.Helper()
+	seedAdmin(t, sqlDB)
+	c := sessionCookie(login(h, adminUsername, adminPassword))
+	if c == nil {
+		t.Fatal("login did not set a session cookie")
+	}
+	return c
+}
+
+// adminRequest builds an HTMX request as the admin pages send it. A nil form sends no body.
+func adminRequest(method, path string, form url.Values, c *http.Cookie) *http.Request {
+	if form == nil {
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("HX-Request", "true")
+		return withCookie(req, c)
+	}
+	req := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("HX-Request", "true")
+	return withCookie(req, c)
+}
+
+// clockID returns the ID of the seeded clock with the given zone.
+func clockID(t *testing.T, sqlDB *sql.DB, zone string) string {
+	t.Helper()
+	var id int64
+	if err := sqlDB.QueryRow(`SELECT id FROM timezones WHERE zone = ?`, zone).Scan(&id); err != nil {
+		t.Fatalf("id of %s: %v", zone, err)
+	}
+	return strconv.FormatInt(id, 10)
 }
 
 // login posts the login form as HTMX would.

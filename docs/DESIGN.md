@@ -21,10 +21,8 @@ Reference mock-up: [`docs/time-display.png`](time-display.png)
 - A public home page showing a fixed 3×3 grid of world clocks (at most nine enabled clocks), in 24-hour `HH:MM` format.
 - The UTC clock is shown in red; all other clocks are shown in green.
 - A public exchange rates page showing the base-currency value of each configured currency, using rates from Open Exchange Rates.
-- An administration dashboard, protected by login, for managing:
-  - the clocks (add, edit, enable/disable, reorder, delete);
-  - the clock display settings (title, colours, refresh interval), the exchange-rate settings, the ship schedule, and the table page size;
-  - the `timezones`, `xrates` and `ships` tables through a paginated explorer with their raw columns, Edit and Delete per row, built on a generic table layer (section 5.3).
+- An administration dashboard, protected by login, for the clock display settings (title, colours, refresh interval), the exchange-rate settings, the ship schedule, and the table page size.
+- The `timezones`, `xrates` and `ships` tables through a paginated explorer with their raw columns, Edit and Delete per row, built on a generic table layer (section 5.3). This is where the clocks are managed (add, edit, enable/disable, reorder, delete).
 - Scheduled exchange rate and ship schedule updates, and an Update Now action for each, on the dashboard.
 - Run as a web server, or as a desktop-style app window with `serve --launch`; `open [--addr ADDR]` opens an already-running clocks page without starting a server.
 
@@ -39,7 +37,7 @@ Reference mock-up: [`docs/time-display.png`](time-display.png)
 
 A single Go binary using only the standard library for HTTP and `database/sql` for storage. There is no web framework and no PocketBase.
 
-- **Routing:** the standard `ServeMux` (Go 1.22 method patterns, such as `POST /admin/zones/{id}`) serves all routes. Handlers render `html/template` fragments, and HTMX swaps them into the page.
+- **Routing:** the standard `ServeMux` (Go 1.22 method patterns, such as `POST /admin/tables/{table}/{id}`) serves all routes. Handlers render `html/template` fragments, and HTMX swaps them into the page.
 - **SQLite:** `database/sql` with `modernc.org/sqlite`, a pure-Go translation of SQLite. The driver is imported blank and opened as `"sqlite"`. The data file is `./noticeboard.db` by default (`--db`), opened with the rollback journal (`journal_mode=DELETE`, not WAL) and a 5-second busy timeout so that `set admin` can run while the server is running.
 - **No CGO:** no C compiler is needed. The binary builds with `CGO_ENABLED=0`, and cross-compiles with `GOOS`/`GOARCH` alone.
 - **Schema migrations:** numbered SQL files in `migrations/`, embedded and applied in order, each in its own transaction. The applied version is stored in `PRAGMA user_version`. Migrations are forward-only: after a deployment, a schema change goes in a new numbered file. Before the first deployment, earlier migrations may be folded into `0001_init.sql`; that holds the initial schema, and `0002_xrates.sql` adds the exchange-rate cache and settings. Startup refuses a database whose `user_version` is higher than the newest migration the binary knows.
@@ -78,7 +76,6 @@ noticeboard/
 │       ├── clocks.go       # GET /clocks (page or poll fragment), GET / (redirect)
 │       ├── xrates.go       # GET /xrates
 │       ├── admin_auth.go   # login, logout, session middleware
-│       ├── admin_zones.go  # zone CRUD, toggle, move (dashboard clock list)
 │       ├── admin_table.go  # generic table pages: /admin/tables/{table}
 │       ├── admin_settings.go
 │       └── middleware.go   # security headers, body size limit, audit logging
@@ -120,14 +117,13 @@ One record per clock.
 | --------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`      | INTEGER | primary key, autoincrement (used in routes)                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `label`   | TEXT    | required, trimmed, 1–60 characters, unique (`CHECK`, `UNIQUE`)                                                                                                                                                                                                                                                                                                                                                                               |
-| `zone`    | TEXT    | required, unique, IANA zone ID (e.g. `Australia/Sydney`); checked in Go with `time.LoadLocation`, which must not return an error. The empty string and `Local` are rejected. SQLite cannot validate zone names. The clock form offers a drop-down of the zones in the embedded database (`internal/zones/zonenames.txt`), grouped by region. Legacy aliases (the IANA `backward` links, such as `Asia/Calcutta`) are left out; `UTC` is kept |
+| `zone`    | TEXT    | required, unique, IANA zone ID (e.g. `Australia/Sydney`); checked in Go with `time.LoadLocation`, which must not return an error. The empty string and `Local` are rejected. SQLite cannot validate zone names. The `timezones` form offers a drop-down of the zones in the embedded database (`internal/zones/zonenames.txt`), grouped by region. Legacy aliases (the IANA `backward` links, such as `Asia/Calcutta`) are left out; `UTC` is kept |
 | `enabled` | INTEGER | `0` or `1`, default `1` (`CHECK`)                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `sort`    | INTEGER | required, unique; defines display order (ascending); new clocks take max + 1                                                                                                                                                                                                                                                                                                                                                                 |
 
-- Disabled clocks are hidden on the public clocks page but remain in the admin list.
+- Disabled clocks are hidden on the public clocks page but remain in the `timezones` table.
 - The clocks page is a fixed 3×3 grid, so at most nine clocks may be enabled. Creating a clock, or enabling a disabled one, is refused when nine are already enabled. SQLite cannot express this rule, so the application enforces it. Disabled clocks have no limit.
 - Deleting a clock is a hard delete.
-- Moving a clock swaps `sort` with its neighbour (the adjacent clock in the list, enabled or disabled) in one transaction. A temporary value is needed because `sort` is unique. Moving the first clock up, or the last clock down, does nothing.
 
 ### 3.2 `settings`
 
@@ -323,25 +319,17 @@ The application runs on a VPN, so the design relies on the network for protectio
 | GET    | `/admin/login`                        | Login form                               |
 | POST   | `/admin/login`                        | Authenticate and set cookie              |
 | POST   | `/admin/logout`                       | End session and clear cookie             |
-| GET    | `/admin`                              | Dashboard: clocks list and settings form |
-| GET    | `/admin/zones/new`                    | New clock form                           |
-| POST   | `/admin/zones`                        | Create clock                             |
-| GET    | `/admin/zones/{id}/edit`              | Edit clock form                          |
-| POST   | `/admin/zones/{id}`                   | Update clock                             |
-| POST   | `/admin/zones/{id}/toggle`            | Flip enabled/disabled                    |
-| POST   | `/admin/zones/{id}/move?dir=up\|down` | Change display order                     |
-| DELETE | `/admin/zones/{id}`                   | Delete clock (after `hx-confirm`)        |
+| GET    | `/admin`                              | Dashboard: settings form                 |
 | POST   | `/admin/settings`                     | Update settings                          |
 
 **Responses**
 
-- **Success:** create, edit, toggle, move and delete return the updated clock list (`#zones`) and an empty form region, as out-of-band swaps. A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now buttons save the form and then fetch their data: the exchange-rate button gives "Rates updated at … UTC" or "Rates update failed: …"; the ships button gives "Ships updated at …" or "Ships update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
+- **Success:** A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now buttons save the form and then fetch their data: the exchange-rate button gives "Rates updated at … UTC" or "Rates update failed: …"; the ships button gives "Ships updated at …" or "Ships update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
 - **Validation failure:** HTTP 422 with the form re-rendered, containing the error messages, in its own region. HTMX does not swap 4xx responses by default, so `app.js` enables the swap for 422 (section 6.5).
 - **Unsaved changes:** `app.js` compares the settings form with its state after the last successful save. Leaving or reloading `/admin` with unsaved edits cancels `beforeunload` and sets the message "Discard unsaved changes?". A 200 response resets the saved state; a 422 does not. Modern browsers show their own generic wording with Leave and Cancel buttons.
-- **Unknown clock `{id}`:** 404. Invalid `dir`: 400.
 - **Login and logout:** as section 4.2.
 
-The dashboard is a full page. Its regions are `#zones` (clock list), the form region, and `#settings`.
+The dashboard is a full page. Its region is `#settings`.
 
 ### 5.3 Administration table pages
 
@@ -363,7 +351,7 @@ The table pages are generic. `{table}` is a registered slug (`admintable.All`); 
 - **Export:** Add Record sits to the left of Export CSV, then Export JSON. Export CSV and Export JSON download every row matching the active `q` filter and `sort` order, not just the current page. CSV has a header row; JSON is an array of objects keyed by column name. Both use the raw cell values and are named after the table slug, such as `timezones.csv` and `timezones.json`. The export links are refreshed out of band with the grid, so they keep the current filter and ordering after a search or sort.
 - **Form:** every column except the ID, so `enabled` and `sort` are edited here as well as `label` and `zone`. For `xrates` the fields are `updated_at` (RFC3339), `rate` (positive number) and `currency_code` (three uppercase letters, unique). For `ships` the fields are `updated_at`, `ship_name`, `imo`, `arrives_at`, `departs_at`, `berth`, `agent`, `cargo`, `last_port` and `next_port`; the three time fields must be RFC3339, and the times may be blank. A new record is prefilled from the adapter's defaults; for `timezones` that is `enabled = 1` and `sort = max + 1`, for `xrates` it is the current UTC time and rate `1`, and for `ships` it is the current UTC time. `sort` must be unique, and enabling a tenth clock is refused, both with 422 messages.
 - **Paging:** `page` is 1-based; missing means page 1; anything else that is not a positive whole number gives 400; a page past the end shows the last page. The count and rows are read in one transaction, and the clamping rule is `internal/paging.Clamp`. `List(ctx, pg, search, order)` applies the search before counting.
-- **Regions:** `#table-grid` and `#table-form`. Responses are out-of-band swaps of the grid and the form, as for the clock list.
+- **Regions:** `#table-grid` and `#table-form`. Responses are out-of-band swaps of the grid and an empty form region.
 - **Errors:** a refusal gives 422 with the message in the form region, and a stale `{id}` gives 404 with the refreshed grid and "That record no longer exists.".
 - **Sidebar menu:** both admin pages (`/admin` and `/admin/tables/{table}`) share a fixed vertical menu in a left sidebar, which does not scroll with the page: `Applications` (a heading, not a link) with the indented `Clocks` (`/clocks`) and `Exchange Rates` (`/xrates`), `Tables` (a heading, not a link) with the indented `timezones` (`/admin/tables/timezones`), `xrates` (`/admin/tables/xrates`) and `ships` (`/admin/tables/ships`), `Settings` (`/admin`), and `Log out` (the `POST /admin/logout` form). All items are bold dark grey and look the same; the current page's item also carries `aria-current="page"` for assistive technology.
 - **Adding a table:** an adapter in `internal/admintable` plus one line in `All`. No handler, route or template changes.
@@ -430,7 +418,7 @@ Each poll replaces the entire wrapper. A change to the title, colours or refresh
 
 ## 8. Configuration
 
-The clocks, exchange rates and ship schedule are configured from the admin dashboard. There are no environment variables or config files. The command-line options are:
+The clock display, exchange rates, ship schedule and table settings are configured from the admin dashboard; the clocks themselves are managed on the `timezones` table page. There are no environment variables or config files. The command-line options are:
 
 | Command / flag          | Default             | Purpose                                                                                           |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
@@ -498,7 +486,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 - **Unit tests** use Go's built-in `testing` package with table-driven tests.
   - `internal/clock`: time formatting, and colour-class selection (exact zone `UTC` only), using an injected `now`.
   - `internal/settings`: validation rules (title trimming and length, colour format, refresh range, table page size, exchange-rate fields), currency-code and schedule parsing, and setting or clearing the app ID.
-  - `internal/zones`: label and zone trimming, uniqueness, rejection of `""` and `Local`, the nine-enabled limit, and move at the ends of the list; `ListPage` paging, clamping and totals.
+  - `internal/zones`: label and zone trimming, uniqueness, rejection of `""` and `Local`, the nine-enabled limit, `ListEnabled`, and `ListPage` paging, clamping, ordering and totals.
   - `internal/xrates`: cache create/get/update/delete, bulk replacement and rollback on failure, paging and search, display calculations, the updater against a fake Open Exchange Rates server, and the scheduler's due-time check.
   - `internal/ships`: parsing the feed (section titles, header rows, trailing commas, ports with commas, blank times, unreadable rows, UTC conversion), cache create/get/update/delete, replacement and rollback on failure, paging and search, the updater against a fake feed server, and the scheduler's due-time check.
   - `internal/paging`: `Clamp` at the ends, beyond the last page, the `LastPage` sentinel and an empty table.
@@ -508,13 +496,13 @@ Per the project guidelines. Every test builds its own database and server, so th
   - `internal/auditlog`: the 1000-line cap removes the oldest lines.
 - **Integration tests** use `httptest` against the routes, with a temporary SQLite file (`t.TempDir()`) and the real migrations applied.
   - Login (including the generic 422), logout, the session middleware, and the HTMX `401` + `HX-Redirect` path.
-  - Zone CRUD, toggle, move, the 404 and 400 cases, and 422 validation responses.
+  - The dashboard settings form, including the 422 validation responses and the unsaved-changes state.
   - Table pages: page parsing, the page size setting, the full page and fragment (`Vary: HX-Request`), the raw columns and Edit/Delete buttons, the prefilled new-record form, create, update, delete, validation and refusal, search (filtering, totals, literal wildcards, filter kept in pager and record URLs, no-match message), stale-record 404s, unknown slug, middleware, auditing, and a test-only second adapter proving the layer is generic.
   - Clocks page rendering with the current settings, including the empty message.
   - Exchange rates: `/xrates` rendering, missing rates and the empty cache, Update Now success, API failure and a missing app ID, and the xrates administration table's create, edit and delete.
   - Ship schedule: Update Now success and failure, the stored feed rows, and the ships administration table's grid and sidebar link.
 - **CLI tests:** `set rates-key` stores and clears the key, and rejects missing, extra or whitespace-containing arguments.
-- **Browser tests** use `github.com/chromedp/chromedp` to drive headless Chrome against an `httptest` server. They skip when Chrome or Chromium is not installed (or with `-short`). They check `/clocks` (document title, the nine tiles, the clock colours that come from the stylesheet, and that the HTMX poll picks up a settings change without a reload); logging in with the login page's Log in button and logging out with the admin menu's Log out button (after which `/admin` redirects to the login page); the dashboard's settings status line (green `Settings saved`, red `Failed to save settings` with the field error, including the computed colours); the Exchange Rates Update Now button fetching from a fake Open Exchange Rates server and `/xrates` showing the result; the Ships Update Now button fetching from a fake feed and `/admin/tables/ships` showing the result; every clock list action through its button (add, edit, toggle, move, and delete with the `hx-confirm` dialog accepted and dismissed); the sidebar links to the table page and back; a saved title appearing on `/clocks`; and the idle log-out, which uses the shortest login timeout twice and so takes about ten seconds. The markup in section 6.4 supports adding more later.
+- **Browser tests** use `github.com/chromedp/chromedp` to drive headless Chrome against an `httptest` server. They skip when Chrome or Chromium is not installed (or with `-short`). They check `/clocks` (document title, the nine tiles, the clock colours that come from the stylesheet, and that the HTMX poll picks up a settings change without a reload); logging in with the login page's Log in button and logging out with the admin menu's Log out button (after which `/admin` redirects to the login page); the dashboard's settings status line (green `Settings saved`, red `Failed to save settings` with the field error, including the computed colours); the Exchange Rates Update Now button fetching from a fake Open Exchange Rates server and `/xrates` showing the result; the Ships Update Now button fetching from a fake feed and `/admin/tables/ships` showing the result; the sidebar links to the table page and back; a saved title appearing on `/clocks`; and the idle log-out, which uses the shortest login timeout twice and so takes about ten seconds. The markup in section 6.4 supports adding more later.
 - **testify** is a test-only dependency, used only where it clearly simplifies an assertion.
 
 ## 12. Implementation plan
@@ -553,7 +541,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Audit log                   | `noticeboard.log` (`serve --log`); logins and mutating admin requests; capped at 1000 lines                                                                |
 | Clock limit                 | Fixed 3×3 grid; at most nine enabled clocks; disabled clocks unlimited                                                                                     |
 | Clock uniqueness            | Labels (trimmed) and zones are unique; zones `""` and `Local` rejected                                                                                     |
-| Clock ordering              | Manual, via the unique `sort` field and move buttons; moving past either end is a no-op                                                                    |
+| Clock ordering              | Manual, via the unique `sort` field, edited on the `timezones` table page                                                                                   |
 | UTC clock                   | Exactly zone `UTC`; labels are not used                                                                                                                    |
 | Configurable clock display  | Title, refresh interval, and four colours (background, label, clock, UTC); label text fixed white; title uses the label colour                             |
 | Colour format               | `#rrggbb`, case-insensitive on input, stored lowercase                                                                                                     |
@@ -561,7 +549,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Live updates                | HTMX polling of the whole clock grid wrapper                                                                                                                    |
 | Poll errors                 | Last good clocks display kept; "STALE" indicator outside `#clocks`, hidden on next successful swap                                                                   |
 | Validation responses        | HTTP 422 with fragment; swap enabled in `app.js`                                                                                                           |
-| Admin responses             | Success returns the clock list (`#zones`) and an out-of-band empty form region                                                                             |
+| Admin settings response     | Success returns the settings form with stored values and an outcome status line                                                                             |
 | Admin table pages           | Generic `/admin/tables/{table}` routes over an `internal/admintable` adapter; unknown slug is 404 (section 5.3)                                              |
 | Table grid                  | The table's own columns with raw values, and Edit and Delete per row                                                                                        |
 | Table form                  | Every column except the ID; `enabled` and `sort` are edited here too; a new record uses the adapter's defaults                                              |

@@ -53,24 +53,6 @@ var (
 	ErrTooManyClocks = errors.New("Nine clocks are already enabled. Disable one first.")
 )
 
-// Direction is the way a clock moves in the list.
-type Direction string
-
-// The two directions accepted by Move.
-const (
-	Up   Direction = "up"
-	Down Direction = "down"
-)
-
-// ParseDirection converts the dir query value to a Direction.
-func ParseDirection(s string) (Direction, bool) {
-	switch d := Direction(s); d {
-	case Up, Down:
-		return d, true
-	}
-	return "", false
-}
-
 // Zone is one clock.
 type Zone struct {
 	ID      int64
@@ -186,16 +168,6 @@ func ListEnabled(ctx context.Context, db *sql.DB) ([]Zone, error) {
 	return query(ctx, db, `SELECT id, label, zone, enabled, sort FROM timezones WHERE enabled = 1 ORDER BY sort`)
 }
 
-// List returns every clock, enabled or not, in display order.
-func List(ctx context.Context, db *sql.DB) ([]Zone, error) {
-	return query(ctx, db, `SELECT id, label, zone, enabled, sort FROM timezones ORDER BY sort`)
-}
-
-// CountEnabled returns how many clocks are enabled.
-func CountEnabled(ctx context.Context, db *sql.DB) (int, error) {
-	return countEnabled(ctx, db)
-}
-
 // Get returns the clock with the given ID, or ErrNotFound.
 func Get(ctx context.Context, db *sql.DB, id int64) (Zone, error) {
 	return get(ctx, db, id)
@@ -255,23 +227,16 @@ func checkSortUnique(ctx context.Context, q queryer, id int64, sort int) (Errors
 	return nil, nil
 }
 
-// Create adds an enabled clock at the end of the list. It returns Errors for
-// invalid or duplicate input, and ErrTooManyClocks when nine clocks are already enabled.
-func Create(ctx context.Context, db *sql.DB, label, zone string) (Zone, error) {
-	return create(ctx, db, label, zone, true, nil)
-}
-
 // CreateWith adds a clock with explicit enabled and sort values. It returns
 // Errors for invalid, duplicate or clashing input, and ErrTooManyClocks when an
 // enabled clock is created while nine are already enabled.
 func CreateWith(ctx context.Context, db *sql.DB, v Values) (Zone, error) {
-	sort := v.Sort
-	return create(ctx, db, v.Label, v.Zone, v.Enabled, &sort)
+	return create(ctx, db, v.Label, v.Zone, v.Enabled, v.Sort)
 }
 
-// create inserts a clock. A nil sort appends it after the last clock; an
-// explicit sort must be unique.
-func create(ctx context.Context, db *sql.DB, label, zone string, enabled bool, sort *int) (Zone, error) {
+// create inserts a clock with an explicit enabled state and sort value. The
+// sort must be unique.
+func create(ctx context.Context, db *sql.DB, label, zone string, enabled bool, sortValue int) (Zone, error) {
 	label, zone, errs := validate(label, zone)
 	if len(errs) > 0 {
 		return Zone{}, errs
@@ -296,23 +261,12 @@ func create(ctx context.Context, db *sql.DB, label, zone string, enabled bool, s
 			}
 		}
 
-		var sortValue int
-		if sort == nil {
-			var maxSort int
-			if err := tx.QueryRowContext(ctx,
-				`SELECT COALESCE(MAX(sort), 0) FROM timezones`).Scan(&maxSort); err != nil {
-				return fmt.Errorf("read sort: %w", err)
-			}
-			sortValue = maxSort + 1
-		} else {
-			clash, err := checkSortUnique(ctx, tx, 0, *sort)
-			if err != nil {
-				return err
-			}
-			if len(clash) > 0 {
-				return clash
-			}
-			sortValue = *sort
+		clash, err := checkSortUnique(ctx, tx, 0, sortValue)
+		if err != nil {
+			return err
+		}
+		if len(clash) > 0 {
+			return clash
 		}
 
 		res, err := tx.ExecContext(ctx,
@@ -334,21 +288,15 @@ func create(ctx context.Context, db *sql.DB, label, zone string, enabled bool, s
 	return z, nil
 }
 
-// Update changes the label and zone of a clock. It leaves its enabled state and position unchanged.
-func Update(ctx context.Context, db *sql.DB, id int64, label, zone string) (Zone, error) {
-	return update(ctx, db, id, label, zone, nil, nil)
-}
-
 // UpdateWith changes every editable value of a clock. Enabling is refused with
 // ErrTooManyClocks when nine clocks are already enabled, and a sort value in use by
 // another clock is refused with Errors.
 func UpdateWith(ctx context.Context, db *sql.DB, id int64, v Values) (Zone, error) {
-	enabled, sort := v.Enabled, v.Sort
-	return update(ctx, db, id, v.Label, v.Zone, &enabled, &sort)
+	return update(ctx, db, id, v.Label, v.Zone, v.Enabled, v.Sort)
 }
 
-// update changes a clock. A nil enabled or sort leaves that value unchanged.
-func update(ctx context.Context, db *sql.DB, id int64, label, zone string, enabled *bool, sort *int) (Zone, error) {
+// update changes every editable value of a clock.
+func update(ctx context.Context, db *sql.DB, id int64, label, zone string, enabled bool, sort int) (Zone, error) {
 	var z Zone
 	err := withTx(ctx, db, func(tx *sql.Tx) error {
 		cur, err := get(ctx, tx, id)
@@ -367,11 +315,7 @@ func update(ctx context.Context, db *sql.DB, id int64, label, zone string, enabl
 			return dup
 		}
 
-		wantEnabled := cur.Enabled
-		if enabled != nil {
-			wantEnabled = *enabled
-		}
-		if wantEnabled && !cur.Enabled {
+		if enabled && !cur.Enabled {
 			n, err := countEnabled(ctx, tx)
 			if err != nil {
 				return err
@@ -382,23 +326,23 @@ func update(ctx context.Context, db *sql.DB, id int64, label, zone string, enabl
 		}
 
 		wantSort := cur.Sort
-		if sort != nil && *sort != cur.Sort {
-			clash, err := checkSortUnique(ctx, tx, id, *sort)
+		if sort != cur.Sort {
+			clash, err := checkSortUnique(ctx, tx, id, sort)
 			if err != nil {
 				return err
 			}
 			if len(clash) > 0 {
 				return clash
 			}
-			wantSort = *sort
+			wantSort = sort
 		}
 
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE timezones SET label = ?, zone = ?, enabled = ?, sort = ? WHERE id = ?`,
-			label, zone, wantEnabled, wantSort, id); err != nil {
+			label, zone, enabled, wantSort, id); err != nil {
 			return fmt.Errorf("update clock: %w", err)
 		}
-		cur.Label, cur.Zone, cur.Enabled, cur.Sort = label, zone, wantEnabled, wantSort
+		cur.Label, cur.Zone, cur.Enabled, cur.Sort = label, zone, enabled, wantSort
 		z = cur
 		return nil
 	})
@@ -406,80 +350,6 @@ func update(ctx context.Context, db *sql.DB, id int64, label, zone string, enabl
 		return Zone{}, err
 	}
 	return z, nil
-}
-
-// Toggle flips a clock between enabled and disabled. Enabling is refused with
-// ErrTooManyClocks when nine clocks are already enabled.
-func Toggle(ctx context.Context, db *sql.DB, id int64) error {
-	return withTx(ctx, db, func(tx *sql.Tx) error {
-		cur, err := get(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if cur.Enabled {
-			_, err := tx.ExecContext(ctx, `UPDATE timezones SET enabled = 0 WHERE id = ?`, id)
-			if err != nil {
-				return fmt.Errorf("disable clock: %w", err)
-			}
-			return nil
-		}
-		enabled, err := countEnabled(ctx, tx)
-		if err != nil {
-			return err
-		}
-		if enabled >= MaxClocks {
-			return ErrTooManyClocks
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE timezones SET enabled = 1 WHERE id = ?`, id); err != nil {
-			return fmt.Errorf("enable clock: %w", err)
-		}
-		return nil
-	})
-}
-
-// Move swaps a clock's position with its neighbour in the list. The neighbour may be
-// enabled or disabled. Moving the first clock up or the last clock down does nothing.
-func Move(ctx context.Context, db *sql.DB, id int64, dir Direction) error {
-	var next string
-	switch dir {
-	case Up:
-		next = `SELECT id, sort FROM timezones WHERE sort < ? ORDER BY sort DESC LIMIT 1`
-	case Down:
-		next = `SELECT id, sort FROM timezones WHERE sort > ? ORDER BY sort ASC LIMIT 1`
-	default:
-		return fmt.Errorf("move: invalid direction %q", dir)
-	}
-
-	return withTx(ctx, db, func(tx *sql.Tx) error {
-		cur, err := get(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		var neighbourID int64
-		var neighbourSort int
-		err = tx.QueryRowContext(ctx, next, cur.Sort).Scan(&neighbourID, &neighbourSort)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil // already first (up) or last (down)
-		}
-		if err != nil {
-			return fmt.Errorf("find neighbour: %w", err)
-		}
-
-		// sort is unique, so the clock is first moved to a value no clock has. The swap follows.
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE timezones SET sort = (SELECT MAX(sort) FROM timezones) + 1 WHERE id = ?`, id); err != nil {
-			return fmt.Errorf("move clock: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE timezones SET sort = ? WHERE id = ?`, cur.Sort, neighbourID); err != nil {
-			return fmt.Errorf("move clock: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE timezones SET sort = ? WHERE id = ?`, neighbourSort, id); err != nil {
-			return fmt.Errorf("move clock: %w", err)
-		}
-		return nil
-	})
 }
 
 // Delete removes a clock. It returns ErrNotFound if no clock has the ID.

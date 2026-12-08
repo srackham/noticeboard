@@ -362,10 +362,6 @@ table.zones td {
   border-bottom: 1px solid #e3e3e3;
 }
 
-table.zones tr.disabled td {
-  color: #888;
-}
-
 /* A column heading sorts the grid and looks like plain header text. */
 table.zones th a {
   color: inherit;

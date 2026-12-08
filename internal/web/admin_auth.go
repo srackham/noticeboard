@@ -90,7 +90,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleAdmin serves the dashboard: the clock list, the clock form region and the settings form.
+// handleAdmin serves the dashboard: the settings form.
 func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 	s.renderDashboard(w, r)
 }

@@ -52,7 +52,7 @@ func (t *Timezones) Fields() []Field {
 }
 
 // Defaults returns a new record's values: enabled, and sorted after the last
-// clock, as the dashboard does for a new clock.
+// clock.
 func (t *Timezones) Defaults(ctx context.Context) (Values, error) {
 	next, err := zones.NextSort(ctx, t.db)
 	if err != nil {

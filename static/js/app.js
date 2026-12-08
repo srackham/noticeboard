@@ -96,7 +96,7 @@
   }
 
   // The Cancel button in a form empties its region. data-clear-form names the
-  // region ID; without a value it means the dashboard's clock form.
+  // region ID.
   document.body.addEventListener("click", function (evt) {
     var target = evt.target;
     var back = target && target.closest && target.closest("[data-history-back]");
@@ -109,8 +109,8 @@
     }
     var trigger = target && target.closest && target.closest("[data-clear-form]");
     if (trigger) {
-      var id = trigger.getAttribute("data-clear-form") || "clock-form";
-      var region = document.getElementById(id);
+      var id = trigger.getAttribute("data-clear-form");
+      var region = id && document.getElementById(id);
       if (region) {
         region.innerHTML = "";
       }

@@ -75,7 +75,7 @@ func TestCapKeepsNewestLines(t *testing.T) {
 
 	total := MaxLines + 5
 	for i := 0; i < total; i++ {
-		if err := l.Record(when, "192.0.2.1", "POST", "/admin/zones", 200, fmt.Sprintf("line %d", i)); err != nil {
+		if err := l.Record(when, "192.0.2.1", "POST", "/admin/tables/timezones", 200, fmt.Sprintf("line %d", i)); err != nil {
 			t.Fatalf("Record %d: %v", i, err)
 		}
 	}

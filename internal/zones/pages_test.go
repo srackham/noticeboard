@@ -53,8 +53,9 @@ func TestListPage(t *testing.T) {
 	}
 
 	// Disabled clocks are counted and listed.
-	if err := Toggle(ctx, sqlDB, first.Zones[1].ID); err != nil {
-		t.Fatalf("Toggle: %v", err)
+	z := first.Zones[1]
+	if _, err := UpdateWith(ctx, sqlDB, z.ID, Values{Label: z.Label, Zone: z.Zone, Enabled: false, Sort: z.Sort}); err != nil {
+		t.Fatalf("disable a clock: %v", err)
 	}
 	p, err := ListPage(ctx, sqlDB, 1, 4, "", "", false)
 	if err != nil {
@@ -87,8 +88,8 @@ func TestListPageFollowsSortOrder(t *testing.T) {
 	if err := sqlDB.QueryRow(`SELECT id FROM timezones WHERE zone = 'UTC'`).Scan(&id); err != nil {
 		t.Fatalf("find UTC: %v", err)
 	}
-	if err := Move(ctx, sqlDB, id, Down); err != nil {
-		t.Fatalf("Move: %v", err)
+	if _, err := UpdateWith(ctx, sqlDB, id, Values{Label: "UTC", Zone: "UTC", Enabled: true, Sort: 25}); err != nil {
+		t.Fatalf("set UTC's sort: %v", err)
 	}
 	p, err := ListPage(ctx, sqlDB, 1, 2, "", "", false)
 	if err != nil {

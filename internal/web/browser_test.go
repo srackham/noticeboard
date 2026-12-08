@@ -7,12 +7,9 @@ import (
 	"net/http/httptest"
 	osexec "os/exec"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 
 	"noticeboard/internal/settings"
@@ -261,32 +258,6 @@ func TestAdminLogoutInBrowser(t *testing.T) {
 	}
 }
 
-// zoneRowExpr is a JavaScript expression that finds the clock row for a zone. The
-// rows carry no zone attribute, so the zone cell is compared.
-func zoneRowExpr(zone string) string {
-	return fmt.Sprintf(`[...document.querySelectorAll('[data-testid="zone-row"]')].find(r => r.cells[1].textContent.trim() === %q)`, zone)
-}
-
-// clickRowButton clicks the button with the given text in the row for zone.
-func clickRowButton(ctx context.Context, zone, text string) error {
-	expression := fmt.Sprintf(`(() => {
-		const row = %s;
-		if (!row) { return "no row for zone " + %q; }
-		const button = [...row.querySelectorAll("button")].find(b => b.textContent.trim() === %q);
-		if (!button) { return "no " + %q + " button in the row"; }
-		button.click();
-		return "";
-	})()`, zoneRowExpr(zone), zone, text, text)
-	msg, err := chromedp.Run(ctx, chromedp.Evaluate[string](expression))
-	if err != nil {
-		return err
-	}
-	if msg != "" {
-		return errors.New(msg)
-	}
-	return nil
-}
-
 // setField sets the value of the form field with the given id.
 func setField(ctx context.Context, id, value string) error {
 	expression := fmt.Sprintf(`(() => {
@@ -303,11 +274,6 @@ func setField(ctx context.Context, id, value string) error {
 		return errors.New(msg)
 	}
 	return nil
-}
-
-// clockRows returns the number of clock rows on the dashboard.
-func clockRows(ctx context.Context) (int, error) {
-	return chromedp.Run(ctx, chromedp.Evaluate[int](`document.querySelectorAll('[data-testid="zone-row"]').length`))
 }
 
 // statusColour returns the computed colour of the settings form's status line.
@@ -377,213 +343,6 @@ func TestAdminSettingsStatusInBrowser(t *testing.T) {
 	}
 	if !ok {
 		t.Error("field error for the title is missing")
-	}
-}
-
-// TestAdminClockAddInBrowser adds a clock through the Add clock button and the
-// form it loads, and checks the list and the form region it leaves behind.
-func TestAdminClockAddInBrowser(t *testing.T) {
-	h, sqlDB := newTestServer(t)
-	seedAdmin(t, sqlDB)
-	// The seed has nine enabled clocks; free a slot so the new one is accepted.
-	exec(t, sqlDB, `UPDATE timezones SET enabled = 0 WHERE zone = 'UTC'`)
-	ts := httptest.NewServer(h)
-	defer ts.Close()
-	ctx := browserContext(t)
-	loginInBrowser(t, ctx, ts.URL)
-
-	if err := chromedp.Do(ctx, chromedp.Click(`[data-testid="add-clock"]`)); err != nil {
-		t.Fatalf("click Add clock: %v", err)
-	}
-	if err := waitFor(ctx, `document.querySelector('#clock-form #zone-form') !== null`); err != nil {
-		t.Fatalf("the new-clock form did not load: %v", err)
-	}
-	if err := setField(ctx, "label", "Japan"); err != nil {
-		t.Fatalf("set the label: %v", err)
-	}
-	if err := setField(ctx, "zone", "Asia/Tokyo"); err != nil {
-		t.Fatalf("set the zone: %v", err)
-	}
-	if err := chromedp.Do(ctx, chromedp.Click(`#zone-form button[type="submit"]`)); err != nil {
-		t.Fatalf("save the new clock: %v", err)
-	}
-
-	if err := waitFor(ctx, `document.querySelectorAll('[data-testid="zone-row"]').length === 10 &&
-		document.querySelector('[data-testid="enabled-count"]').textContent.trim() === "9 of 9 clocks enabled."`); err != nil {
-		t.Fatalf("the new clock did not appear: %v", err)
-	}
-	if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
-		`document.getElementById("clock-form").children.length === 0`)); err != nil || !ok {
-		t.Errorf("the form region was not emptied (%v)", err)
-	}
-	var label string
-	if err := sqlDB.QueryRow(`SELECT label FROM timezones WHERE zone = 'Asia/Tokyo'`).Scan(&label); err != nil {
-		t.Fatalf("read the new clock: %v", err)
-	}
-	if label != "Japan" {
-		t.Errorf("stored label = %q, want %q", label, "Japan")
-	}
-}
-
-// TestAdminClockEditInBrowser edits a clock through the row's Edit button and
-// checks that the list refreshes in place.
-func TestAdminClockEditInBrowser(t *testing.T) {
-	h, sqlDB := newTestServer(t)
-	seedAdmin(t, sqlDB)
-	ts := httptest.NewServer(h)
-	defer ts.Close()
-	ctx := browserContext(t)
-	loginInBrowser(t, ctx, ts.URL)
-
-	if err := clickRowButton(ctx, "Asia/Kolkata", "Edit"); err != nil {
-		t.Fatalf("click Edit: %v", err)
-	}
-	if err := waitFor(ctx, `document.querySelector('#clock-form #zone-form') !== null &&
-		document.querySelector('#zone-form h3').textContent.trim() === "Edit clock"`); err != nil {
-		t.Fatalf("the edit form did not load: %v", err)
-	}
-	if err := setField(ctx, "label", "India Standard"); err != nil {
-		t.Fatalf("set the label: %v", err)
-	}
-	if err := chromedp.Do(ctx, chromedp.Click(`#zone-form button[type="submit"]`)); err != nil {
-		t.Fatalf("save the clock: %v", err)
-	}
-
-	if err := waitFor(ctx, fmt.Sprintf(`%s.cells[0].textContent.trim() === %q`, zoneRowExpr("Asia/Kolkata"), "India Standard")); err != nil {
-		t.Fatalf("the edited label did not appear: %v", err)
-	}
-	var label string
-	if err := sqlDB.QueryRow(`SELECT label FROM timezones WHERE zone = 'Asia/Kolkata'`).Scan(&label); err != nil {
-		t.Fatalf("read the clock: %v", err)
-	}
-	if label != "India Standard" {
-		t.Errorf("stored label = %q, want %q", label, "India Standard")
-	}
-}
-
-// TestAdminClockToggleInBrowser disables and re-enables a clock, checking the row
-// class, the status cell and the enabled count each time.
-func TestAdminClockToggleInBrowser(t *testing.T) {
-	h, sqlDB := newTestServer(t)
-	seedAdmin(t, sqlDB)
-	ts := httptest.NewServer(h)
-	defer ts.Close()
-	ctx := browserContext(t)
-	loginInBrowser(t, ctx, ts.URL)
-
-	if err := clickRowButton(ctx, "Asia/Kolkata", "Disable"); err != nil {
-		t.Fatalf("click Disable: %v", err)
-	}
-	if err := waitFor(ctx, fmt.Sprintf(`%s.classList.contains("disabled") &&
-		%s.cells[2].textContent.trim() === "Disabled" &&
-		document.querySelector('[data-testid="enabled-count"]').textContent.trim() === "8 of 9 clocks enabled."`,
-		zoneRowExpr("Asia/Kolkata"), zoneRowExpr("Asia/Kolkata"))); err != nil {
-		t.Fatalf("the clock was not disabled: %v", err)
-	}
-	var enabled int
-	if err := sqlDB.QueryRow(`SELECT enabled FROM timezones WHERE zone = 'Asia/Kolkata'`).Scan(&enabled); err != nil {
-		t.Fatalf("read the clock: %v", err)
-	}
-	if enabled != 0 {
-		t.Errorf("stored enabled = %d, want 0", enabled)
-	}
-
-	if err := clickRowButton(ctx, "Asia/Kolkata", "Enable"); err != nil {
-		t.Fatalf("click Enable: %v", err)
-	}
-	if err := waitFor(ctx, fmt.Sprintf(`!%s.classList.contains("disabled") &&
-		document.querySelector('[data-testid="enabled-count"]').textContent.trim() === "9 of 9 clocks enabled."`,
-		zoneRowExpr("Asia/Kolkata"))); err != nil {
-		t.Fatalf("the clock was not enabled again: %v", err)
-	}
-}
-
-// TestAdminClockMoveInBrowser moves a clock up and back down, checking the list
-// order and the disabled state at the ends of the list.
-func TestAdminClockMoveInBrowser(t *testing.T) {
-	h, sqlDB := newTestServer(t)
-	seedAdmin(t, sqlDB)
-	ts := httptest.NewServer(h)
-	defer ts.Close()
-	ctx := browserContext(t)
-	loginInBrowser(t, ctx, ts.URL)
-
-	if err := clickRowButton(ctx, "Pacific/Auckland", "Up"); err != nil {
-		t.Fatalf("click Up: %v", err)
-	}
-	if err := waitFor(ctx, `document.querySelectorAll('[data-testid="zone-row"]')[0].cells[1].textContent.trim() === "Pacific/Auckland"`); err != nil {
-		t.Fatalf("the clock did not move up: %v", err)
-	}
-	if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`[...document.querySelectorAll('[data-testid="zone-row"]')[0].querySelectorAll("button")]
-		.find(b => b.textContent.trim() === "Up").disabled`)); err != nil || !ok {
-		t.Errorf("Up at the top of the list is not disabled (%v)", err)
-	}
-
-	if err := clickRowButton(ctx, "Pacific/Auckland", "Down"); err != nil {
-		t.Fatalf("click Down: %v", err)
-	}
-	if err := waitFor(ctx, `document.querySelectorAll('[data-testid="zone-row"]')[0].cells[1].textContent.trim() === "UTC"`); err != nil {
-		t.Fatalf("the clock did not move down again: %v", err)
-	}
-}
-
-// TestAdminClockDeleteInBrowser answers the Delete button's hx-confirm dialog
-// both ways: dismissing keeps the clock, accepting deletes it.
-func TestAdminClockDeleteInBrowser(t *testing.T) {
-	h, sqlDB := newTestServer(t)
-	seedAdmin(t, sqlDB)
-	ts := httptest.NewServer(h)
-	defer ts.Close()
-	ctx := browserContext(t)
-	loginInBrowser(t, ctx, ts.URL)
-
-	// The dialog blocks the page, so it must be answered from a second goroutine.
-	// Events subscribes as it is called, before the click, so no event is lost.
-	var (
-		mu       sync.Mutex
-		messages []string
-		accept   atomic.Bool
-	)
-	dialogs := chromedp.Events(ctx, page.JavascriptDialogOpening)
-	go func() {
-		for ev, err := range dialogs {
-			if err != nil {
-				return
-			}
-			mu.Lock()
-			messages = append(messages, ev.Message)
-			want := accept.Load()
-			mu.Unlock()
-			_, _ = chromedp.Call(ctx, page.HandleJavaScriptDialog,
-				page.HandleJavaScriptDialogParams{Accept: want})
-		}
-	}()
-
-	if err := clickRowButton(ctx, "Europe/Kyiv", "Delete"); err != nil {
-		t.Fatalf("click Delete: %v", err)
-	}
-	mu.Lock()
-	got := append([]string(nil), messages...)
-	mu.Unlock()
-	if len(got) != 1 || got[0] != "Delete Ukraine?" {
-		t.Fatalf("dialog messages = %q, want [\"Delete Ukraine?\"]", got)
-	}
-	if n, err := clockRows(ctx); err != nil || n != 9 {
-		t.Errorf("rows after dismissing = %d (%v), want 9", n, err)
-	}
-	if n := countRows(t, sqlDB, "timezones"); n != 9 {
-		t.Errorf("timezones rows after dismissing = %d, want 9", n)
-	}
-
-	accept.Store(true)
-	if err := clickRowButton(ctx, "Europe/Kyiv", "Delete"); err != nil {
-		t.Fatalf("click Delete again: %v", err)
-	}
-	if err := waitFor(ctx, `document.querySelectorAll('[data-testid="zone-row"]').length === 8`); err != nil {
-		t.Fatalf("the clock was not deleted: %v", err)
-	}
-	if n := countRows(t, sqlDB, "timezones"); n != 8 {
-		t.Errorf("timezones rows = %d, want 8", n)
 	}
 }
 

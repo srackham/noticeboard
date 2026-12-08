@@ -99,201 +99,56 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-func TestListReturnsSeedClocksInOrder(t *testing.T) {
+func TestListEnabledReturnsTheSeedClocksInOrder(t *testing.T) {
 	ctx := context.Background()
 	sqlDB := openTestDB(t)
 
-	all, err := List(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("List: %v", err)
-	}
-	want := []string{"UTC", "New Zealand", "India", "Melbourne/Sydney", "China", "Canada", "Philippines", "Russia", "Ukraine"}
-	if got := labelsOf(all); strings.Join(got, "|") != strings.Join(want, "|") {
-		t.Errorf("List labels = %v, want %v", got, want)
-	}
 	enabled, err := ListEnabled(ctx, sqlDB)
-	if err != nil || len(enabled) != 9 {
-		t.Errorf("ListEnabled = %d clocks (%v), want 9", len(enabled), err)
-	}
-}
-
-func TestCreateAddsClockAtEndWhenRoomAvailable(t *testing.T) {
-	ctx := context.Background()
-	sqlDB := openTestDB(t)
-	if err := Toggle(ctx, sqlDB, idOf(t, sqlDB, "Europe/Kyiv")); err != nil {
-		t.Fatalf("disable: %v", err)
-	}
-
-	z, err := Create(ctx, sqlDB, "  Harbour ", " Asia/Tokyo ")
 	if err != nil {
-		t.Fatalf("Create: %v", err)
+		t.Fatalf("ListEnabled: %v", err)
 	}
-	if z.Label != "Harbour" || z.Zone != "Asia/Tokyo" || !z.Enabled || z.Sort != 91 {
-		t.Errorf("Create = %+v, want trimmed, enabled, sort 91", z)
+	var labels []string
+	for _, z := range enabled {
+		labels = append(labels, z.Label)
 	}
-}
-
-func TestCreateRefusedWhenNineEnabled(t *testing.T) {
-	ctx := context.Background()
-	sqlDB := openTestDB(t)
-
-	_, err := Create(ctx, sqlDB, "Harbour", "Asia/Tokyo")
-	if !errors.Is(err, ErrTooManyClocks) {
-		t.Errorf("Create with nine enabled: error = %v, want ErrTooManyClocks", err)
-	}
-	all, _ := List(ctx, sqlDB)
-	if len(all) != 9 {
-		t.Errorf("clocks = %d after refused create, want 9", len(all))
+	want := "UTC|New Zealand|India|Melbourne/Sydney|China|Canada|Philippines|Russia|Ukraine"
+	if got := strings.Join(labels, "|"); got != want {
+		t.Errorf("ListEnabled labels = %v, want %v", got, want)
 	}
 }
 
-func TestCreateRejectsDuplicates(t *testing.T) {
+func TestCreateWithRejectsDuplicates(t *testing.T) {
 	ctx := context.Background()
 	sqlDB := openTestDB(t)
-	if err := Toggle(ctx, sqlDB, idOf(t, sqlDB, "Europe/Kyiv")); err != nil {
-		t.Fatalf("disable: %v", err)
-	}
 
-	_, err := Create(ctx, sqlDB, "UTC", "Asia/Tokyo")
+	_, err := CreateWith(ctx, sqlDB, Values{Label: "UTC", Zone: "Asia/Tokyo", Enabled: false, Sort: 42})
 	if fields := errorFields(t, err); len(fields) != 1 || fields[0] != FieldLabel {
 		t.Errorf("duplicate label: fields = %v, want [label]", fields)
 	}
 
-	_, err = Create(ctx, sqlDB, "Tokyo", "Asia/Kolkata")
+	_, err = CreateWith(ctx, sqlDB, Values{Label: "Tokyo", Zone: "Asia/Kolkata", Enabled: false, Sort: 42})
 	if fields := errorFields(t, err); len(fields) != 1 || fields[0] != FieldZone {
 		t.Errorf("duplicate zone: fields = %v, want [zone]", fields)
 	}
 }
 
-func TestToggleDisablesAlwaysAndEnablesWhenRoom(t *testing.T) {
+func TestUpdateWithRejectsDuplicates(t *testing.T) {
 	ctx := context.Background()
 	sqlDB := openTestDB(t)
 	id := idOf(t, sqlDB, "Asia/Kolkata")
 
-	if err := Toggle(ctx, sqlDB, id); err != nil {
-		t.Fatalf("disable with nine enabled: %v", err)
-	}
-	if err := Toggle(ctx, sqlDB, id); err != nil {
-		t.Fatalf("enable with eight enabled: %v", err)
-	}
-}
-
-func TestToggleEnableRefusedWhenNineEnabled(t *testing.T) {
-	ctx := context.Background()
-	sqlDB := openTestDB(t)
-	india := idOf(t, sqlDB, "Asia/Kolkata")
-	if err := Toggle(ctx, sqlDB, india); err != nil {
-		t.Fatalf("disable: %v", err)
-	}
-	if _, err := Create(ctx, sqlDB, "Harbour", "Asia/Tokyo"); err != nil {
-		t.Fatalf("Create: %v", err)
-	}
-
-	if err := Toggle(ctx, sqlDB, india); !errors.Is(err, ErrTooManyClocks) {
-		t.Errorf("enable at nine: error = %v, want ErrTooManyClocks", err)
-	}
-	var enabled int
-	sqlDB.QueryRow(`SELECT enabled FROM timezones WHERE id = ?`, india).Scan(&enabled)
-	if enabled != 0 {
-		t.Error("refused enable changed the clock")
-	}
-}
-
-func TestMoveSwapsWithAdjacentClock(t *testing.T) {
-	ctx := context.Background()
-	sqlDB := openTestDB(t)
-	india := idOf(t, sqlDB, "Asia/Kolkata")
-
-	if err := Move(ctx, sqlDB, india, Up); err != nil {
-		t.Fatalf("Move up: %v", err)
-	}
-	all, _ := List(ctx, sqlDB)
-	if got := labelsOf(all)[:3]; strings.Join(got, "|") != "UTC|India|New Zealand" {
-		t.Errorf("order after moving India up = %v", got)
-	}
-
-	if err := Move(ctx, sqlDB, india, Down); err != nil {
-		t.Fatalf("Move down: %v", err)
-	}
-	all, _ = List(ctx, sqlDB)
-	if got := labelsOf(all)[:3]; strings.Join(got, "|") != "UTC|New Zealand|India" {
-		t.Errorf("order after moving India down = %v", got)
-	}
-}
-
-func TestMoveAtEndsIsNoOp(t *testing.T) {
-	ctx := context.Background()
-	sqlDB := openTestDB(t)
-	before, _ := List(ctx, sqlDB)
-
-	if err := Move(ctx, sqlDB, idOf(t, sqlDB, "UTC"), Up); err != nil {
-		t.Fatalf("Move first clock up: %v", err)
-	}
-	if err := Move(ctx, sqlDB, idOf(t, sqlDB, "Europe/Kyiv"), Down); err != nil {
-		t.Fatalf("Move last clock down: %v", err)
-	}
-	after, _ := List(ctx, sqlDB)
-	for i := range before {
-		if before[i] != after[i] {
-			t.Errorf("clock %d changed: %+v -> %+v", i, before[i], after[i])
-		}
-	}
-}
-
-func TestMoveNeighbourCanBeDisabled(t *testing.T) {
-	ctx := context.Background()
-	sqlDB := openTestDB(t)
-	nz := idOf(t, sqlDB, "Pacific/Auckland")
-	if err := Toggle(ctx, sqlDB, nz); err != nil {
-		t.Fatalf("disable: %v", err)
-	}
-
-	if err := Move(ctx, sqlDB, idOf(t, sqlDB, "UTC"), Down); err != nil {
-		t.Fatalf("Move: %v", err)
-	}
-	all, _ := List(ctx, sqlDB)
-	if got := labelsOf(all)[:2]; strings.Join(got, "|") != "New Zealand|UTC" {
-		t.Errorf("order = %v, want the disabled clock swapped with UTC", got)
-	}
-}
-
-func TestMoveUnknownClock(t *testing.T) {
-	if err := Move(context.Background(), openTestDB(t), 999, Up); !errors.Is(err, ErrNotFound) {
-		t.Errorf("error = %v, want ErrNotFound", err)
-	}
-}
-
-func TestUpdateChangesLabelAndZoneOnly(t *testing.T) {
-	ctx := context.Background()
-	sqlDB := openTestDB(t)
-	id := idOf(t, sqlDB, "Asia/Kolkata")
-	before, _ := Get(ctx, sqlDB, id)
-
-	z, err := Update(ctx, sqlDB, id, "  Mumbai ", "Asia/Kolkata")
-	if err != nil {
-		t.Fatalf("Update keeping its own zone: %v", err)
-	}
-	if z.Label != "Mumbai" || z.Enabled != before.Enabled || z.Sort != before.Sort {
-		t.Errorf("Update = %+v, want label changed and enabled/sort kept (was %+v)", z, before)
-	}
-}
-
-func TestUpdateRejectsDuplicateOfAnotherClock(t *testing.T) {
-	ctx := context.Background()
-	sqlDB := openTestDB(t)
-
-	_, err := Update(ctx, sqlDB, idOf(t, sqlDB, "Asia/Kolkata"), "UTC", "Asia/Kolkata")
+	_, err := UpdateWith(ctx, sqlDB, id, Values{Label: "UTC", Zone: "Asia/Kolkata", Enabled: true, Sort: 30})
 	if fields := errorFields(t, err); len(fields) != 1 || fields[0] != FieldLabel {
 		t.Errorf("fields = %v, want [label]", fields)
 	}
-	_, err = Update(ctx, sqlDB, idOf(t, sqlDB, "Asia/Kolkata"), "India", "UTC")
+	_, err = UpdateWith(ctx, sqlDB, id, Values{Label: "India", Zone: "UTC", Enabled: true, Sort: 30})
 	if fields := errorFields(t, err); len(fields) != 1 || fields[0] != FieldZone {
 		t.Errorf("fields = %v, want [zone]", fields)
 	}
 }
 
-func TestUpdateUnknownClock(t *testing.T) {
-	_, err := Update(context.Background(), openTestDB(t), 999, "x", "UTC")
+func TestUpdateWithUnknownClock(t *testing.T) {
+	_, err := UpdateWith(context.Background(), openTestDB(t), 999, Values{Label: "x", Zone: "UTC", Enabled: true, Sort: 1})
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("error = %v, want ErrNotFound", err)
 	}
@@ -307,8 +162,8 @@ func TestDelete(t *testing.T) {
 	if err := Delete(ctx, sqlDB, id); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	if all, _ := List(ctx, sqlDB); len(all) != 8 {
-		t.Errorf("clocks after delete = %d, want 8", len(all))
+	if enabled, _ := ListEnabled(ctx, sqlDB); len(enabled) != 8 {
+		t.Errorf("enabled clocks after delete = %d, want 8", len(enabled))
 	}
 	if err := Delete(ctx, sqlDB, id); !errors.Is(err, ErrNotFound) {
 		t.Errorf("second Delete: error = %v, want ErrNotFound", err)
@@ -363,7 +218,8 @@ func TestUpdateWithExplicitValues(t *testing.T) {
 	id := idOf(t, sqlDB, "Asia/Kolkata")
 
 	// Free a place, then change every value.
-	if err := Toggle(ctx, sqlDB, idOf(t, sqlDB, "Europe/Moscow")); err != nil {
+	moscow := idOf(t, sqlDB, "Europe/Moscow")
+	if _, err := UpdateWith(ctx, sqlDB, moscow, Values{Label: "Russia", Zone: "Europe/Moscow", Enabled: false, Sort: 80}); err != nil {
 		t.Fatalf("disable Moscow: %v", err)
 	}
 	z, err := UpdateWith(ctx, sqlDB, id, Values{Label: "Delhi", Zone: "Asia/Kolkata", Enabled: true, Sort: 77})
