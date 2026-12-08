@@ -182,7 +182,7 @@ func TestLoginSucceeds(t *testing.T) {
 	}
 
 	dash := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin", nil), c))
-	if dash.Code != http.StatusOK || !strings.Contains(dash.Body.String(), "Administration") {
+	if dash.Code != http.StatusOK || !strings.Contains(dash.Body.String(), "<h1>Settings</h1>") {
 		t.Errorf("dashboard with session: status %d", dash.Code)
 	}
 }

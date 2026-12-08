@@ -319,7 +319,7 @@ body.admin.with-sidebar .admin-main {
 }
 
 .panel {
-  margin-top: 1rem;
+  margin-top: 0;
   padding: 1rem;
   background: #fff;
   border: 1px solid #ddd;
@@ -332,11 +332,6 @@ body.admin.with-sidebar .admin-main {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-}
-
-.panel h2 {
-  margin: 0;
-  font-size: 1.2rem;
 }
 
 .count {
