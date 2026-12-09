@@ -188,10 +188,10 @@ func TestTableExportErrors(t *testing.T) {
 		}
 	}
 
-	// The export route needs a session like the rest of the admin pages.
+	// The export route is public like the table page.
 	rec := serve(h, httptest.NewRequest(http.MethodGet, clocksPath+"/export?format=csv", nil))
-	if rec.Code != http.StatusSeeOther {
-		t.Errorf("without session: status = %d, want 303", rec.Code)
+	if rec.Code != http.StatusOK {
+		t.Errorf("without session: status = %d, want 200", rec.Code)
 	}
 }
 

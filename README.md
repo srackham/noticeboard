@@ -6,7 +6,7 @@ A Web application written in Go + HTMX + SQLite to mimic the functionality of th
 
 - A public clocks page showing up to nine world clocks in a 3×3 grid, in 24-hour `HH:MM` time. The UTC clock is red and the other clocks are green. The colours can be changed.
 - Live updates: the clocks page refreshes itself at a configurable interval, and shows a STALE indicator if an update fails.
-- An administration settings page, protected by login, for the title, colours, refresh interval, exchange rate settings, ship schedule, local time zone of stored timestamps, table page size and login timeout.
+- An administration settings page, open to everyone to view, for the title, colours, refresh interval, exchange rate settings, ship schedule, local time zone of stored timestamps, table page size and login timeout. Administrator login is required to change any settings.
 - A public exchange rates page showing the base-currency value of each configured currency, with rates from Open Exchange Rates.
 - Scheduled exchange rate updates, plus an Update Now button on the administration settings page.
 - A ship schedule downloaded from the Port of Tauranga shipping CSV feed, updated at scheduled times or with an Update Now button, and cached in the `ships` table.
@@ -188,4 +188,4 @@ Run `mise tasks` to list them.
 
 ## Security
 
-The server uses plain HTTP only. It has no TLS and no login throttling. Admin sessions do not survive a restart: starting the server logs out any administrator who was signed in, so they must log in again. The admin pages also sign out a browser after a period without user activity (15 minutes by default, set by the Login timeout setting). Run it on a trusted network, such as a VPN, and keep the listen address off public interfaces.
+The server uses plain HTTP only. It has no TLS and no login throttling. The settings and table pages are open to everyone to view, but changing data requires administrator login. Admin sessions do not survive a restart: starting the server logs out any administrator who was signed in, so they must log in again. While signed in, the admin pages also sign out a browser after a period without user activity (15 minutes by default, set by the Login timeout setting). Run it on a trusted network, such as a VPN, and keep the listen address off public interfaces.

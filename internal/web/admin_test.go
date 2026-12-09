@@ -284,21 +284,23 @@ func TestLoginRejectsOversizedBody(t *testing.T) {
 	}
 }
 
-func TestSettingsPageNeedsSession(t *testing.T) {
+func TestSettingsPageIsPublic(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
 
 	rec := serve(h, httptest.NewRequest(http.MethodGet, "/admin", nil))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/login" {
-		t.Errorf("no session: status %d, Location %q; want 303 to /admin/login", rec.Code, rec.Header().Get("Location"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("no session: status %d, want 200", rec.Code)
 	}
-
-	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
-	req.Header.Set("HX-Request", "true")
-	rec = serve(h, req)
-	if rec.Code != http.StatusUnauthorized || rec.Header().Get("HX-Redirect") != "/admin/login" {
-		t.Errorf("HTMX without session: status %d, HX-Redirect %q; want 401 and /admin/login",
-			rec.Code, rec.Header().Get("HX-Redirect"))
+	body := rec.Body.String()
+	if !strings.Contains(body, `data-testid="login"`) {
+		t.Error("settings page should offer a Log in link when not logged in")
+	}
+	if strings.Contains(body, `data-testid="logout"`) {
+		t.Error("settings page should not offer Log out when not logged in")
+	}
+	if strings.Contains(body, "data-idle-timeout") {
+		t.Error("settings page should not set an idle timeout when not logged in")
 	}
 }
 
@@ -336,8 +338,17 @@ func TestLogoutEndsSession(t *testing.T) {
 	if n := countRows(t, sqlDB, "sessions"); n != 0 {
 		t.Errorf("sessions after logout = %d, want 0", n)
 	}
-	if rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin", nil), c)); rec.Code != http.StatusSeeOther {
-		t.Errorf("old cookie after logout: status %d, want 303", rec.Code)
+	// The settings page is public, but the old cookie no longer signs in:
+	// it shows the Log in link and its changes are refused.
+	rec = serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin", nil), c))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `data-testid="login"`) {
+		t.Errorf("old cookie after logout: status %d, want the public page with Log in", rec.Code)
+	}
+	req = withCookie(httptest.NewRequest(http.MethodPost, "/admin/settings", strings.NewReader(validSettingsForm().Encode())), c)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("HX-Request", "true")
+	if rec := serve(h, req); rec.Code != http.StatusUnauthorized {
+		t.Errorf("old cookie after logout: save status %d, want 401", rec.Code)
 	}
 }
 

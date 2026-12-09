@@ -13,7 +13,8 @@ import (
 // settingsPageView is the data for the settings page: the settings form.
 type settingsPageView struct {
 	Settings    settingsFormView
-	IdleTimeout int // seconds without user activity before the admin pages sign out
+	Sidebar     sidebarView
+	IdleTimeout int // seconds without user activity; 0 when not logged in
 }
 
 // settingsFormView is the data for the settings form. The values are kept as
@@ -82,16 +83,25 @@ func inputFrom(st settings.Settings) settings.Input {
 	}
 }
 
-// renderSettingsPage serves the settings page with the settings form.
+// renderSettingsPage serves the settings page with the settings form. The page
+// is public; changing the settings needs a session.
 func (s *Server) renderSettingsPage(w http.ResponseWriter, r *http.Request) {
 	st, err := settings.Get(r.Context(), s.db)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
+	loggedIn, err := s.hasSession(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	view := settingsPageView{
-		Settings:    newSettingsView(inputFrom(st), nil, st.RatesKey != ""),
-		IdleTimeout: st.LoginTimeoutSeconds(),
+		Settings: newSettingsView(inputFrom(st), nil, st.RatesKey != ""),
+		Sidebar:  sidebarView{Active: "administration", LoggedIn: loggedIn},
+	}
+	if loggedIn {
+		view.IdleTimeout = st.LoginTimeoutSeconds()
 	}
 	s.execute(w, r, "settings-page", view, http.StatusOK)
 }

@@ -246,12 +246,15 @@ func TestAdminLogoutInBrowser(t *testing.T) {
 		t.Fatalf("login page did not load after logging out: %v", err)
 	}
 
-	// The session is gone: a fresh request for the settings page goes to the login page.
+	// The session is gone: a fresh request for the settings page is the public
+	// page, which offers Log in instead of Log out.
 	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/admin")); err != nil {
 		t.Fatalf("navigate to the settings page: %v", err)
 	}
-	if err := waitFor(ctx, `location.pathname === "/admin/login"`); err != nil {
-		t.Fatalf("settings page was reachable after logging out: %v", err)
+	if err := waitFor(ctx, `location.pathname === "/admin" &&
+		document.querySelector('[data-testid="login"]') !== null &&
+		document.querySelector('[data-testid="logout"]') === null`); err != nil {
+		t.Fatalf("settings page should be public after logging out: %v", err)
 	}
 	if n := countRows(t, sqlDB, "sessions"); n != 0 {
 		t.Errorf("sessions rows = %d, want 0", n)

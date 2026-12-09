@@ -27,7 +27,8 @@ type tablePageView struct {
 	Slug        string
 	Title       string
 	Grid        tableView
-	IdleTimeout int // seconds without user activity before the admin pages sign out
+	Sidebar     sidebarView
+	IdleTimeout int // seconds without user activity; 0 when not logged in
 }
 
 // tableView is the data for the grid region and its out-of-band refresh.
@@ -358,11 +359,19 @@ func (s *Server) handleTablePage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	loggedIn, err := s.hasSession(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	view := tablePageView{
-		Slug:        t.Slug(),
-		Title:       t.Title(),
-		Grid:        grid,
-		IdleTimeout: st.LoginTimeoutSeconds(),
+		Slug:    t.Slug(),
+		Title:   t.Title(),
+		Grid:    grid,
+		Sidebar: sidebarView{Active: t.Slug(), LoggedIn: loggedIn},
+	}
+	if loggedIn {
+		view.IdleTimeout = st.LoginTimeoutSeconds()
 	}
 	s.execute(w, r, "table-page", view, http.StatusOK)
 }

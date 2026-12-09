@@ -20,6 +20,13 @@ type loginView struct {
 	NoAdmin  bool // no administrator exists yet, so show the command-line hint
 }
 
+// sidebarView is the data for the admin menu. LoggedIn chooses between a Log
+// out button and a Log in link.
+type sidebarView struct {
+	Active   string
+	LoggedIn bool
+}
+
 // handleLoginPage serves the login form. A user who is already logged in is sent to the settings page.
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	ok, err := s.hasSession(r)

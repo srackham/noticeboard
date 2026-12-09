@@ -512,25 +512,65 @@ func TestTableUnknownSlug(t *testing.T) {
 	}
 }
 
-func TestTableNeedsSessionAndHTMX(t *testing.T) {
+func TestTablePageIsPublic(t *testing.T) {
+	t.Parallel()
+	h, _ := newTestServer(t)
+
+	for _, path := range []string{clocksPath, clocksPath + "/export?format=csv"} {
+		rec := serve(h, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("GET %s without session: status = %d, want 200", path, rec.Code)
+		}
+	}
+	body := serve(h, httptest.NewRequest(http.MethodGet, clocksPath, nil)).Body.String()
+	if !strings.Contains(body, `data-testid="login"`) {
+		t.Error("table page should offer a Log in link when not logged in")
+	}
+	if strings.Contains(body, `data-testid="logout"`) {
+		t.Error("table page should not offer Log out when not logged in")
+	}
+	if strings.Contains(body, "data-idle-timeout") {
+		t.Error("table page should not set an idle timeout when not logged in")
+	}
+}
+
+func TestTableFormsNeedSession(t *testing.T) {
+	t.Parallel()
+	h, _ := newTestServer(t)
+
+	for _, path := range []string{clocksPath + "/new", clocksPath + "/1/edit"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("HX-Request", "true")
+		rec := serve(h, req)
+		if rec.Code != http.StatusUnauthorized || rec.Header().Get("HX-Redirect") != "/admin/login" {
+			t.Errorf("GET %s without session: status = %d, HX-Redirect = %q; want 401 and /admin/login",
+				path, rec.Code, rec.Header().Get("HX-Redirect"))
+		}
+	}
+}
+
+func TestTableChangesNeedSessionAndHTMX(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	req := httptest.NewRequest(http.MethodGet, clocksPath, nil)
-	req.Header.Set("HX-Request", "true")
-	if rec := serve(h, req); rec.Code != http.StatusUnauthorized {
-		t.Errorf("GET without session: status = %d, want 401", rec.Code)
-	}
-	if rec := serve(h, httptest.NewRequest(http.MethodGet, clocksPath, nil)); rec.Code != http.StatusSeeOther {
-		t.Errorf("plain GET without session: status = %d, want 303", rec.Code)
+	form := url.Values{"label": {"X"}, "timezone": {"UTC"}, "enabled": {"1"}, "sort": {"99"}}
+	for _, req := range []*http.Request{
+		httptest.NewRequest(http.MethodPost, clocksPath, strings.NewReader(form.Encode())),
+		httptest.NewRequest(http.MethodDelete, clocksPath+"/1", nil),
+		httptest.NewRequest(http.MethodPost, clocksPath+"/1", strings.NewReader(form.Encode())),
+	} {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("HX-Request", "true")
+		if rec := serve(h, req); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s %s without session: status = %d, want 401", req.Method, req.URL.Path, rec.Code)
+		}
 	}
 
 	c := sessionCookie(login(h, adminUsername, adminPassword))
 	if c == nil {
 		t.Fatal("login did not set a cookie")
 	}
-	form := url.Values{"label": {"X"}, "timezone": {"UTC"}, "enabled": {"1"}, "sort": {"99"}}
 	for _, req := range []*http.Request{
 		withCookie(httptest.NewRequest(http.MethodPost, clocksPath, strings.NewReader(form.Encode())), c),
 		withCookie(httptest.NewRequest(http.MethodDelete, clocksPath+"/1", nil), c),

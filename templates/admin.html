@@ -43,8 +43,8 @@
   <script src="/static/js/app.js" defer></script>
 </head>
 {{/* Idle log-out; the timeout is the settings form's Login timeout (app.js). */}}
-<body class="admin with-sidebar" data-idle-timeout="{{.IdleTimeout}}">
-  {{template "admin-sidebar" "administration"}}
+<body class="admin with-sidebar"{{if .IdleTimeout}} data-idle-timeout="{{.IdleTimeout}}"{{end}}>
+  {{template "admin-sidebar" .Sidebar}}
   <main class="admin-main wide">
     <header class="admin-bar">
       <h1>Settings</h1>

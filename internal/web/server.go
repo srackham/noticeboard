@@ -72,21 +72,23 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(s.static)))
 
-	// Administration. The login page and its POST are public. Logout and the
-	// settings page need a session. Every other /admin path needs one too.
+	// Administration. The login page and its POST are public. The settings page
+	// and the table pages are public to view; the forms that change data need a
+	// session.
 	mux.Handle("GET /admin/login", http.HandlerFunc(s.handleLoginPage))
 	mux.Handle("POST /admin/login", requireHTMX(http.HandlerFunc(s.handleLogin)))
 	mux.Handle("POST /admin/logout", s.requireSession(requireHTMX(http.HandlerFunc(s.handleLogout))))
-	mux.Handle("GET /admin", s.requireSession(http.HandlerFunc(s.handleSettingsPage)))
+	mux.Handle("GET /admin", http.HandlerFunc(s.handleSettingsPage))
 
-	// Clock display settings.
+	// Clock display settings. Saving them, including Update Now, needs a session.
 	mux.Handle("POST /admin/settings", s.requireSession(requireHTMX(http.HandlerFunc(s.handleSettings))))
 
 	// Table pages. They are generic: {table} is a registered slug, and an
-	// unknown one gives 404. Every change needs a session and HX-Request.
-	// The grid shows the table's columns; the form edits all but the ID.
-	mux.Handle("GET /admin/tables/{table}", s.requireSession(http.HandlerFunc(s.handleTablePage)))
-	mux.Handle("GET /admin/tables/{table}/export", s.requireSession(http.HandlerFunc(s.handleTableExport)))
+	// unknown one gives 404. The grid and the export are public; the record
+	// forms and every change need a session. The grid shows the table's columns;
+	// the form edits all but the ID.
+	mux.Handle("GET /admin/tables/{table}", http.HandlerFunc(s.handleTablePage))
+	mux.Handle("GET /admin/tables/{table}/export", http.HandlerFunc(s.handleTableExport))
 	mux.Handle("GET /admin/tables/{table}/new", s.requireSession(http.HandlerFunc(s.handleTableNew)))
 	mux.Handle("POST /admin/tables/{table}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableCreate))))
 	mux.Handle("GET /admin/tables/{table}/{id}/edit", s.requireSession(http.HandlerFunc(s.handleTableEdit)))
