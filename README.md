@@ -10,17 +10,21 @@ A Web application written in Go + HTMX + SQLite to mimic the functionality of th
 - A public exchange rates page showing the base-currency value of each configured currency, with rates from Open Exchange Rates.
 - Scheduled exchange rate updates, plus an Update Now button on the administration settings page.
 - A ship schedule downloaded from the Port of Tauranga shipping CSV feed, updated at scheduled times or with an Update Now button, and cached in the `ships` table.
-- A paginated, searchable administration table for the `clocks` records, with Edit, Delete, and CSV/JSON export. The clocks are added, edited, enabled or disabled, reordered and deleted here.
-- A paginated, searchable administration table for the cached `xrates` records, with Edit, Delete, and CSV/JSON export.
-- A paginated, searchable administration table for the cached `ships` records, with Edit, Delete, and CSV/JSON export.
+- Paginated, searchable CRUD pages for the `clocks`, `xrates` and `ships` tables, with Search, Edit, Delete, and CSV/JSON export.
 - Each clock's time zone is chosen from a list of IANA zones, so daylight saving is applied automatically.
 - Desktop mode: `serve --launch` opens the clocks page in a browser app-mode window, and `open [--addr ADDR]` opens a clocks page that is already running.
 - A single self-contained binary. Data is kept in one SQLite file, and building needs no C compiler.
 - An audit log of logins and changes made in the administration pages.
 
-#### World clocks
+## Applications
+
+### World clocks
 
 ![World Clocks](docs/world-clocks.png)
+
+### Exchange Rates
+
+![Exchange Rates](docs/exchange-rates.png)
 
 ## Installation
 
@@ -95,17 +99,20 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 
 ### Options
 
-| Command         | Option        | Default             | Purpose                                                                                                                                |
-| --------------- | ------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `serve`         | `--addr ADDR` | `127.0.0.1:8080`    | Listen address. Use a VPN address to reach the board from other machines.                                                              |
-| `serve`         | `--db FILE`   | `./noticeboard.db`  | SQLite database file. It is created if absent.                                                                                         |
-| `serve`         | `--log FILE`  | `./noticeboard.log` | Audit log file.                                                                                                                        |
-| `serve`         | `--launch`    | off                 | Open the board in an app-mode browser window. If the address is already in use, open the board at that address and exit with status 0. |
-| `open`          | `--addr ADDR` | `127.0.0.1:8080`    | Address of the running board. A host and port or a full URL.                                                                           |
-| `set admin`     | `--db FILE`   | `./noticeboard.db`  | Database file to create or update.                                                                                                     |
-| `set rates-key` | `--db FILE`   | `./noticeboard.db`  | Database file holding the Open Exchange Rates app ID. An empty app ID clears the key.                                                  |
+| Option        | Default             | Commands        | Purpose                                                                                                         |
+| ------------- | ------------------- | --------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--addr ADDR` | `127.0.0.1:8080`    | `serve`, `open` | HTTP server listen address. A host and port or a full URL.                                                      |
+| `--db FILE`   | `./noticeboard.db`  | `serve`, `set`  | SQLite database file. It is created if absent.                                                                  |
+| `--log FILE`  | `./noticeboard.log` | `serve`         | Audit log file.                                                                                                 |
+| `--launch`    |                     | `serve`         | Open the board in an app-mode browser window. If the address is already in use, open the board at that address. |
 
 `open` takes no positional arguments; `--addr` defaults to `127.0.0.1:8080`.
+
+## Tables
+
+Paginated, searchable CRUD pages for the `clocks`, `xrates` and `ships` tables, with Search, Edit, Delete, and CSV/JSON export.
+
+![Ships table](docs/ships-table.png)
 
 ## Routes
 
@@ -188,4 +195,9 @@ Run `mise tasks` to list them.
 
 ## Security
 
-The server uses plain HTTP only. It has no TLS and no login throttling. The settings and table pages are open to everyone to view, but changing data requires administrator login. Admin sessions do not survive a restart: starting the server logs out any administrator who was signed in, so they must log in again. While signed in, the admin pages also sign out a browser after a period without user activity (15 minutes by default, set by the Login timeout setting). Run it on a trusted network, such as a VPN, and keep the listen address off public interfaces.
+- The server uses plain HTTP only.
+- It has no TLS and no login throttling.
+- The settings and table pages are open to everyone to view, but changing data requires administrator login.
+- Admin sessions do not survive a restart: starting the server logs out any administrator who was signed in, so they must log in again.
+- While signed in, the admin pages also sign out a browser after a period without user activity (15 minutes by default, set by the Login timeout setting).
+- Run it on a trusted network, such as a VPN, and keep the listen address off public interfaces.
