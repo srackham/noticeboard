@@ -17,7 +17,7 @@ func TestTableSearchClearReloadsInBrowser(t *testing.T) {
 	ctx := browserContext(t)
 	loginInBrowser(t, ctx, ts.URL)
 
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/admin/tables/clocks?q=Asia")); err != nil {
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/tables/clocks?q=Asia")); err != nil {
 		t.Fatalf("navigate to the filtered table: %v", err)
 	}
 	if err := waitFor(ctx, `document.querySelectorAll('[data-testid="table-row"]').length === 3`); err != nil {

@@ -1,6 +1,6 @@
 {{define "xrates"}}
 <div id="xrates" data-testid="xrates"
-     hx-get="/xrates" hx-trigger="every 60s" hx-swap="outerHTML"
+     hx-get="/apps/xrates" hx-trigger="every 60s" hx-swap="outerHTML"
      style="--colour-background:{{.ColourBackground}}; --colour-label:{{.ColourLabel}}; --colour-clock:{{.ColourClock}}; --colour-utc:{{.ColourUTC}}">
   <h1 class="title">{{.Title}}</h1>
   {{- if .Rows}}
@@ -51,7 +51,7 @@
 <body>
   {{template "xrates" .}}
   <div class="xrates-footer">
-    <a href="/admin" class="admin-link" data-testid="admin-link">Settings</a>
+    <a href="/settings" class="admin-link" data-testid="admin-link">Settings</a>
     {{template "xrates-status" .}}
   </div>
 </body>

@@ -10,27 +10,27 @@
       <li>
         <span class="menu-label" data-testid="menu-applications">Applications</span>
         <ul class="menu-sub">
-          <li><a href="/clocks" data-testid="menu-clocks"{{if eq .Active "clocks-page"}} aria-current="page"{{end}}>Clocks</a></li>
-          <li><a href="/xrates" data-testid="menu-xrates"{{if eq .Active "xrates-page"}} aria-current="page"{{end}}>Exchange Rates</a></li>
+          <li><a href="/apps/clocks" data-testid="menu-clocks"{{if eq .Active "clocks-page"}} aria-current="page"{{end}}>Clocks</a></li>
+          <li><a href="/apps/xrates" data-testid="menu-xrates"{{if eq .Active "xrates-page"}} aria-current="page"{{end}}>Exchange Rates</a></li>
         </ul>
       </li>
       <li>
         <span class="menu-label" data-testid="menu-tables">Tables</span>
         <ul class="menu-sub">
-          <li><a href="/admin/tables/clocks" data-testid="menu-clocks-table"{{if eq .Active "clocks"}} aria-current="page"{{end}}>clocks</a></li>
-          <li><a href="/admin/tables/xrates" data-testid="menu-xrates-table"{{if eq .Active "xrates"}} aria-current="page"{{end}}>xrates</a></li>
-          <li><a href="/admin/tables/ships" data-testid="menu-ships-table"{{if eq .Active "ships"}} aria-current="page"{{end}}>ships</a></li>
+          <li><a href="/tables/clocks" data-testid="menu-clocks-table"{{if eq .Active "clocks"}} aria-current="page"{{end}}>clocks</a></li>
+          <li><a href="/tables/xrates" data-testid="menu-xrates-table"{{if eq .Active "xrates"}} aria-current="page"{{end}}>xrates</a></li>
+          <li><a href="/tables/ships" data-testid="menu-ships-table"{{if eq .Active "ships"}} aria-current="page"{{end}}>ships</a></li>
         </ul>
       </li>
-      <li><a href="/admin" data-testid="menu-administration"{{if eq .Active "administration"}} aria-current="page"{{end}}>Settings</a></li>
+      <li><a href="/settings" data-testid="menu-administration"{{if eq .Active "administration"}} aria-current="page"{{end}}>Settings</a></li>
       {{if .LoggedIn}}
       <li>
-        <form hx-post="/admin/logout">
+        <form hx-post="/logout">
           <button type="submit" data-testid="logout">Log out</button>
         </form>
       </li>
       {{else}}
-      <li><a href="/admin/login" data-testid="login">Log in</a></li>
+      <li><a href="/login" data-testid="login">Log in</a></li>
       {{end}}
     </ul>
   </nav>

@@ -54,7 +54,7 @@ func browserContextTimeout(t *testing.T, timeout time.Duration) context.Context 
 	return ctx
 }
 
-// TestClocksPageRendersInBrowser loads /clocks in Chrome and checks the rendered
+// TestClocksPageRendersInBrowser loads /apps/clocks in Chrome and checks the rendered
 // page: the document title, the nine tiles with their times, and the colours the
 // stylesheet derives from the settings' CSS custom properties.
 func TestClocksPageRendersInBrowser(t *testing.T) {
@@ -63,7 +63,7 @@ func TestClocksPageRendersInBrowser(t *testing.T) {
 	defer ts.Close()
 	ctx := browserContext(t)
 
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/clocks")); err != nil {
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/apps/clocks")); err != nil {
 		t.Fatalf("navigate: %v", err)
 	}
 	if err := chromedp.Do(ctx, chromedp.WaitVisible(`[data-testid="clocks"]`)); err != nil {
@@ -130,7 +130,7 @@ func TestClocksPagePollsInBrowser(t *testing.T) {
 	defer ts.Close()
 	ctx := browserContext(t)
 
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/clocks")); err != nil {
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/apps/clocks")); err != nil {
 		t.Fatalf("navigate: %v", err)
 	}
 	if err := chromedp.Do(ctx, chromedp.WaitVisible(`[data-testid="title"]`)); err != nil {
@@ -186,7 +186,7 @@ func waitForTimeout(context context.Context, expression string, timeout time.Dur
 // button, then waits for the settings page. It leaves the browser logged in.
 func loginInBrowser(t *testing.T, ctx context.Context, baseURL string) {
 	t.Helper()
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(baseURL+"/admin/login")); err != nil {
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(baseURL+"/login")); err != nil {
 		t.Fatalf("navigate to the login page: %v", err)
 	}
 	if err := chromedp.Do(ctx,
@@ -197,8 +197,8 @@ func loginInBrowser(t *testing.T, ctx context.Context, baseURL string) {
 	); err != nil {
 		t.Fatalf("log in: %v", err)
 	}
-	// The login response carries HX-Redirect: /admin, so HTMX navigates there.
-	if err := waitFor(ctx, `location.pathname === "/admin" &&
+	// The login response carries HX-Redirect: /settings, so HTMX navigates there.
+	if err := waitFor(ctx, `location.pathname === "/settings" &&
 		document.querySelector('[data-testid="logout"]') !== null`); err != nil {
 		t.Fatalf("settings page did not load after logging in: %v", err)
 	}
@@ -240,18 +240,18 @@ func TestAdminLogoutInBrowser(t *testing.T) {
 	if err := chromedp.Do(ctx, chromedp.Click(`[data-testid="logout"]`)); err != nil {
 		t.Fatalf("click Log out: %v", err)
 	}
-	// The logout response carries HX-Redirect: /admin/login.
-	if err := waitFor(ctx, `location.pathname === "/admin/login" &&
+	// The logout response carries HX-Redirect: /login.
+	if err := waitFor(ctx, `location.pathname === "/login" &&
 		document.querySelector('#login-form') !== null`); err != nil {
 		t.Fatalf("login page did not load after logging out: %v", err)
 	}
 
 	// The session is gone: a fresh request for the settings page is the public
 	// page, which offers Log in instead of Log out.
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/admin")); err != nil {
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/settings")); err != nil {
 		t.Fatalf("navigate to the settings page: %v", err)
 	}
-	if err := waitFor(ctx, `location.pathname === "/admin" &&
+	if err := waitFor(ctx, `location.pathname === "/settings" &&
 		document.querySelector('[data-testid="login"]') !== null &&
 		document.querySelector('[data-testid="logout"]') === null`); err != nil {
 		t.Fatalf("settings page should be public after logging out: %v", err)
@@ -363,7 +363,7 @@ func TestAdminMenuNavigationInBrowser(t *testing.T) {
 		`document.querySelector('[data-testid="menu-clocks-table"]').click(), true`)); err != nil {
 		t.Fatalf("click the clocks menu item: %v", err)
 	}
-	if err := waitFor(ctx, `location.pathname === "/admin/tables/clocks" &&
+	if err := waitFor(ctx, `location.pathname === "/tables/clocks" &&
 		document.querySelector('#table-grid') !== null`); err != nil {
 		t.Fatalf("the clocks table page did not load: %v", err)
 	}
@@ -376,7 +376,7 @@ func TestAdminMenuNavigationInBrowser(t *testing.T) {
 		`document.querySelector('[data-testid="menu-administration"]').click(), true`)); err != nil {
 		t.Fatalf("click the Settings menu item: %v", err)
 	}
-	if err := waitFor(ctx, `location.pathname === "/admin" &&
+	if err := waitFor(ctx, `location.pathname === "/settings" &&
 		document.querySelector('#settings-form') !== null`); err != nil {
 		t.Fatalf("the settings page did not load: %v", err)
 	}
@@ -404,7 +404,7 @@ func TestAdminSettingsReachClocksInBrowser(t *testing.T) {
 		t.Fatalf("the save was not confirmed: %v", err)
 	}
 
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/clocks")); err != nil {
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/apps/clocks")); err != nil {
 		t.Fatalf("navigate to the clocks page: %v", err)
 	}
 	if err := waitFor(ctx, `document.querySelector('[data-testid="title"]').textContent === "Harbour"`); err != nil {
@@ -431,7 +431,7 @@ func TestAdminIdleLogoutInBrowser(t *testing.T) {
 		t.Fatalf("dispatch activity: %v", err)
 	}
 	time.Sleep(4 * time.Second) // 6 s after loading, the original deadline
-	ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`location.pathname === "/admin"`))
+	ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`location.pathname === "/settings"`))
 	if err != nil {
 		t.Fatalf("read the location: %v", err)
 	}
@@ -441,7 +441,7 @@ func TestAdminIdleLogoutInBrowser(t *testing.T) {
 
 	// With no further activity the idle log-out fires about 6 s later.
 	if err := waitForTimeout(ctx,
-		`location.pathname === "/admin/login" && document.querySelector("#login-form") !== null`,
+		`location.pathname === "/login" && document.querySelector("#login-form") !== null`,
 		20*time.Second); err != nil {
 		t.Fatalf("the idle log-out did not happen: %v", err)
 	}

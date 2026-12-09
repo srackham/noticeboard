@@ -15,7 +15,7 @@ import (
 )
 
 // The URL prefix of the table page used by the tests.
-const clocksPath = "/admin/tables/clocks"
+const clocksPath = "/tables/clocks"
 
 // tableBody fetches a table page as the admin browser would.
 func tableBody(t *testing.T, h http.Handler, c *http.Cookie, path string) string {
@@ -44,7 +44,7 @@ func setPageSize(t *testing.T, h http.Handler, c *http.Cookie, size string) {
 	t.Helper()
 	form := validSettingsForm()
 	form.Set("table_page_size", size)
-	if rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c)); rec.Code != http.StatusOK {
+	if rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c)); rec.Code != http.StatusOK {
 		t.Fatalf("set page size: status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
 }
@@ -66,7 +66,7 @@ func TestTablePageShowsRawColumns(t *testing.T) {
 		"Showing 1–9 of 9 records.",
 		"Page 1 of 1",
 		`hx-get="` + clocksPath + `/new"`,
-		`href="/admin"`,
+		`href="/settings"`,
 		`data-idle-timeout="900"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -504,7 +504,7 @@ func TestTableUnknownSlug(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	for _, path := range []string{"/admin/tables/nosuchtable", "/admin/tables/nosuchtable/new"} {
+	for _, path := range []string{"/tables/nosuchtable", "/tables/nosuchtable/new"} {
 		rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, path, nil), c))
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("%s: status = %d, want 404", path, rec.Code)
@@ -542,8 +542,8 @@ func TestTableFormsNeedSession(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.Header.Set("HX-Request", "true")
 		rec := serve(h, req)
-		if rec.Code != http.StatusUnauthorized || rec.Header().Get("HX-Redirect") != "/admin/login" {
-			t.Errorf("GET %s without session: status = %d, HX-Redirect = %q; want 401 and /admin/login",
+		if rec.Code != http.StatusUnauthorized || rec.Header().Get("HX-Redirect") != "/login" {
+			t.Errorf("GET %s without session: status = %d, HX-Redirect = %q; want 401 and /login",
 				path, rec.Code, rec.Header().Get("HX-Redirect"))
 		}
 	}
@@ -603,7 +603,7 @@ func TestTableChangesAreAudited(t *testing.T) {
 
 	var lines []string
 	for _, line := range auditLines(t, logPath) {
-		if strings.Contains(line, "/admin/tables/") {
+		if strings.Contains(line, "/tables/") {
 			lines = append(lines, line)
 		}
 	}
@@ -673,11 +673,11 @@ func TestTableLayerIsGeneric(t *testing.T) {
 	h := srv.Handler()
 	c := adminSession(t, h, sqlDB)
 
-	full := tableFullPage(t, h, c, "/admin/tables/notebook")
+	full := tableFullPage(t, h, c, "/tables/notebook")
 	if !strings.Contains(full, "<h1>notebook</h1>") {
 		t.Errorf("generic page title missing:\n%s", full)
 	}
-	body := tableBody(t, h, c, "/admin/tables/notebook")
+	body := tableBody(t, h, c, "/tables/notebook")
 	for _, want := range []string{"first", ">id</a>", ">text</a>", "Showing 1–1 of 1 records."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("generic grid missing %q:\n%s", want, body)
@@ -685,12 +685,12 @@ func TestTableLayerIsGeneric(t *testing.T) {
 	}
 
 	// The new-record form comes from the adapter's defaults.
-	newForm := tableBody(t, h, c, "/admin/tables/notebook/new")
+	newForm := tableBody(t, h, c, "/tables/notebook/new")
 	if !strings.Contains(newForm, `value="note"`) {
 		t.Errorf("adapter defaults missing from the new form:\n%s", newForm)
 	}
 
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/tables/notebook", url.Values{"text": {""}}, c))
+	rec := serve(h, adminRequest(http.MethodPost, "/tables/notebook", url.Values{"text": {""}}, c))
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422", rec.Code)
 	}
@@ -698,7 +698,7 @@ func TestTableLayerIsGeneric(t *testing.T) {
 		t.Errorf("field error missing:\n%s", rec.Body.String())
 	}
 
-	if rec := serve(h, adminRequest(http.MethodPost, "/admin/tables/notebook", url.Values{"text": {"second"}}, c)); rec.Code != http.StatusOK {
+	if rec := serve(h, adminRequest(http.MethodPost, "/tables/notebook", url.Values{"text": {"second"}}, c)); rec.Code != http.StatusOK {
 		t.Fatalf("create: status = %d, want 200", rec.Code)
 	}
 	if len(notebook.entries) != 2 || notebook.entries[1] != "second" {

@@ -8,7 +8,7 @@
     if (!detail) {
       return false;
     }
-    if (detail.requestConfig && detail.requestConfig.path === "/clocks") {
+    if (detail.requestConfig && detail.requestConfig.path === "/apps/clocks") {
       return true;
     }
     return Boolean(detail.elt && detail.elt.id === "clocks");
@@ -66,16 +66,16 @@
     var timer = null;
 
     function signOut() {
-      // End the server session too: /admin/login sends a signed-in visitor back
-      // to /admin, so a plain redirect would not log anyone out.
-      fetch("/admin/logout", {
+      // End the server session too: /login sends a signed-in visitor back
+      // to /settings, so a plain redirect would not log anyone out.
+      fetch("/logout", {
         method: "POST",
         credentials: "same-origin",
         headers: { "HX-Request": "true" }, // the server refuses admin POSTs without it
       })
         .catch(function () {})
         .then(function () {
-          window.location.assign("/admin/login");
+          window.location.assign("/login");
         });
     }
 

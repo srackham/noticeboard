@@ -133,12 +133,12 @@ func openURL(address string) string {
 func clocksURL(hostPort string) string {
 	host, port, err := net.SplitHostPort(hostPort)
 	if err != nil {
-		return "http://" + hostPort + "/clocks"
+		return "http://" + hostPort + "/apps/clocks"
 	}
 	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
 		host = "127.0.0.1"
 	}
-	return "http://" + net.JoinHostPort(host, port) + "/clocks"
+	return "http://" + net.JoinHostPort(host, port) + "/apps/clocks"
 }
 
 // isAddrInUse reports whether a listen failed because the address is already in use.

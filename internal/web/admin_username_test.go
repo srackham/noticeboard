@@ -11,7 +11,7 @@ import (
 func TestLoginFormAsksForUsername(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
-	body := serve(h, httptest.NewRequest(http.MethodGet, "/admin/login", nil)).Body.String()
+	body := serve(h, httptest.NewRequest(http.MethodGet, "/login", nil)).Body.String()
 
 	for _, want := range []string{
 		`<label for="username">Username</label>`,
@@ -30,7 +30,7 @@ func TestLoginFormAsksForUsername(t *testing.T) {
 func TestHintShowsUsernameCommand(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
-	body := serve(h, httptest.NewRequest(http.MethodGet, "/admin/login", nil)).Body.String()
+	body := serve(h, httptest.NewRequest(http.MethodGet, "/login", nil)).Body.String()
 	if !strings.Contains(body, "noticeboard set admin USERNAME") {
 		t.Errorf("hint does not name the username command:\n%s", body)
 	}
@@ -58,7 +58,7 @@ func TestLoginWithEmailStyleUsernameStillWorks(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	rec := serve(h, formRequest("/admin/login", url.Values{
+	rec := serve(h, formRequest("/login", url.Values{
 		"username": {"  ADMIN@example.com "},
 		"password": {adminPassword},
 	}, true))

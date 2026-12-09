@@ -18,7 +18,7 @@ func TestTableSortInBrowser(t *testing.T) {
 	ctx := browserContext(t)
 	loginInBrowser(t, ctx, ts.URL)
 
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/admin/tables/clocks")); err != nil {
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/tables/clocks")); err != nil {
 		t.Fatalf("navigate to the clocks table: %v", err)
 	}
 	labelHeading := `a.sort[href*="sort=label"]`

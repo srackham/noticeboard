@@ -55,7 +55,7 @@ func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
 func getClocksFragment(t *testing.T, h http.Handler) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/clocks", nil)
+	req := httptest.NewRequest(http.MethodGet, "/apps/clocks", nil)
 	req.Header.Set("HX-Request", "true")
 	h.ServeHTTP(rec, req)
 	return rec
@@ -120,7 +120,7 @@ func TestClocksPageWrapperAttributes(t *testing.T) {
 	for _, want := range []string{
 		`id="clocks"`,
 		`data-testid="clocks"`,
-		`hx-get="/clocks"`,
+		`hx-get="/apps/clocks"`,
 		`hx-trigger="every 12s"`,
 		`hx-swap="outerHTML"`,
 		`--colour-background:#d9d9d9`,
@@ -238,7 +238,7 @@ func TestClocksPageDatabaseErrorReturns500(t *testing.T) {
 func TestIndexIsFullPage(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
-	rec := get(t, h, "/clocks")
+	rec := get(t, h, "/apps/clocks")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -251,7 +251,7 @@ func TestIndexIsFullPage(t *testing.T) {
 		`<script src="/static/js/app.js" defer></script>`,
 		`id="clocks"`,
 		`data-testid="stale"`,
-		`<a href="/admin" class="admin-link" data-testid="admin-link">Settings</a>`,
+		`<a href="/settings" class="admin-link" data-testid="admin-link">Settings</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("index missing %q", want)
@@ -269,7 +269,7 @@ func TestIndexTitleUsesSettingsTitle(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	exec(t, sqlDB, `UPDATE settings SET title = 'Harbour'`)
-	body := get(t, h, "/clocks").Body.String()
+	body := get(t, h, "/apps/clocks").Body.String()
 	if !strings.Contains(body, "<title>Harbour</title>") {
 		t.Errorf("page title missing:\n%s", body)
 	}

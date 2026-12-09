@@ -17,7 +17,7 @@ import (
 	"noticeboard/internal/xrates"
 )
 
-const xratesPath = "/admin/tables/xrates"
+const xratesPath = "/tables/xrates"
 
 const fakeRatesBody = `{"base":"USD","rates":{"USD":1,"AUD":0.9,"CNY":0.2,"EUR":0.5,"JPY":0.01,"NZD":1.5}}`
 
@@ -57,7 +57,7 @@ func TestXratesPageShowsConfiguredRows(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedRates(t, sqlDB)
 
-	rec := serve(h, httptest.NewRequest(http.MethodGet, "/xrates", nil))
+	rec := serve(h, httptest.NewRequest(http.MethodGet, "/apps/xrates", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -101,14 +101,14 @@ func TestXratesPagePollsAndUpdatesStatus(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedRates(t, sqlDB)
 
-	full := serve(h, httptest.NewRequest(http.MethodGet, "/xrates", nil))
+	full := serve(h, httptest.NewRequest(http.MethodGet, "/apps/xrates", nil))
 	if full.Code != http.StatusOK {
 		t.Fatalf("full page status = %d, want 200", full.Code)
 	}
 	fullBody := full.Body.String()
 	for _, want := range []string{
 		`<script src="/static/js/htmx.min.js" defer></script>`,
-		`hx-get="/xrates" hx-trigger="every 60s" hx-swap="outerHTML"`,
+		`hx-get="/apps/xrates" hx-trigger="every 60s" hx-swap="outerHTML"`,
 		`id="xrates-updated"`,
 		`Rates updated at:`,
 	} {
@@ -120,7 +120,7 @@ func TestXratesPagePollsAndUpdatesStatus(t *testing.T) {
 		t.Error("full page should not contain the out-of-band status element")
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/xrates", nil)
+	req := httptest.NewRequest(http.MethodGet, "/apps/xrates", nil)
 	req.Header.Set("HX-Request", "true")
 	rec := serve(h, req)
 	if rec.Code != http.StatusOK {
@@ -132,7 +132,7 @@ func TestXratesPagePollsAndUpdatesStatus(t *testing.T) {
 	fragment := rec.Body.String()
 	for _, want := range []string{
 		`id="xrates"`,
-		`hx-get="/xrates" hx-trigger="every 60s" hx-swap="outerHTML"`,
+		`hx-get="/apps/xrates" hx-trigger="every 60s" hx-swap="outerHTML"`,
 		`id="xrates-updated"`,
 		`hx-swap-oob="true"`,
 		`Rates updated at:`,
@@ -150,7 +150,7 @@ func TestXratesPageEmpty(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
 
-	body := serve(h, httptest.NewRequest(http.MethodGet, "/xrates", nil)).Body.String()
+	body := serve(h, httptest.NewRequest(http.MethodGet, "/apps/xrates", nil)).Body.String()
 	if !strings.Contains(body, "No exchange rates available.") {
 		t.Errorf("empty message missing:\n%s", body)
 	}
@@ -163,7 +163,7 @@ func TestXratesPageShowsDashForMissingRate(t *testing.T) {
 		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 1.0, 'USD'),
 		(strftime('%Y-%m-%d %H:%M','2024-06-01T14:05:00Z','localtime'), 1.5, 'NZD')`)
 
-	body := serve(h, httptest.NewRequest(http.MethodGet, "/xrates", nil)).Body.String()
+	body := serve(h, httptest.NewRequest(http.MethodGet, "/apps/xrates", nil)).Body.String()
 	if !strings.Contains(body, `data-currency="AUD"`) || !strings.Contains(body, "—") {
 		t.Errorf("missing AUD row or dash:\n%s", body)
 	}
@@ -186,7 +186,7 @@ func TestUpdateNowUpdatesRates(t *testing.T) {
 
 	form := validSettingsForm()
 	form.Set("update_rates", "1")
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -215,7 +215,7 @@ func TestUpdateNowUpdatesRates(t *testing.T) {
 		t.Errorf("NZD rate = %v, want 1.5", rate)
 	}
 
-	page := serve(h, httptest.NewRequest(http.MethodGet, "/xrates", nil)).Body.String()
+	page := serve(h, httptest.NewRequest(http.MethodGet, "/apps/xrates", nil)).Body.String()
 	if !strings.Contains(page, `data-currency="USD"`) || !strings.Contains(page, "1.5000") {
 		t.Errorf("xrates page does not show the fetched rates:\n%s", page)
 	}
@@ -229,7 +229,7 @@ func TestUpdateNowWithoutKey(t *testing.T) {
 
 	form := validSettingsForm()
 	form.Set("update_rates", "1")
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -261,7 +261,7 @@ func TestUpdateNowReportsAPIFailure(t *testing.T) {
 
 	form := validSettingsForm()
 	form.Set("update_rates", "1")
-	body := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c)).Body.String()
+	body := serve(h, adminRequest(http.MethodPost, "/settings", form, c)).Body.String()
 	if !strings.Contains(body, "Rates update failed: Open Exchange Rates rejected the app ID") {
 		t.Errorf("API failure status missing:\n%s", body)
 	}
@@ -385,7 +385,7 @@ func TestUpdateNowUsesLocalTimeZone(t *testing.T) {
 	form := validSettingsForm()
 	form.Set("local_timezone", "America/New_York")
 	form.Set("update_rates", "1")
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}

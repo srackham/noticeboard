@@ -36,18 +36,18 @@ func TestRecordFormat(t *testing.T) {
 	// The record is written in the server's local zone, whatever the zone of the time.
 	when := time.Date(2024, time.June, 1, 14, 5, 0, 0, time.FixedZone("UTC+5", 5*3600))
 
-	if err := l.Record(when, "192.0.2.1", "POST", "/admin/login", 422, "login failed a@example.com"); err != nil {
+	if err := l.Record(when, "192.0.2.1", "POST", "/login", 422, "login failed a@example.com"); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
-	if err := l.Record(when, "192.0.2.1", "POST", "/admin/logout", 204, ""); err != nil {
+	if err := l.Record(when, "192.0.2.1", "POST", "/logout", 204, ""); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 
 	lines := readLines(t, path)
 	stamp := localtime.Format(when)
 	want := []string{
-		stamp + " 192.0.2.1 POST /admin/login 422 login failed a@example.com",
-		stamp + " 192.0.2.1 POST /admin/logout 204",
+		stamp + " 192.0.2.1 POST /login 422 login failed a@example.com",
+		stamp + " 192.0.2.1 POST /logout 204",
 	}
 	if len(lines) != len(want) {
 		t.Fatalf("lines = %q, want %q", lines, want)
@@ -63,7 +63,7 @@ func TestRecordSanitisesControlCharacters(t *testing.T) {
 	l, path := newLog(t)
 	when := time.Date(2024, time.June, 1, 0, 0, 0, 0, time.UTC)
 
-	if err := l.Record(when, "192.0.2.1", "POST", "/admin/login", 422, "login failed a\r\n2024 forged"); err != nil {
+	if err := l.Record(when, "192.0.2.1", "POST", "/login", 422, "login failed a\r\n2024 forged"); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	lines := readLines(t, path)
@@ -78,7 +78,7 @@ func TestCapKeepsNewestLines(t *testing.T) {
 
 	total := MaxLines + 5
 	for i := 0; i < total; i++ {
-		if err := l.Record(when, "192.0.2.1", "POST", "/admin/tables/clocks", 200, fmt.Sprintf("line %d", i)); err != nil {
+		if err := l.Record(when, "192.0.2.1", "POST", "/tables/clocks", 200, fmt.Sprintf("line %d", i)); err != nil {
 			t.Fatalf("Record %d: %v", i, err)
 		}
 	}

@@ -36,7 +36,7 @@ func TestSettingsPageShowsForm(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin", nil), c))
+	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/settings", nil), c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
@@ -44,7 +44,7 @@ func TestSettingsPageShowsForm(t *testing.T) {
 	for _, want := range []string{
 		`id="settings"`,
 		`id="settings-form"`,
-		`hx-post="/admin/settings"`,
+		`hx-post="/settings"`,
 		fmt.Sprintf(`name="title" type="text" maxlength="%d" value="World Clocks"`, settings.MaxTitleLength),
 		`name="refresh_seconds" type="number" min="1" max="60" step="1" value="5"`,
 		`name="colour_background" type="color" value="#d9d9d9"`,
@@ -91,7 +91,7 @@ func TestSaveSettingsStoresValues(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", validSettingsForm(), c))
+	rec := serve(h, adminRequest(http.MethodPost, "/settings", validSettingsForm(), c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -113,7 +113,7 @@ func TestSaveSettingsStoresValues(t *testing.T) {
 	}
 
 	// The clocks page reads the same row, so the new title appears on the next poll.
-	if body := serve(h, httptest.NewRequest(http.MethodGet, "/clocks", nil)).Body.String(); !strings.Contains(body, "Harbour") {
+	if body := serve(h, httptest.NewRequest(http.MethodGet, "/apps/clocks", nil)).Body.String(); !strings.Contains(body, "Harbour") {
 		t.Error("clocks page does not show the saved title")
 	}
 }
@@ -142,7 +142,7 @@ func TestSaveSettingsRejectsInvalidInput(t *testing.T) {
 			form := validSettingsForm()
 			form.Set(tt.field, tt.value)
 
-			rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+			rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c))
 			if rec.Code != http.StatusUnprocessableEntity {
 				t.Fatalf("status = %d, want 422", rec.Code)
 			}
@@ -175,7 +175,7 @@ func TestRejectedSettingsKeepTypedValues(t *testing.T) {
 	form.Set("refresh_seconds", "soon")
 	form.Set("title", "My typed title")
 
-	body := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c)).Body.String()
+	body := serve(h, adminRequest(http.MethodPost, "/settings", form, c)).Body.String()
 	if !strings.Contains(body, `value="soon"`) || !strings.Contains(body, `value="My typed title"`) {
 		t.Errorf("typed values not kept:\n%s", body)
 	}
@@ -188,10 +188,10 @@ func TestBlankTitleHidesClockTitle(t *testing.T) {
 	form := validSettingsForm()
 	form.Set("title", "   ")
 
-	if rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c)); rec.Code != http.StatusOK {
+	if rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c)); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
-	if body := serve(h, httptest.NewRequest(http.MethodGet, "/clocks", nil)).Body.String(); strings.Contains(body, `data-testid="title"`) {
+	if body := serve(h, httptest.NewRequest(http.MethodGet, "/apps/clocks", nil)).Body.String(); strings.Contains(body, `data-testid="title"`) {
 		t.Error("blank title should hide the header")
 	}
 }
@@ -201,7 +201,7 @@ func TestSettingsNeedSessionAndHTMX(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	req := httptest.NewRequest(http.MethodPost, "/admin/settings", strings.NewReader(validSettingsForm().Encode()))
+	req := httptest.NewRequest(http.MethodPost, "/settings", strings.NewReader(validSettingsForm().Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("HX-Request", "true")
 	if rec := serve(h, req); rec.Code != http.StatusUnauthorized {
@@ -209,7 +209,7 @@ func TestSettingsNeedSessionAndHTMX(t *testing.T) {
 	}
 
 	c := sessionCookie(login(h, adminUsername, adminPassword))
-	req = withCookie(httptest.NewRequest(http.MethodPost, "/admin/settings", strings.NewReader(validSettingsForm().Encode())), c)
+	req = withCookie(httptest.NewRequest(http.MethodPost, "/settings", strings.NewReader(validSettingsForm().Encode())), c)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if rec := serve(h, req); rec.Code != http.StatusForbidden {
 		t.Errorf("without HX-Request: status = %d, want 403", rec.Code)
@@ -244,7 +244,7 @@ func TestAdminMenuOrder(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 
 	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "clocks", "xrates", "ships", "Settings", "Log out"}
-	for _, page := range []string{"/admin", clocksPath} {
+	for _, page := range []string{"/settings", clocksPath} {
 		body := tableFullPage(t, h, c, page)
 		got := menuLinks(t, body)
 		if strings.Join(got, "|") != strings.Join(want, "|") {
@@ -264,7 +264,7 @@ func TestSaveLocalTimeZone(t *testing.T) {
 
 	form := validSettingsForm()
 	form.Set("local_timezone", "Australia/Sydney")
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -288,7 +288,7 @@ func TestSaveLocalTimeZoneRejectsUnknownZone(t *testing.T) {
 
 	form := validSettingsForm()
 	form.Set("local_timezone", "Bad/Zone")
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c))
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422:\n%s", rec.Code, rec.Body.String())
 	}

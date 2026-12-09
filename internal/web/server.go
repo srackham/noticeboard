@@ -64,38 +64,37 @@ func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	// Public site. The clocks page's canonical URL is /clocks; the root redirects there.
-	// An HTMX poll of /clocks gets the clock grid fragment instead of the full page.
+	// Public site. The clocks page's canonical URL is /apps/clocks; the root
+	// redirects there. An HTMX poll of /apps/clocks gets the clock grid fragment
+	// instead of the full page.
 	mux.HandleFunc("GET /{$}", s.handleRootRedirect)
-	mux.HandleFunc("GET /clocks", s.handleClocks)
-	mux.HandleFunc("GET /xrates", s.handleXrates)
+	mux.HandleFunc("GET /apps/clocks", s.handleClocks)
+	mux.HandleFunc("GET /apps/xrates", s.handleXrates)
 	mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(s.static)))
 
 	// Administration. The login page and its POST are public. The settings page
 	// and the table pages are public to view; the forms that change data need a
 	// session.
-	mux.Handle("GET /admin/login", http.HandlerFunc(s.handleLoginPage))
-	mux.Handle("POST /admin/login", requireHTMX(http.HandlerFunc(s.handleLogin)))
-	mux.Handle("POST /admin/logout", s.requireSession(requireHTMX(http.HandlerFunc(s.handleLogout))))
-	mux.Handle("GET /admin", http.HandlerFunc(s.handleSettingsPage))
+	mux.Handle("GET /login", http.HandlerFunc(s.handleLoginPage))
+	mux.Handle("POST /login", requireHTMX(http.HandlerFunc(s.handleLogin)))
+	mux.Handle("POST /logout", s.requireSession(requireHTMX(http.HandlerFunc(s.handleLogout))))
+	mux.Handle("GET /settings", http.HandlerFunc(s.handleSettingsPage))
 
 	// Clock display settings. Saving them, including Update Now, needs a session.
-	mux.Handle("POST /admin/settings", s.requireSession(requireHTMX(http.HandlerFunc(s.handleSettings))))
+	mux.Handle("POST /settings", s.requireSession(requireHTMX(http.HandlerFunc(s.handleSettings))))
 
 	// Table pages. They are generic: {table} is a registered slug, and an
 	// unknown one gives 404. The grid and the export are public; the record
 	// forms and every change need a session. The grid shows the table's columns;
 	// the form edits all but the ID.
-	mux.Handle("GET /admin/tables/{table}", http.HandlerFunc(s.handleTablePage))
-	mux.Handle("GET /admin/tables/{table}/export", http.HandlerFunc(s.handleTableExport))
-	mux.Handle("GET /admin/tables/{table}/new", s.requireSession(http.HandlerFunc(s.handleTableNew)))
-	mux.Handle("POST /admin/tables/{table}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableCreate))))
-	mux.Handle("GET /admin/tables/{table}/{id}/edit", s.requireSession(http.HandlerFunc(s.handleTableEdit)))
-	mux.Handle("POST /admin/tables/{table}/{id}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableUpdate))))
-	mux.Handle("DELETE /admin/tables/{table}/{id}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableDelete))))
-
-	mux.Handle("/admin/", s.requireSession(http.NotFoundHandler()))
+	mux.Handle("GET /tables/{table}", http.HandlerFunc(s.handleTablePage))
+	mux.Handle("GET /tables/{table}/export", http.HandlerFunc(s.handleTableExport))
+	mux.Handle("GET /tables/{table}/new", s.requireSession(http.HandlerFunc(s.handleTableNew)))
+	mux.Handle("POST /tables/{table}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableCreate))))
+	mux.Handle("GET /tables/{table}/{id}/edit", s.requireSession(http.HandlerFunc(s.handleTableEdit)))
+	mux.Handle("POST /tables/{table}/{id}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableUpdate))))
+	mux.Handle("DELETE /tables/{table}/{id}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableDelete))))
 
 	return securityHeaders(limitBody(s.auditLog(mux)))
 }

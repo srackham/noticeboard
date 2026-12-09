@@ -35,7 +35,7 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok {
-		http.Redirect(w, r, "/admin", http.StatusSeeOther)
+		http.Redirect(w, r, "/settings", http.StatusSeeOther)
 		return
 	}
 	view, err := s.newLoginView(r, "", "")
@@ -81,7 +81,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// MaxAge 0 makes it a browser-session cookie: the browser drops it when its
 	// session ends. The session itself ends on logout or when the server starts.
 	http.SetCookie(w, newSessionCookie(r, token, 0))
-	w.Header().Set("HX-Redirect", "/admin")
+	w.Header().Set("HX-Redirect", "/settings")
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -93,7 +93,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	// MaxAge -1 makes net/http write "Max-Age=0", which deletes the cookie.
 	http.SetCookie(w, newSessionCookie(r, "", -1))
-	w.Header().Set("HX-Redirect", "/admin/login")
+	w.Header().Set("HX-Redirect", "/login")
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -143,12 +143,14 @@ func sessionToken(r *http.Request) string {
 	return c.Value
 }
 
-// newSessionCookie builds the session cookie. Secure is set only when the request arrived over TLS.
+// newSessionCookie builds the session cookie. The path is the whole site, so
+// the cookie reaches the settings and table pages. Secure is set only when the
+// request arrived over TLS.
 func newSessionCookie(r *http.Request, value string, maxAge int) *http.Cookie {
 	return &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    value,
-		Path:     "/admin",
+		Path:     "/",
 		MaxAge:   maxAge,
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
@@ -159,11 +161,11 @@ func newSessionCookie(r *http.Request, value string, maxAge int) *http.Cookie {
 // redirectToLogin sends the browser to the login page, using HX-Redirect for HTMX requests.
 func redirectToLogin(w http.ResponseWriter, r *http.Request) {
 	if isHTMX(r) {
-		w.Header().Set("HX-Redirect", "/admin/login")
+		w.Header().Set("HX-Redirect", "/login")
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
 // isHTMX reports whether the request came from HTMX.

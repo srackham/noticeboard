@@ -20,9 +20,9 @@ func TestTablePageShowsExportLinks(t *testing.T) {
 	for _, body := range []string{body, fragment} {
 		for _, want := range []string{
 			`data-testid="export-csv"`,
-			`href="/admin/tables/clocks/export?format=csv&amp;q=Asia"`,
+			`href="/tables/clocks/export?format=csv&amp;q=Asia"`,
 			`data-testid="export-json"`,
-			`href="/admin/tables/clocks/export?format=json&amp;q=Asia"`,
+			`href="/tables/clocks/export?format=json&amp;q=Asia"`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("table response missing %q:\n%s", want, body)
@@ -180,7 +180,7 @@ func TestTableExportErrors(t *testing.T) {
 		want int
 	}{
 		{path: clocksPath + "/export?format=xml", want: http.StatusBadRequest},
-		{path: "/admin/tables/nope/export?format=csv", want: http.StatusNotFound},
+		{path: "/tables/nope/export?format=csv", want: http.StatusNotFound},
 	} {
 		rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, tt.path, nil), c))
 		if rec.Code != tt.want {
@@ -206,9 +206,9 @@ func TestXratesExportLinks(t *testing.T) {
 	for _, body := range []string{full, fragment} {
 		for _, want := range []string{
 			`data-testid="export-csv"`,
-			`href="/admin/tables/xrates/export?format=csv&amp;q=USD"`,
+			`href="/tables/xrates/export?format=csv&amp;q=USD"`,
 			`data-testid="export-json"`,
-			`href="/admin/tables/xrates/export?format=json&amp;q=USD"`,
+			`href="/tables/xrates/export?format=json&amp;q=USD"`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("xrates table response missing %q:\n%s", want, body)

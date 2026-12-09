@@ -44,8 +44,8 @@ func TestUpdateNowInBrowser(t *testing.T) {
 		t.Errorf("xrates rows = %d, want 6", n)
 	}
 
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/xrates")); err != nil {
-		t.Fatalf("navigate to /xrates: %v", err)
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/apps/xrates")); err != nil {
+		t.Fatalf("navigate to /apps/xrates: %v", err)
 	}
 	if err := waitFor(ctx, `document.querySelector('[data-currency="USD"]') !== null`); err != nil {
 		t.Fatalf("exchange rates page did not load: %v", err)
@@ -68,8 +68,8 @@ func TestXratesStatusUpdatesInBrowser(t *testing.T) {
 	defer ts.Close()
 	ctx := browserContext(t)
 
-	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/xrates")); err != nil {
-		t.Fatalf("navigate to /xrates: %v", err)
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/apps/xrates")); err != nil {
+		t.Fatalf("navigate to /apps/xrates: %v", err)
 	}
 	if err := waitFor(ctx, `document.getElementById("xrates-updated") !== null`); err != nil {
 		t.Fatalf("status element did not load: %v", err)
@@ -77,7 +77,7 @@ func TestXratesStatusUpdatesInBrowser(t *testing.T) {
 
 	exec(t, sqlDB, `UPDATE xrates SET updated_at = strftime('%Y-%m-%d %H:%M','2024-06-02T01:02:00Z','localtime')`)
 	if ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
-		htmx.ajax("GET", "/xrates", { target: "#xrates", swap: "outerHTML" });
+		htmx.ajax("GET", "/apps/xrates", { target: "#xrates", swap: "outerHTML" });
 		return true;
 	})()`)); err != nil || !ok {
 		t.Fatalf("trigger the xrates refresh: %v", err)

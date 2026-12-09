@@ -37,7 +37,7 @@ Reference mock-up: [`docs/time-display.png`](time-display.png)
 
 A single Go binary using only the standard library for HTTP and `database/sql` for storage. There is no web framework and no PocketBase.
 
-- **Routing:** the standard `ServeMux` (Go 1.22 method patterns, such as `POST /admin/tables/{table}/{id}`) serves all routes. Handlers render `html/template` fragments, and HTMX swaps them into the page.
+- **Routing:** the standard `ServeMux` (Go 1.22 method patterns, such as `POST /tables/{table}/{id}`) serves all routes. Handlers render `html/template` fragments, and HTMX swaps them into the page.
 - **SQLite:** `database/sql` with `modernc.org/sqlite`, a pure-Go translation of SQLite. The driver is imported blank and opened as `"sqlite"`. The data file is `./noticeboard.db` by default (`--db`), opened with the rollback journal (`journal_mode=DELETE`, not WAL) and a 5-second busy timeout so that `set admin` can run while the server is running.
 - **No CGO:** no C compiler is needed. The binary builds with `CGO_ENABLED=0`, and cross-compiles with `GOOS`/`GOARCH` alone.
 - **Schema migrations:** numbered SQL files in `migrations/`, embedded and applied in order, each in its own transaction. The applied version is stored in `PRAGMA user_version`. Migrations are forward-only: after a deployment, a schema change goes in a new numbered file. Before the first deployment, earlier migrations may be folded into `0001_init.sql`; that holds the initial schema, `0002_xrates.sql` adds the exchange-rate cache and settings, `0003_ships.sql` adds the ship schedule, `0004_timezone_sort_gaps.sql` spaces the clock sort values, `0005_rename_timezones_to_clocks.sql` renames the clocks table and its time zone column, and `0006_local_timezone.sql` adds the `local_timezone` setting. Startup refuses a database whose `user_version` is higher than the newest migration the binary knows.
@@ -73,10 +73,10 @@ noticeboard/
 │   ├── auth/               # admin account, password hashing, sessions
 │   ├── auditlog/           # text audit log, capped at 1000 lines
 │   └── web/                # HTTP handlers and rendering
-│       ├── clocks.go       # GET /clocks (page or poll fragment), GET / (redirect)
-│       ├── xrates.go       # GET /xrates
+│       ├── clocks.go       # GET /apps/clocks (page or poll fragment), GET / (redirect)
+│       ├── xrates.go       # GET /apps/xrates
 │       ├── admin_auth.go   # login, logout, session middleware
-│       ├── admin_table.go  # generic table pages: /admin/tables/{table}
+│       ├── admin_table.go  # generic table pages: /tables/{table}
 │       ├── admin_settings.go
 │       └── middleware.go   # security headers, body size limit, audit logging
 ├── migrations/             # numbered schema migrations; migrations.go embeds them
@@ -218,8 +218,8 @@ A cache of the latest Open Exchange Rates data. The updater clears the table and
 - Column 2 is `rate[currency] / rate[base]`; column 3 is `rate[base] / rate[currency]`.
 - A configured currency with no stored row shows `—`.
 - A failed fetch leaves the previous rows untouched. A successful fetch replaces every row.
-- Manual edits through `/admin/tables/xrates` are temporary: the next update clears them.
-- The public page polls `/xrates` every 60 seconds, so a scheduled update refreshes both the table and the `Updated at` status. The status is swapped out of band.
+- Manual edits through `/tables/xrates` are temporary: the next update clears them.
+- The public page polls `/apps/xrates` every 60 seconds, so a scheduled update refreshes both the table and the `Updated at` status. The status is swapped out of band.
 
 ### 3.7 `ships`
 
@@ -245,7 +245,7 @@ A cache of the Port of Tauranga shipping CSV feed at <http://www.port-tauranga.c
 - A data line with fewer than eight fields, or with an unreadable `Date`, `Arrives` or `Departs`, is skipped and counted in the log. A blank `Arrives` or `Departs` is allowed.
 - Rows are kept in feed order. Duplicate vessels in the feed are kept: they are different visits.
 - A failed download, an empty feed, or a store failure leaves the previous rows untouched; a successful parse replaces every row in one transaction.
-- Manual edits through `/admin/tables/ships` are temporary: the next update clears them.
+- Manual edits through `/tables/ships` are temporary: the next update clears them.
 
 ## 4. Administration and authentication
 
@@ -273,21 +273,21 @@ A cache of the Port of Tauranga shipping CSV feed at <http://www.port-tauranga.c
 
 ### 4.2 Login and session
 
-1. `GET /admin/login` renders the form (username and password) with a Cancel link beneath Log in that returns to the previously displayed page using browser history, falling back to `/clocks` when there is no previous page. Like all admin forms, it is an HTMX form (see CSRF below).
-2. `POST /admin/login` normalises the username (section 4.1), looks up the admin and checks the password with `bcrypt.CompareHashAndPassword`. If the username does not match, the server still runs the comparison against a dummy bcrypt hash, so the response time does not reveal which usernames exist. A failure returns HTTP 422 with the message "Username or password is incorrect.", for both a wrong username and a wrong password. A username that contains white space cannot match, so it gets the same message.
-3. On success the server generates 32 random bytes (`crypto/rand`) and sends them base64url-encoded in a cookie named `noticeboard_session`. It stores the hex SHA-256 of the token in `sessions`. The cookie has no `Max-Age`, so the browser drops it when its session ends; it has `HttpOnly`, `SameSite=Strict` and `Path=/admin`, and `Secure` when the request arrived over TLS (`r.TLS != nil`). The response carries `HX-Redirect: /admin`. Several sessions may be active at once.
-4. `POST /admin/logout` deletes the session row, expires the cookie (`MaxAge=-1`) and responds with `HX-Redirect: /admin/login`.
+1. `GET /login` renders the form (username and password) with a Cancel link beneath Log in that returns to the previously displayed page using browser history, falling back to `/apps/clocks` when there is no previous page. Like all admin forms, it is an HTMX form (see CSRF below).
+2. `POST /login` normalises the username (section 4.1), looks up the admin and checks the password with `bcrypt.CompareHashAndPassword`. If the username does not match, the server still runs the comparison against a dummy bcrypt hash, so the response time does not reveal which usernames exist. A failure returns HTTP 422 with the message "Username or password is incorrect.", for both a wrong username and a wrong password. A username that contains white space cannot match, so it gets the same message.
+3. On success the server generates 32 random bytes (`crypto/rand`) and sends them base64url-encoded in a cookie named `noticeboard_session`. It stores the hex SHA-256 of the token in `sessions`. The cookie has no `Max-Age`, so the browser drops it when its session ends; it has `HttpOnly`, `SameSite=Strict` and `Path=/`, and `Secure` when the request arrived over TLS (`r.TLS != nil`). The response carries `HX-Redirect: /settings`. Several sessions may be active at once.
+4. `POST /logout` deletes the session row, expires the cookie (`MaxAge=-1`) and responds with `HX-Redirect: /login`.
 5. Sessions have no server-side expiry. A session ends on logout (point 4), when the admin account is replaced, and when the server starts, which deletes every session row so a restart requires a fresh login.
-6. While signed in, the admin pages sign out a browser after a period without user activity. The period is the `login_timeout` setting in minutes (default 15, section 3.2), passed to both pages in whole seconds as the `data-idle-timeout` attribute on their `<body>`; `app.js` then sends `POST /admin/logout` with `HX-Request` and opens `/admin/login`. The pages omit the attribute when the visitor is not signed in, so reading a public page does not start an idle log-out. The server session is ended first because `/admin/login` redirects a signed-in visitor to `/admin`, so a plain redirect would not log anyone out.
+6. While signed in, the admin pages sign out a browser after a period without user activity. The period is the `login_timeout` setting in minutes (default 15, section 3.2), passed to both pages in whole seconds as the `data-idle-timeout` attribute on their `<body>`; `app.js` then sends `POST /logout` with `HX-Request` and opens `/login`. The pages omit the attribute when the visitor is not signed in, so reading a public page does not start an idle log-out. The server session is ended first because `/login` redirects a signed-in visitor to `/settings`, so a plain redirect would not log anyone out.
 
-**Public pages and protected actions:** the settings page (`GET /admin`) and the table pages (`GET /admin/tables/{table}` and its export) are public. Reading them needs no session, and the sidebar shows a Log in link instead of Log out when the visitor is not signed in. A session is required for the record forms (`GET .../new`, `GET .../{id}/edit`) and for every change: the settings `POST`, and the table `POST` and `DELETE` requests. The login and logout routes keep their own rules (the login page is public; logout needs a session).
+**Public pages and protected actions:** the settings page (`GET /settings`) and the table pages (`GET /tables/{table}` and its export) are public. Reading them needs no session, and the sidebar shows a Log in link instead of Log out when the visitor is not signed in. A session is required for the record forms (`GET .../new`, `GET .../{id}/edit`) and for every change: the settings `POST`, and the table `POST` and `DELETE` requests. The login and logout routes keep their own rules (the login page is public; logout needs a session).
 
 **Middleware** wraps the protected routes. It reads the cookie, hashes the token, and accepts it only if a `sessions` row exists. Otherwise:
 
-- an HTMX request receives `401` with `HX-Redirect: /admin/login`, so pressing Add Record, Edit, Delete, Update Now or Save Settings while signed out sends the browser to the login page;
-- any other request receives `303` to `/admin/login`.
+- an HTMX request receives `401` with `HX-Redirect: /login`, so pressing Add Record, Edit, Delete, Update Now or Save Settings while signed out sends the browser to the login page;
+- any other request receives `303` to `/login`.
 
-A request to `/admin/login` with a valid session is redirected to `/admin`.
+A request to `/login` with a valid session is redirected to `/settings`.
 
 **CSRF:** Admin mutating requests (`POST`, `DELETE`) must include the `HX-Request` header. HTMX sends it automatically, and a cross-site form cannot set it. Every admin form is an HTMX form, including login and logout, so the rule applies uniformly. Combined with `SameSite=Strict`, this blocks cross-site form submission. The admin pages therefore require JavaScript.
 
@@ -302,7 +302,7 @@ The application runs on a VPN, so the design relies on the network for protectio
 ### 4.4 Audit log
 
 - `internal/auditlog` appends to the file given by `serve --log` (default `./noticeboard.log`).
-- One line is written for each login attempt, successful or not, and for each `POST` or `DELETE` request under `/admin`, including failed ones and logout. `GET` requests are not logged. Passwords are never logged.
+- One line is written for each login attempt, successful or not, and for each `POST` or `DELETE` request under `/login`, `/logout`, `/settings` or `/tables/...`, including failed ones. `GET` requests are not logged. Passwords are never logged.
 - Each line has the form `<server-local time, yyyy-mm-dd hh:mm> <client IP> <METHOD> <path> <status> [detail]`. The client IP is the host part of `r.RemoteAddr`; proxy headers are not trusted. Login lines carry the detail `login ok <username>` or `login failed <username>`.
 - The file holds at most 1000 lines. When a new line would exceed that, the oldest lines are removed.
 - If the log cannot be written, the error is printed to stderr and the request is still handled.
@@ -313,9 +313,9 @@ The application runs on a VPN, so the design relies on the network for protectio
 
 | Method | Path       | Purpose                                                               |
 | ------ | ---------- | --------------------------------------------------------------------- |
-| GET    | `/`        | Redirects to `/clocks`                                                |
-| GET    | `/clocks`  | Full page: HTML shell, styles, font, HTMX, `app.js`; embeds the clock grid. An `HX-Request` poll gets just the clock grid fragment |
-| GET    | `/xrates`  | Full page, or the live fragment with `HX-Request`; polls every 60 seconds and updates the table plus the `Updated at` status |
+| GET    | `/`        | Redirects to `/apps/clocks`                                                |
+| GET    | `/apps/clocks`  | Full page: HTML shell, styles, font, HTMX, `app.js`; embeds the clock grid. An `HX-Request` poll gets just the clock grid fragment |
+| GET    | `/apps/xrates`  | Full page, or the live fragment with `HX-Request`; polls every 60 seconds and updates the table plus the `Updated at` status |
 | GET    | `/favicon.ico` | Empty `204 No Content`, so the browser's automatic icon request is not an error |
 | GET    | `/static/` | Embedded CSS, JavaScript and font files                               |
 
@@ -323,17 +323,17 @@ The application runs on a VPN, so the design relies on the network for protectio
 
 | Method | Path                                  | Purpose                                  |
 | ------ | ------------------------------------- | ---------------------------------------- |
-| GET    | `/admin/login`                        | Login form                               |
-| POST   | `/admin/login`                        | Authenticate and set cookie              |
-| POST   | `/admin/logout`                       | End session and clear cookie             |
-| GET    | `/admin`                              | Settings page (public)                   |
-| POST   | `/admin/settings`                     | Update settings (session required)       |
+| GET    | `/login`                        | Login form                               |
+| POST   | `/login`                        | Authenticate and set cookie              |
+| POST   | `/logout`                       | End session and clear cookie             |
+| GET    | `/settings`                              | Settings page (public)                   |
+| POST   | `/settings`                     | Update settings (session required)       |
 
 **Responses**
 
 - **Success:** A settings update returns the settings form with the stored values and the outcome after the status line's "Status: " label, under the Save Settings button: a green "Settings saved" after a successful save, or a red "Failed to save settings" when the form comes back with 422. The Update Now buttons save the form and then fetch their data: the exchange-rate button gives "Rates updated at yyyy-mm-dd hh:mm" or "Rates update failed: …"; the ships button gives "Ships updated at yyyy-mm-dd hh:mm" or "Ships update failed: …". The server renders both the text and the colour class, so no script is involved. The message has no timeout: it stays until the form is next replaced.
 - **Validation failure:** HTTP 422 with the form re-rendered, containing the error messages, in its own region. HTMX does not swap 4xx responses by default, so `app.js` enables the swap for 422 (section 6.5).
-- **Unsaved changes:** `app.js` compares the settings form with its state after the last successful save. Leaving or reloading `/admin` with unsaved edits cancels `beforeunload` and sets the message "Discard unsaved changes?". A 200 response resets the saved state; a 422 does not. Modern browsers show their own generic wording with Leave and Cancel buttons.
+- **Unsaved changes:** `app.js` compares the settings form with its state after the last successful save. Leaving or reloading `/settings` with unsaved edits cancels `beforeunload` and sets the message "Discard unsaved changes?". A 200 response resets the saved state; a 422 does not. Modern browsers show their own generic wording with Leave and Cancel buttons.
 - **Login and logout:** as section 4.2.
 
 The settings page is a full page. Its region is `#settings`.
@@ -344,13 +344,13 @@ The table pages are generic. `{table}` is a registered slug (`admintable.All`); 
 
 | Method | Path                                               | Purpose                                                    |
 | ------ | -------------------------------------------------- | ---------------------------------------------------------- |
-| GET    | `/admin/tables/{table}`                            | Page: full page, or grid fragment with `HX-Request` (public) |
-| GET    | `/admin/tables/{table}/new`                        | New-record form (session required)                         |
-| POST   | `/admin/tables/{table}`                            | Create (shows the last page; session required)             |
-| GET    | `/admin/tables/{table}/{id}/edit?page=N`           | Edit form (session required)                               |
-| POST   | `/admin/tables/{table}/{id}?page=N`                | Update every editable field (session required)             |
-| DELETE | `/admin/tables/{table}/{id}?page=N`                | Delete after `hx-confirm` (session required)               |
-| GET    | `/admin/tables/{table}/export?format=csv\|json`    | Download every row matching the active search (public)     |
+| GET    | `/tables/{table}`                            | Page: full page, or grid fragment with `HX-Request` (public) |
+| GET    | `/tables/{table}/new`                        | New-record form (session required)                         |
+| POST   | `/tables/{table}`                            | Create (shows the last page; session required)             |
+| GET    | `/tables/{table}/{id}/edit?page=N`           | Edit form (session required)                               |
+| POST   | `/tables/{table}/{id}?page=N`                | Update every editable field (session required)             |
+| DELETE | `/tables/{table}/{id}?page=N`                | Delete after `hx-confirm` (session required)               |
+| GET    | `/tables/{table}/export?format=csv\|json`    | Download every row matching the active search (public)     |
 
 - **Grid:** the table's own columns, in schema order, with raw values, and an Actions column holding Edit and Delete only. For `clocks` that is `id`, `label`, `timezone`, `enabled` (`1`/`0`), `sort`; for `xrates` it is `id`, `updated_at`, `rate`, `currency_code`; for `ships` it is its eleven columns. Without a `sort` value the adapter's `List` uses the table's default order; `clocks` uses `sort` ascending, `xrates` uses `currency_code` ascending, and `ships` uses `id` ascending (feed order).
 - **Sorting:** each column heading is a link (an `hx-get` swap of `#table-grid`) that orders the rows by that column, and clicking the sorted heading again reverses the order. `sort` names the column and `dir` is `asc` (the default) or `desc`; the page returns to 1 when the ordering changes. A `sort` that is not one of the table's columns, or a `dir` that is neither value, gives 400. The adapter applies the order in SQL, with the row ID breaking ties so paging is stable. A heading marks its column with `aria-sort` and a ▲ or ▼ triangle. The ordering is kept in the pager, heading, Edit/Delete and export URLs, and after a save or delete.
@@ -360,7 +360,7 @@ The table pages are generic. `{table}` is a registered slug (`admintable.All`); 
 - **Paging:** `page` is 1-based; missing means page 1; anything else that is not a positive whole number gives 400; a page past the end shows the last page. The count and rows are read in one transaction, and the clamping rule is `internal/paging.Clamp`. `List(ctx, pg, search, order)` applies the search before counting.
 - **Regions:** `#table-grid` and `#table-form`. Responses are out-of-band swaps of the grid and an empty form region.
 - **Errors:** a refusal gives 422 with the message in the form region, and a stale `{id}` gives 404 with the refreshed grid and "That record no longer exists.".
-- **Sidebar menu:** both admin pages (`/admin` and `/admin/tables/{table}`) share a fixed vertical menu in a left sidebar, which does not scroll with the page: `Applications` (a heading, not a link) with the indented `Clocks` (`/clocks`) and `Exchange Rates` (`/xrates`), `Tables` (a heading, not a link) with the indented `clocks` (`/admin/tables/clocks`), `xrates` (`/admin/tables/xrates`) and `ships` (`/admin/tables/ships`), and `Settings` (`/admin`). A signed-in visitor then sees `Log out` (the `POST /admin/logout` form); everyone else sees a `Log in` link to `/admin/login`. All items are bold dark grey and look the same; the current page's item also carries `aria-current="page"` for assistive technology.
+- **Sidebar menu:** both admin pages (`/settings` and `/tables/{table}`) share a fixed vertical menu in a left sidebar, which does not scroll with the page: `Applications` (a heading, not a link) with the indented `Clocks` (`/apps/clocks`) and `Exchange Rates` (`/apps/xrates`), `Tables` (a heading, not a link) with the indented `clocks` (`/tables/clocks`), `xrates` (`/tables/xrates`) and `ships` (`/tables/ships`), and `Settings` (`/settings`). A signed-in visitor then sees `Log out` (the `POST /logout` form); everyone else sees a `Log in` link to `/login`. All items are bold dark grey and look the same; the current page's item also carries `aria-current="page"` for assistive technology.
 - **Adding a table:** an adapter in `internal/admintable` plus one line in `All`. No handler, route or template changes.
 
 ## 6. Clock display
@@ -372,7 +372,7 @@ The whole clock grid is one wrapper element containing the title, the grid, and 
 ```html
 <div
   id="clocks"
-  hx-get="/clocks"
+  hx-get="/apps/clocks"
   hx-trigger="every {{.RefreshSeconds}}s"
   hx-swap="outerHTML"
 >
@@ -382,7 +382,7 @@ The whole clock grid is one wrapper element containing the title, the grid, and 
 
 Each poll replaces the entire wrapper. A change to the title, colours or refresh interval is therefore picked up within one interval, with no page reload.
 
-**Known issue:** when a browser restores `/clocks` as its selected tab at startup, the restored document can be painted without its subresources: no stylesheet and no scripts, so the page is unstyled and the clocks do not tick. DevTools shows `document.styleSheets.length` of 0 and no failed requests, and a reload fixes it. This is browser tab-restore/freeze behaviour rather than a server fault, and it is accepted as is: no client-side workaround is attempted (the page's own scripts never ran in that state). Opening the page with `serve --launch`, or reloading it, avoids the problem.
+**Known issue:** when a browser restores `/apps/clocks` as its selected tab at startup, the restored document can be painted without its subresources: no stylesheet and no scripts, so the page is unstyled and the clocks do not tick. DevTools shows `document.styleSheets.length` of 0 and no failed requests, and a reload fixes it. This is browser tab-restore/freeze behaviour rather than a server fault, and it is accepted as is: no client-side workaround is attempted (the page's own scripts never ran in that state). Opening the page with `serve --launch`, or reloading it, avoids the problem.
 
 ### 6.2 Styling
 
@@ -453,7 +453,7 @@ The clock display, exchange rates, ship schedule and table settings are configur
 
 ## 9. Desktop mode
 
-- `noticeboard serve --launch` starts the HTTP server, and once it is listening, opens `/clocks` (the clocks page) in a browser app-mode window.
+- `noticeboard serve --launch` starts the HTTP server, and once it is listening, opens `/apps/clocks` (the clocks page) in a browser app-mode window.
 - `noticeboard open [--addr ADDR]` opens an already-running clocks page in a browser app-mode window. It does not start a server. The address is optional and defaults to `127.0.0.1:8080`; it is a host and port, or a full URL.
 - The launcher tries, in order, Edge or Chrome in app mode on Windows; Chrome, Chromium, Brave or `xdg-open` on Linux; and Chrome or `open` on macOS.
 - It requires no webview library. The launcher is plain Go, and the binary needs no CGO (section 2).
@@ -506,10 +506,10 @@ Per the project guidelines. Every test builds its own database and server, so th
   - The settings page form, including the 422 validation responses and the unsaved-changes state.
   - Table pages: page parsing, the page size setting, the full page and fragment (`Vary: HX-Request`), the raw columns and Edit/Delete buttons, the prefilled new-record form, create, update, delete, validation and refusal, search (filtering, totals, literal wildcards, filter kept in pager and record URLs, no-match message), stale-record 404s, unknown slug, middleware, auditing, and a test-only second adapter proving the layer is generic.
   - Clocks page rendering with the current settings, including the empty message.
-  - Exchange rates: `/xrates` rendering, missing rates and the empty cache, Update Now success, API failure and a missing app ID, and the xrates administration table's create, edit and delete.
+  - Exchange rates: `/apps/xrates` rendering, missing rates and the empty cache, Update Now success, API failure and a missing app ID, and the xrates administration table's create, edit and delete.
   - Ship schedule: Update Now success and failure, the stored feed rows, and the ships administration table's grid and sidebar link.
 - **CLI tests:** `set rates-key` stores and clears the key, and rejects missing, extra or whitespace-containing arguments.
-- **Browser tests** use `github.com/chromedp/chromedp` to drive headless Chrome against an `httptest` server. They skip when Chrome or Chromium is not installed (or with `-short`). They check `/clocks` (document title, the nine tiles, the clock colours that come from the stylesheet, and that the HTMX poll picks up a settings change without a reload); logging in with the login page's Log in button and logging out with the admin menu's Log out button (after which `/admin` is the public page with a Log in link); the settings page's status line (green `Settings saved`, red `Failed to save settings` with the field error, including the computed colours); the Exchange Rates Update Now button fetching from a fake Open Exchange Rates server and `/xrates` showing the result; the Ships Update Now button fetching from a fake feed and `/admin/tables/ships` showing the result; the sidebar links to the table page and back; a saved title appearing on `/clocks`; and the idle log-out, which uses the shortest login timeout twice and so takes about ten seconds. The markup in section 6.4 supports adding more later.
+- **Browser tests** use `github.com/chromedp/chromedp` to drive headless Chrome against an `httptest` server. They skip when Chrome or Chromium is not installed (or with `-short`). They check `/apps/clocks` (document title, the nine tiles, the clock colours that come from the stylesheet, and that the HTMX poll picks up a settings change without a reload); logging in with the login page's Log in button and logging out with the admin menu's Log out button (after which `/settings` is the public page with a Log in link); the settings page's status line (green `Settings saved`, red `Failed to save settings` with the field error, including the computed colours); the Exchange Rates Update Now button fetching from a fake Open Exchange Rates server and `/apps/xrates` showing the result; the Ships Update Now button fetching from a fake feed and `/tables/ships` showing the result; the sidebar links to the table page and back; a saved title appearing on `/apps/clocks`; and the idle log-out, which uses the shortest login timeout twice and so takes about ten seconds. The markup in section 6.4 supports adding more later.
 - **testify** is a test-only dependency, used only where it clearly simplifies an assertion.
 
 ## 12. Implementation plan
@@ -524,8 +524,8 @@ Per the project guidelines. Every test builds its own database and server, so th
 8. **Settings UI:** form with colour pickers, number inputs and validation messages.
 9. **Desktop mode:** `serve --launch` and `open [--addr ADDR]`.
 10. **Polish:** test IDs, README run instructions (including the PocketBase reference, which is now wrong), mise tasks, the DSEG7 side-by-side check.
-11. **Exchange rates:** `internal/xrates` fetch, cache and scheduler; `settings` exchange-rate fields; `set rates-key`; the settings page fieldset and Update Now; the public `/xrates` page; and the `/admin/tables/xrates` adapter.
-12. **Ship schedule:** `internal/ships` feed parser, cache and scheduler; `settings.ships_schedule`; the settings page "Ships" fieldset and Update Now; and the `/admin/tables/ships` adapter.
+11. **Exchange rates:** `internal/xrates` fetch, cache and scheduler; `settings` exchange-rate fields; `set rates-key`; the settings page fieldset and Update Now; the public `/apps/xrates` page; and the `/tables/xrates` adapter.
+12. **Ship schedule:** `internal/ships` feed parser, cache and scheduler; `settings.ships_schedule`; the settings page "Ships" fieldset and Update Now; and the `/tables/ships` adapter.
 
 ## 13. Decisions and assumptions
 
@@ -557,7 +557,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Poll errors                 | Last good clocks display kept; "STALE" indicator outside `#clocks`, hidden on next successful swap                                                                   |
 | Validation responses        | HTTP 422 with fragment; swap enabled in `app.js`                                                                                                           |
 | Admin settings response     | Success returns the settings form with stored values and an outcome status line                                                                             |
-| Admin table pages           | Generic `/admin/tables/{table}` routes over an `internal/admintable` adapter; unknown slug is 404 (section 5.3)                                              |
+| Admin table pages           | Generic `/tables/{table}` routes over an `internal/admintable` adapter; unknown slug is 404 (section 5.3)                                              |
 | Table grid                  | The table's own columns with raw values, and Edit and Delete per row                                                                                        |
 | Table form                  | Every column except the ID; `enabled` and `sort` are edited here too; a new record uses the adapter's defaults                                              |
 | Table search                | One `q` box filtering every column (contains, without case for ASCII, `%`/`_` literal), left of Add record; Enter applies it and the box's own clear (x) resets it |
@@ -571,13 +571,13 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Exchange rates              | `xrates` cache from Open Exchange Rates `latest.json`; `updated_at` is the fetch time; rows are replaced only after a successful fetch                     |
 | Exchange rate settings      | `settings.base_currency`, `currency_codes`, `xrates_schedule`; app ID in `settings.rates_key`, set with `set rates-key`                                      |
 | Exchange rate schedule      | Local server time, default `01:00`, comma-separated `HH:MM`; empty disables automatic updates                                                               |
-| Exchange rate display       | Public `/xrates`, static page; column 3 is the base-currency value of one unit of column 1; missing rows show `—`                                            |
-| xrates admin table          | Generic `/admin/tables/xrates`; the table has an `id` for the generic layer; manual edits are overwritten by the next rate update                            |
+| Exchange rate display       | Public `/apps/xrates`, static page; column 3 is the base-currency value of one unit of column 1; missing rows show `—`                                            |
+| xrates admin table          | Generic `/tables/xrates`; the table has an `id` for the generic layer; manual edits are overwritten by the next rate update                            |
 | Ship schedule               | `ships` cache from the Port of Tauranga CSV feed; `updated_at` is the feed's generation time; rows are replaced only after a successful download            |
 | Ship schedule settings      | `settings.ships_schedule`, comma-separated local `HH:MM`, default `01:00`; empty disables automatic updates                                                |
 | Ship times                  | Feed times are Pacific/Auckland local; stored as server-local wall time (`yyyy-mm-dd hh:mm`)                                                                                                |
 | Ship ports                  | The feed is unquoted, so the two ports are split at the first comma followed by a non-space character                                                      |
-| ships admin table           | Generic `/admin/tables/ships`; the table has an `id` for the generic layer; manual edits are overwritten by the next download                               |
+| ships admin table           | Generic `/tables/ships`; the table has an `id` for the generic layer; manual edits are overwritten by the next download                               |
 | Scope                       | Clocks, exchange rates and the ship schedule; English only                                                                                                 |
 | UTC label                   | "UTC" (mock-up says "G.M.T.")                                                                                                                              |
 | Canada zone                 | `America/Vancouver` (matches the mock-up during PDT; an assumption)                                                                                        |

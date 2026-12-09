@@ -19,14 +19,14 @@
 
 {{define "login-form"}}
 <form id="login-form" class="login-form" data-testid="login-form"
-      hx-post="/admin/login" hx-target="this" hx-swap="outerHTML">
+      hx-post="/login" hx-target="this" hx-swap="outerHTML">
   {{with .Error}}<p class="error" role="alert" data-testid="login-error">{{.}}</p>{{end}}
   <label for="username">Username</label>
   <input id="username" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" value="{{.Username}}" autofocus required>
   <label for="password">Password</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required>
   <button type="submit">Log in</button>
-  <a class="button" href="/clocks" data-testid="login-cancel" data-history-back>Cancel</a>
+  <a class="button" href="/apps/clocks" data-testid="login-cancel" data-history-back>Cancel</a>
   {{if .NoAdmin}}<p class="hint" data-testid="admin-hint">No administrator account exists yet. Create one from the command line:
     <code>noticeboard set admin USERNAME</code></p>{{end}}
 </form>
@@ -60,7 +60,7 @@
 
 {{define "settings-form"}}
 <form id="settings-form" class="settings-form" data-testid="settings-form"
-      hx-post="/admin/settings" hx-target="this" hx-swap="outerHTML">
+      hx-post="/settings" hx-target="this" hx-swap="outerHTML">
   <fieldset class="settings-group">
     <legend>General</legend>
     <div class="field">
@@ -125,7 +125,7 @@
       <div class="field-row">
         <input id="xrates_schedule" name="xrates_schedule" type="text" value="{{.XratesSchedule}}">
         <button type="button" data-testid="update-rates" hx-disabled-elt="this"
-                hx-post="/admin/settings" hx-vals='{"update_rates":"1"}'
+                hx-post="/settings" hx-vals='{"update_rates":"1"}'
                 hx-include="#settings-form" hx-target="#settings-form" hx-swap="outerHTML">Update Now</button>
       </div>
       <p class="hint">Comma-separated times in HH:MM format; empty disables automatic updates.</p>
@@ -142,7 +142,7 @@
       <div class="field-row">
         <input id="ships_schedule" name="ships_schedule" type="text" value="{{.ShipsSchedule}}">
         <button type="button" data-testid="update-ships" hx-disabled-elt="this"
-                hx-post="/admin/settings" hx-vals='{"update_ships":"1"}'
+                hx-post="/settings" hx-vals='{"update_ships":"1"}'
                 hx-include="#settings-form" hx-target="#settings-form" hx-swap="outerHTML">Update Now</button>
       </div>
       <p class="hint">Comma-separated times in HH:MM format; empty disables automatic updates.</p>

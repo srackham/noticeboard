@@ -12,9 +12,15 @@ import (
 // maxBodyBytes is the largest request body the server reads (DESIGN.md section 2.2).
 const maxBodyBytes = 64 << 10
 
-// isAdminPath reports whether path is under /admin, the session-protected area.
+// isAdminPath reports whether path belongs to the administration area: the
+// settings and table pages, and the login and logout routes. It selects the
+// responses that must not be cached and the requests that are audited.
 func isAdminPath(path string) bool {
-	return path == "/admin" || strings.HasPrefix(path, "/admin/")
+	switch path {
+	case "/settings", "/login", "/logout":
+		return true
+	}
+	return path == "/tables" || strings.HasPrefix(path, "/tables/")
 }
 
 // securityHeaders sets the headers that every response carries.
@@ -68,7 +74,7 @@ func setAuditDetail(r *http.Request, text string) {
 	}
 }
 
-// auditLog writes one line for each mutating request under /admin, with its
+// auditLog writes one line for each mutating administration request, with its
 // final status and any detail (DESIGN.md section 4.4). A write error is printed
 // to stderr and the request is still served.
 func (s *Server) auditLog(next http.Handler) http.Handler {
@@ -90,7 +96,7 @@ func (s *Server) auditLog(next http.Handler) http.Handler {
 	})
 }
 
-// isAuditable reports whether a request is a mutating request under /admin.
+// isAuditable reports whether a request is a mutating administration request.
 func isAuditable(r *http.Request) bool {
 	mutating := r.Method == http.MethodPost || r.Method == http.MethodDelete
 	return mutating && isAdminPath(r.URL.Path)

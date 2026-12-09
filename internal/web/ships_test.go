@@ -12,7 +12,7 @@ import (
 	"noticeboard/internal/ships"
 )
 
-const shipsPath = "/admin/tables/ships"
+const shipsPath = "/tables/ships"
 
 // fakeShipsFeed is a short copy of the shipping CSV feed, with its section
 // title, header row, trailing commas and unquoted port commas.
@@ -45,7 +45,7 @@ func TestUpdateShipsNowDownloads(t *testing.T) {
 
 	form := validSettingsForm()
 	form.Set("update_ships", "1")
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -109,7 +109,7 @@ func TestUpdateShipsFailureReportsStatus(t *testing.T) {
 
 	form := validSettingsForm()
 	form.Set("update_ships", "1")
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
@@ -138,7 +138,7 @@ func TestUpdateShipsNowUsesLocalTimeZone(t *testing.T) {
 	form := validSettingsForm()
 	form.Set("local_timezone", "America/New_York")
 	form.Set("update_ships", "1")
-	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}

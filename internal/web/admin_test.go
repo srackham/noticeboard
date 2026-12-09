@@ -94,7 +94,7 @@ func clockID(t *testing.T, sqlDB *sql.DB, zone string) string {
 
 // login posts the login form as HTMX would.
 func login(h http.Handler, username, password string) *httptest.ResponseRecorder {
-	return serve(h, formRequest("/admin/login", url.Values{"username": {username}, "password": {password}}, true))
+	return serve(h, formRequest("/login", url.Values{"username": {username}, "password": {password}}, true))
 }
 
 // sessionCookie returns the session cookie set by rec, or nil.
@@ -127,18 +127,18 @@ func countRows(t *testing.T, sqlDB *sql.DB, table string) int {
 func TestLoginPageShowsForm(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
-	rec := serve(h, httptest.NewRequest(http.MethodGet, "/admin/login", nil))
+	rec := serve(h, httptest.NewRequest(http.MethodGet, "/login", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
 		`id="login-form"`,
-		`hx-post="/admin/login"`,
+		`hx-post="/login"`,
 		`id="username" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" value="" autofocus required`,
 		`name="password"`,
 		`type="password"`,
-		`<a class="button" href="/clocks" data-testid="login-cancel" data-history-back>Cancel</a>`,
+		`<a class="button" href="/apps/clocks" data-testid="login-cancel" data-history-back>Cancel</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("login page missing %q", want)
@@ -150,13 +150,13 @@ func TestLoginPageHintOnlyWithoutAdmin(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 
-	body := serve(h, httptest.NewRequest(http.MethodGet, "/admin/login", nil)).Body.String()
+	body := serve(h, httptest.NewRequest(http.MethodGet, "/login", nil)).Body.String()
 	if !strings.Contains(body, "noticeboard set admin USERNAME") {
 		t.Errorf("hint missing with no admin:\n%s", body)
 	}
 
 	seedAdmin(t, sqlDB)
-	body = serve(h, httptest.NewRequest(http.MethodGet, "/admin/login", nil)).Body.String()
+	body = serve(h, httptest.NewRequest(http.MethodGet, "/login", nil)).Body.String()
 	if strings.Contains(body, `data-testid="admin-hint"`) {
 		t.Error("hint shown after an admin exists")
 	}
@@ -171,16 +171,16 @@ func TestLoginSucceeds(t *testing.T) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204", rec.Code)
 	}
-	if got := rec.Header().Get("HX-Redirect"); got != "/admin" {
-		t.Errorf("HX-Redirect = %q, want /admin", got)
+	if got := rec.Header().Get("HX-Redirect"); got != "/settings" {
+		t.Errorf("HX-Redirect = %q, want /settings", got)
 	}
 
 	c := sessionCookie(rec)
 	if c == nil {
 		t.Fatal("no session cookie set")
 	}
-	if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Path != "/admin" {
-		t.Errorf("cookie = %+v, want HttpOnly, SameSite=Strict, Path=/admin", c)
+	if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Path != "/" {
+		t.Errorf("cookie = %+v, want HttpOnly, SameSite=Strict, Path=/", c)
 	}
 	if c.Secure {
 		t.Error("cookie is Secure over plain HTTP")
@@ -192,7 +192,7 @@ func TestLoginSucceeds(t *testing.T) {
 		t.Errorf("sessions rows = %d, want 1", countRows(t, sqlDB, "sessions"))
 	}
 
-	settings := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin", nil), c))
+	settings := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/settings", nil), c))
 	if settings.Code != http.StatusOK || !strings.Contains(settings.Body.String(), "<h1>Settings</h1>") {
 		t.Errorf("settings page with session: status %d", settings.Code)
 	}
@@ -203,7 +203,7 @@ func TestLoginCookieIsSecureOverTLS(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	req := formRequest("/admin/login", url.Values{"username": {adminUsername}, "password": {adminPassword}}, true)
+	req := formRequest("/login", url.Values{"username": {adminUsername}, "password": {adminPassword}}, true)
 	req.TLS = &tls.ConnectionState{}
 	c := sessionCookie(serve(h, req))
 	if c == nil || !c.Secure {
@@ -264,7 +264,7 @@ func TestLoginRequiresHTMXHeader(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	req := formRequest("/admin/login", url.Values{"username": {adminUsername}, "password": {adminPassword}}, false)
+	req := formRequest("/login", url.Values{"username": {adminUsername}, "password": {adminPassword}}, false)
 	rec := serve(h, req)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", rec.Code)
@@ -278,7 +278,7 @@ func TestLoginRejectsOversizedBody(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
 	big := url.Values{"username": {strings.Repeat("a", 70<<10)}}
-	rec := serve(h, formRequest("/admin/login", big, true))
+	rec := serve(h, formRequest("/login", big, true))
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("status = %d, want 413", rec.Code)
 	}
@@ -288,7 +288,7 @@ func TestSettingsPageIsPublic(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
 
-	rec := serve(h, httptest.NewRequest(http.MethodGet, "/admin", nil))
+	rec := serve(h, httptest.NewRequest(http.MethodGet, "/settings", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("no session: status %d, want 200", rec.Code)
 	}
@@ -310,9 +310,9 @@ func TestLoginPageRedirectsWhenLoggedIn(t *testing.T) {
 	seedAdmin(t, sqlDB)
 	c := sessionCookie(login(h, adminUsername, adminPassword))
 
-	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin/login", nil), c))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin" {
-		t.Errorf("status %d, Location %q; want 303 to /admin", rec.Code, rec.Header().Get("Location"))
+	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/login", nil), c))
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/settings" {
+		t.Errorf("status %d, Location %q; want 303 to /settings", rec.Code, rec.Header().Get("Location"))
 	}
 }
 
@@ -322,29 +322,29 @@ func TestLogoutEndsSession(t *testing.T) {
 	seedAdmin(t, sqlDB)
 	c := sessionCookie(login(h, adminUsername, adminPassword))
 
-	req := withCookie(httptest.NewRequest(http.MethodPost, "/admin/logout", nil), c)
+	req := withCookie(httptest.NewRequest(http.MethodPost, "/logout", nil), c)
 	req.Header.Set("HX-Request", "true")
 	rec := serve(h, req)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204", rec.Code)
 	}
-	if got := rec.Header().Get("HX-Redirect"); got != "/admin/login" {
-		t.Errorf("HX-Redirect = %q, want /admin/login", got)
+	if got := rec.Header().Get("HX-Redirect"); got != "/login" {
+		t.Errorf("HX-Redirect = %q, want /login", got)
 	}
 	cleared := sessionCookie(rec)
-	if cleared == nil || cleared.MaxAge >= 0 || cleared.Path != "/admin" {
-		t.Errorf("logout cookie = %+v, want expired (Max-Age=0) with Path=/admin", cleared)
+	if cleared == nil || cleared.MaxAge >= 0 || cleared.Path != "/" {
+		t.Errorf("logout cookie = %+v, want expired (Max-Age=0) with Path=/", cleared)
 	}
 	if n := countRows(t, sqlDB, "sessions"); n != 0 {
 		t.Errorf("sessions after logout = %d, want 0", n)
 	}
 	// The settings page is public, but the old cookie no longer signs in:
 	// it shows the Log in link and its changes are refused.
-	rec = serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin", nil), c))
+	rec = serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/settings", nil), c))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `data-testid="login"`) {
 		t.Errorf("old cookie after logout: status %d, want the public page with Log in", rec.Code)
 	}
-	req = withCookie(httptest.NewRequest(http.MethodPost, "/admin/settings", strings.NewReader(validSettingsForm().Encode())), c)
+	req = withCookie(httptest.NewRequest(http.MethodPost, "/settings", strings.NewReader(validSettingsForm().Encode())), c)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("HX-Request", "true")
 	if rec := serve(h, req); rec.Code != http.StatusUnauthorized {
@@ -359,39 +359,34 @@ func TestLogoutRequiresSessionAndHTMX(t *testing.T) {
 	c := sessionCookie(login(h, adminUsername, adminPassword))
 
 	// Without HX-Request the logout is refused and the session survives.
-	if rec := serve(h, withCookie(httptest.NewRequest(http.MethodPost, "/admin/logout", nil), c)); rec.Code != http.StatusForbidden {
+	if rec := serve(h, withCookie(httptest.NewRequest(http.MethodPost, "/logout", nil), c)); rec.Code != http.StatusForbidden {
 		t.Errorf("logout without HX-Request: status %d, want 403", rec.Code)
 	}
-	if rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin", nil), c)); rec.Code != http.StatusOK {
+	if rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/settings", nil), c)); rec.Code != http.StatusOK {
 		t.Errorf("session after refused logout: status %d, want 200", rec.Code)
 	}
 
 	// Without a session, logout redirects to the login page.
-	req := httptest.NewRequest(http.MethodPost, "/admin/logout", nil)
+	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
 	req.Header.Set("HX-Request", "true")
-	if rec := serve(h, req); rec.Code != http.StatusUnauthorized || rec.Header().Get("HX-Redirect") != "/admin/login" {
+	if rec := serve(h, req); rec.Code != http.StatusUnauthorized || rec.Header().Get("HX-Redirect") != "/login" {
 		t.Errorf("logout without session: status %d, HX-Redirect %q", rec.Code, rec.Header().Get("HX-Redirect"))
 	}
 }
 
-func TestUnknownAdminPathNeedsSession(t *testing.T) {
+func TestSettingsSubpathIsNotFound(t *testing.T) {
 	t.Parallel()
-	h, sqlDB := newTestServer(t)
-	seedAdmin(t, sqlDB)
+	h, _ := newTestServer(t)
 
-	if rec := serve(h, httptest.NewRequest(http.MethodGet, "/admin/nothing", nil)); rec.Code != http.StatusSeeOther {
-		t.Errorf("unknown path without session: status %d, want 303", rec.Code)
-	}
-	c := sessionCookie(login(h, adminUsername, adminPassword))
-	if rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/admin/nothing", nil), c)); rec.Code != http.StatusNotFound {
-		t.Errorf("unknown path with session: status %d, want 404", rec.Code)
+	if rec := serve(h, httptest.NewRequest(http.MethodGet, "/settings/nothing", nil)); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown path: status %d, want 404", rec.Code)
 	}
 }
 
 func TestSecurityHeaders(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
-	for _, path := range []string{"/", "/clocks", "/admin/login"} {
+	for _, path := range []string{"/", "/apps/clocks", "/login"} {
 		rec := serve(h, httptest.NewRequest(http.MethodGet, path, nil))
 		if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 			t.Errorf("%s: X-Content-Type-Options = %q", path, got)
@@ -431,21 +426,21 @@ func TestAuditLogRecordsLoginsAndAdminChanges(t *testing.T) {
 
 	// GET requests are not logged.
 	serve(h, httptest.NewRequest(http.MethodGet, "/", nil))
-	serve(h, httptest.NewRequest(http.MethodGet, "/admin/login", nil))
+	serve(h, httptest.NewRequest(http.MethodGet, "/login", nil))
 
 	login(h, adminUsername, "wrong")
 	rec := login(h, adminUsername, adminPassword)
 	c := sessionCookie(rec)
-	serve(h, withCookie(formRequest("/admin/logout", nil, true), c))
+	serve(h, withCookie(formRequest("/logout", nil, true), c))
 
 	lines := auditLines(t, logPath)
 	if len(lines) != 3 {
 		t.Fatalf("audit lines = %d, want 3:\n%s", len(lines), strings.Join(lines, "\n"))
 	}
 	wants := []string{
-		"192.0.2.1 POST /admin/login 422 login failed admin@example.com",
-		"192.0.2.1 POST /admin/login 204 login ok admin@example.com",
-		"192.0.2.1 POST /admin/logout 204",
+		"192.0.2.1 POST /login 422 login failed admin@example.com",
+		"192.0.2.1 POST /login 204 login ok admin@example.com",
+		"192.0.2.1 POST /logout 204",
 	}
 	for i, want := range wants {
 		if !strings.Contains(lines[i], want) {
@@ -465,10 +460,10 @@ func TestAuditLogRecordsRefusedMutation(t *testing.T) {
 	h := srv.Handler()
 	seedAdmin(t, sqlDB)
 
-	serve(h, formRequest("/admin/login", url.Values{"username": {adminUsername}}, false))
+	serve(h, formRequest("/login", url.Values{"username": {adminUsername}}, false))
 
 	lines := auditLines(t, logPath)
-	if len(lines) != 1 || !strings.Contains(lines[0], "POST /admin/login 403") {
+	if len(lines) != 1 || !strings.Contains(lines[0], "POST /login 403") {
 		t.Errorf("audit lines = %q, want one line for the refused POST", lines)
 	}
 }

@@ -208,18 +208,18 @@ func (q tableQuery) stateValues() url.Values {
 
 // gridURL is the grid's URL for the state.
 func (q tableQuery) gridURL(slug string) string {
-	return "/admin/tables/" + slug + "?" + q.gridQuery()
+	return "/tables/" + slug + "?" + q.gridQuery()
 }
 
 // recordURL is the URL of a record's update or delete route, with the grid
 // state that the response should re-render.
 func recordURL(slug string, id int64, q tableQuery) string {
-	return "/admin/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "?" + q.gridQuery()
+	return "/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "?" + q.gridQuery()
 }
 
 // recordEditURL is the URL of a record's edit form, with the grid state.
 func recordEditURL(slug string, id int64, q tableQuery) string {
-	return "/admin/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "/edit?" + q.gridQuery()
+	return "/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "/edit?" + q.gridQuery()
 }
 
 // gridQuery is the encoded query string for the grid state.
@@ -233,9 +233,9 @@ func (q tableQuery) gridQuery() string {
 // refreshed grid keeps them.
 func tableAction(slug string, q tableQuery) string {
 	if v := q.stateValues(); len(v) > 0 {
-		return "/admin/tables/" + slug + "?" + v.Encode()
+		return "/tables/" + slug + "?" + v.Encode()
 	}
-	return "/admin/tables/" + slug
+	return "/tables/" + slug
 }
 
 // sortURL is the URL that orders the grid by column, toggling the direction
@@ -248,7 +248,7 @@ func sortURL(slug, column string, q tableQuery) string {
 	if q.Order.Column == column && !q.Order.Desc {
 		v.Set("dir", "desc")
 	}
-	return "/admin/tables/" + slug + "?" + v.Encode()
+	return "/tables/" + slug + "?" + v.Encode()
 }
 
 // newTableView builds the grid data from a page of records, the grid state and
@@ -381,7 +381,7 @@ func (s *Server) handleTablePage(w http.ResponseWriter, r *http.Request) {
 func tableExportURL(slug, format string, q tableQuery) string {
 	v := q.stateValues()
 	v.Set("format", format)
-	return "/admin/tables/" + slug + "/export?" + v.Encode()
+	return "/tables/" + slug + "/export?" + v.Encode()
 }
 
 // handleTableExport downloads every matching row as CSV or JSON. The search

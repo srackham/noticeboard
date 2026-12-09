@@ -36,7 +36,7 @@ type clockView struct {
 
 // handleRootRedirect sends the root path to the clocks page's canonical URL.
 func (s *Server) handleRootRedirect(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/clocks", http.StatusFound)
+	http.Redirect(w, r, "/apps/clocks", http.StatusFound)
 }
 
 // handleClocks serves the clocks page. A normal request gets the full page with
