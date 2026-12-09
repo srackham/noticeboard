@@ -364,3 +364,45 @@ func TestXratesTableAcceptsTypedDateAndTime(t *testing.T) {
 		t.Errorf("stored updated_at = %q, want the canonical form", stored)
 	}
 }
+
+// TestUpdateNowUsesLocalTimeZone checks that a saved local time zone is used for
+// the fetched timestamps and the status line.
+func TestUpdateNowUsesLocalTimeZone(t *testing.T) {
+	t.Parallel()
+	srv, sqlDB := newServer(t, nil)
+	h := srv.Handler()
+	c := adminSession(t, h, sqlDB)
+
+	if err := settings.SetRatesKey(context.Background(), sqlDB, "test-app"); err != nil {
+		t.Fatalf("SetRatesKey: %v", err)
+	}
+	fake := fakeRatesServer(t, http.StatusOK, fakeRatesBody)
+	srv.rates = xrates.NewWithOptions(sqlDB, xrates.Options{
+		BaseURL: fake.URL + "/",
+		Now:     func() time.Time { return fixedNow },
+	})
+
+	form := validSettingsForm()
+	form.Set("local_timezone", "America/New_York")
+	form.Set("update_rates", "1")
+	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+	want := "Rates updated at " + localtime.FormatIn(fixedNow, ny)
+	if !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("response missing %q:\n%s", want, rec.Body.String())
+	}
+	var stored string
+	if err := sqlDB.QueryRow(`SELECT updated_at FROM xrates LIMIT 1`).Scan(&stored); err != nil {
+		t.Fatalf("read stored updated_at: %v", err)
+	}
+	if wantStored := localtime.FormatIn(fixedNow, ny); stored != wantStored {
+		t.Errorf("stored updated_at = %q, want %q", stored, wantStored)
+	}
+}

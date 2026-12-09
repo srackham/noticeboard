@@ -237,3 +237,27 @@ func TestXratesCreateValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestXratesDefaultsUseLocalTimeZone(t *testing.T) {
+	sqlDB := newTestDB(t)
+	if _, err := sqlDB.Exec(`UPDATE settings SET local_timezone = 'America/New_York'`); err != nil {
+		t.Fatalf("set local_timezone: %v", err)
+	}
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+
+	before := time.Now()
+	values, err := NewXrates(sqlDB).Defaults(t.Context())
+	if err != nil {
+		t.Fatalf("Defaults: %v", err)
+	}
+	got, err := localtime.ParseIn(values["updated_at"], ny)
+	if err != nil {
+		t.Fatalf("default updated_at %q: %v", values["updated_at"], err)
+	}
+	if d := got.Sub(before); d < -time.Minute || d > time.Minute {
+		t.Errorf("default updated_at = %v, want the current time in the configured zone", got)
+	}
+}

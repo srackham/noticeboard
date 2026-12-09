@@ -179,7 +179,7 @@ func TestValidateValues(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			v := sampleValues()
 			tt.mutate(&v)
-			_, errs := validateValues(v)
+			_, errs := validateValues(v, time.Local)
 			if _, ok := errs[tt.wantField]; !ok {
 				t.Errorf("errors = %v, want an error for %s", errs, tt.wantField)
 			}
@@ -189,7 +189,7 @@ func TestValidateValues(t *testing.T) {
 	v := sampleValues()
 	v.ArrivesAt = ""
 	v.DepartsAt = ""
-	if _, errs := validateValues(v); len(errs) > 0 {
+	if _, errs := validateValues(v, time.Local); len(errs) > 0 {
 		t.Errorf("blank times were rejected: %v", errs)
 	}
 }

@@ -320,3 +320,27 @@ func TestCreateAcceptsNow(t *testing.T) {
 		t.Errorf("stored now = %v, want within a minute of %v", stored, before)
 	}
 }
+
+func TestReplaceUsesConfiguredZone(t *testing.T) {
+	sqlDB := newTestDB(t)
+	ctx := t.Context()
+	if _, err := sqlDB.Exec(`UPDATE settings SET local_timezone = 'America/New_York'`); err != nil {
+		t.Fatalf("set local_timezone: %v", err)
+	}
+
+	if err := Replace(ctx, sqlDB, defaultUpdatedAt(), map[string]float64{"NZD": 1}, []string{"NZD"}, "NZD"); err != nil {
+		t.Fatalf("Replace: %v", err)
+	}
+	got, err := AllRates(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("AllRates: %v", err)
+	}
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+	want := localtime.FormatIn(defaultUpdatedAt(), ny)
+	if r := got["NZD"]; r.UpdatedAt != want {
+		t.Errorf("updated_at = %q, want %q", r.UpdatedAt, want)
+	}
+}

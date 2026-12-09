@@ -59,3 +59,41 @@ func TestParseInputAtRejects(t *testing.T) {
 		}
 	}
 }
+
+func TestLocation(t *testing.T) {
+	loc, err := Location("")
+	if err != nil || loc != time.Local {
+		t.Fatalf("Location(\"\") = %v, %v; want time.Local", loc, err)
+	}
+	loc, err = Location(" Australia/Sydney ")
+	if err != nil || loc.String() != "Australia/Sydney" {
+		t.Errorf("Location(Australia/Sydney) = %v, %v", loc, err)
+	}
+	for _, bad := range []string{"Local", "Bad/Zone"} {
+		if _, err := Location(bad); err == nil {
+			t.Errorf("Location(%q) was accepted", bad)
+		}
+	}
+}
+
+func TestParseInputInUsesZone(t *testing.T) {
+	loc := time.FixedZone("UTC-4", -4*3600)
+	// 02:30 UTC is the previous day in UTC-4.
+	now := time.Date(2026, time.December, 9, 2, 30, 0, 0, time.UTC)
+
+	got, err := ParseInputIn("1:5", now, loc)
+	if err != nil {
+		t.Fatalf("ParseInputIn time only: %v", err)
+	}
+	if want := time.Date(2026, time.December, 8, 1, 5, 0, 0, loc); !got.Equal(want) {
+		t.Errorf("time-only parse = %v, want %v", got, want)
+	}
+
+	got, err = ParseInputIn("now", now, loc)
+	if err != nil {
+		t.Fatalf("ParseInputIn now: %v", err)
+	}
+	if want := now.In(loc); !got.Equal(want) {
+		t.Errorf("now parse = %v, want %v", got, want)
+	}
+}

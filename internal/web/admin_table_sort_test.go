@@ -20,7 +20,7 @@ func TestTableSortHeadings(t *testing.T) {
 	for _, want := range []string{
 		`href="` + clocksPath + `?dir=desc&amp;sort=label"`,
 		`aria-sort="ascending"`,
-		`▲`,
+		`▼`,
 	} {
 		if !strings.Contains(asc, want) {
 			t.Errorf("ascending grid missing %q:\n%s", want, asc)
@@ -31,7 +31,7 @@ func TestTableSortHeadings(t *testing.T) {
 	for _, want := range []string{
 		`href="` + clocksPath + `?sort=label"`,
 		`aria-sort="descending"`,
-		`▼`,
+		`▲`,
 	} {
 		if !strings.Contains(desc, want) {
 			t.Errorf("descending grid missing %q:\n%s", want, desc)

@@ -17,24 +17,59 @@ const Layout = "2006-01-02 15:04"
 // ErrInvalid reports a typed value that is not an accepted date and time.
 var ErrInvalid = errors.New("not a date and time")
 
+// Location returns the zone for stored timestamps: the server's local zone when
+// name is empty, otherwise the named IANA zone. "Local" is rejected because it
+// is not a fixed zone.
+func Location(name string) (*time.Location, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return time.Local, nil
+	}
+	if name == "Local" {
+		return nil, ErrInvalid
+	}
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return nil, ErrInvalid
+	}
+	return loc, nil
+}
+
 // Format renders t as the server's local wall time, to the minute.
 func Format(t time.Time) string {
-	return t.In(time.Local).Format(Layout)
+	return FormatIn(t, time.Local)
+}
+
+// FormatIn renders t as a wall time in loc, to the minute.
+func FormatIn(t time.Time, loc *time.Location) string {
+	return t.In(loc).Format(Layout)
 }
 
 // Parse reads a stored value as the server's local wall time. Use ParseInput
 // for values typed into a form.
 func Parse(s string) (time.Time, error) {
-	return time.ParseInLocation(Layout, s, time.Local)
+	return ParseIn(s, time.Local)
+}
+
+// ParseIn reads a stored value as a wall time in loc.
+func ParseIn(s string, loc *time.Location) (time.Time, error) {
+	return time.ParseInLocation(Layout, s, loc)
 }
 
 // ParseInput parses a date and time typed into a form, using the current time
-// for the defaults. See ParseInputAt for the accepted forms.
+// for the defaults in the server's local zone. See ParseInputAt for the
+// accepted forms.
 func ParseInput(s string) (time.Time, error) {
-	return ParseInputAt(s, time.Now())
+	return ParseInputIn(s, time.Now(), time.Local)
 }
 
-// ParseInputAt parses a date and time typed into a form. The accepted forms are
+// ParseInputAt parses a typed value using now for the defaults in the server's
+// local zone.
+func ParseInputAt(s string, now time.Time) (time.Time, error) {
+	return ParseInputIn(s, now, time.Local)
+}
+
+// ParseInputIn parses a date and time typed into a form. The accepted forms are
 //
 //	[<year>-]<month>-<day>[ <hour>:<minutes>]
 //	<day>/<month>[/<year>][ <hour>:<minutes>]
@@ -44,11 +79,12 @@ func ParseInput(s string) (time.Time, error) {
 // The year is four digits, or two digits in now's century. The month, day, hour
 // and minute may be one or two digits; a missing year is now's year, a missing
 // time is 00:00, and a time without a date is now's date. "now" is now, to the
-// minute. now supplies those defaults and the value of "now".
-func ParseInputAt(s string, now time.Time) (time.Time, error) {
+// minute. now supplies those defaults and the value of "now", which are in loc.
+func ParseInputIn(s string, now time.Time, loc *time.Location) (time.Time, error) {
 	s = strings.TrimSpace(s)
+	localNow := now.In(loc)
 	if strings.EqualFold(s, "now") {
-		return now.Truncate(time.Minute), nil
+		return localNow.Truncate(time.Minute), nil
 	}
 
 	datePart, timePart := splitInput(s)
@@ -59,15 +95,15 @@ func ParseInputAt(s string, now time.Time) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	year, month, day := now.Date()
+	year, month, day := localNow.Date()
 	if datePart != "" {
-		year, month, day, err = parseDate(datePart, now.Year())
+		year, month, day, err = parseDate(datePart, localNow.Year())
 		if err != nil {
 			return time.Time{}, err
 		}
 	}
 
-	t := time.Date(year, month, day, hour, minute, 0, 0, time.Local)
+	t := time.Date(year, month, day, hour, minute, 0, 0, loc)
 	if t.Year() != year || t.Month() != month || t.Day() != day {
 		return time.Time{}, ErrInvalid // the components did not name a real date
 	}

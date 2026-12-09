@@ -86,7 +86,11 @@ func (u *Updater) Update(ctx context.Context) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("shipping CSV returned HTTP %s", resp.Status)
 	}
 
-	rows, skipped, err := Parse(bytes.NewReader(body))
+	loc, err := storedZone(ctx, u.db)
+	if err != nil {
+		return time.Time{}, err
+	}
+	rows, skipped, err := Parse(bytes.NewReader(body), loc)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -99,7 +103,7 @@ func (u *Updater) Update(ctx context.Context) (time.Time, error) {
 	if err := Replace(ctx, u.db, rows); err != nil {
 		return time.Time{}, err
 	}
-	updatedAt, err := localtime.Parse(rows[0].UpdatedAt)
+	updatedAt, err := localtime.ParseIn(rows[0].UpdatedAt, loc)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("shipping CSV date: %w", err)
 	}

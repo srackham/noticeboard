@@ -27,6 +27,7 @@ func validSettingsForm() url.Values {
 		"currency_codes":    {"USD,AUD,CNY,EUR,JPY"},
 		"xrates_schedule":   {"01:00"},
 		"ships_schedule":    {"01:00"},
+		"local_timezone":    {""},
 	}
 }
 
@@ -53,7 +54,12 @@ func TestSettingsPageShowsForm(t *testing.T) {
 		`name="table_page_size" type="number" min="5" max="100" step="1" value="20"`,
 		`<legend>General</legend>`,
 		`name="login_timeout" type="text" inputmode="decimal" value="15"`,
-		`Login time out in minutes`,
+		`Login idle time-out in minutes`,
+		`data-testid="local-timezone"`,
+		`name="local_timezone"`,
+		`>Server local time</option>`,
+		`The time zone of stored date/time timestamps`,
+		`value="Australia/Sydney"`,
 		`data-idle-timeout="900"`,
 		`<legend>Clocks</legend>`,
 		`<legend>Exchange Rates</legend>`,
@@ -248,5 +254,53 @@ func TestAdminMenuOrder(t *testing.T) {
 		if !strings.Contains(body, `aria-current="page"`) {
 			t.Errorf("%s: current page not marked", page)
 		}
+	}
+}
+
+func TestSaveLocalTimeZone(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+
+	form := validSettingsForm()
+	form.Set("local_timezone", "Australia/Sydney")
+	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `value="Australia/Sydney" selected`) {
+		t.Errorf("selected zone not shown:\n%s", rec.Body.String())
+	}
+
+	var stored string
+	if err := sqlDB.QueryRow(`SELECT local_timezone FROM settings WHERE id = 1`).Scan(&stored); err != nil {
+		t.Fatalf("read local_timezone: %v", err)
+	}
+	if stored != "Australia/Sydney" {
+		t.Errorf("stored local_timezone = %q, want Australia/Sydney", stored)
+	}
+}
+
+func TestSaveLocalTimeZoneRejectsUnknownZone(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+
+	form := validSettingsForm()
+	form.Set("local_timezone", "Bad/Zone")
+	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422:\n%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `data-testid="error-local_timezone"`) {
+		t.Errorf("zone error missing:\n%s", rec.Body.String())
+	}
+
+	var stored string
+	if err := sqlDB.QueryRow(`SELECT local_timezone FROM settings WHERE id = 1`).Scan(&stored); err != nil {
+		t.Fatalf("read local_timezone: %v", err)
+	}
+	if stored != "" {
+		t.Errorf("stored local_timezone = %q after a rejected save, want empty", stored)
 	}
 }

@@ -66,8 +66,24 @@
     <div class="field">
       <label for="login_timeout">Login timeout</label>
       <input id="login_timeout" name="login_timeout" type="text" inputmode="decimal" value="{{.LoginTimeout}}">
-      <p class="hint">Login time out in minutes</p>
+      <p class="hint">Login idle time-out in minutes</p>
       {{with index .Errors "login_timeout"}}<p class="field-error" data-testid="error-login_timeout">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field">
+      <label for="local_timezone">Local time zone</label>
+      <select id="local_timezone" name="local_timezone" data-testid="local-timezone">
+        <option value=""{{if eq .LocalTimeZone ""}} selected{{end}}>Server local time</option>
+        {{- range .TimeZoneGroups}}
+        <optgroup label="{{.Name}}">
+          {{- range .Options}}
+          <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Value}}</option>
+          {{- end}}
+        </optgroup>
+        {{- end}}
+      </select>
+      <p class="hint">The time zone of stored date/time timestamps</p>
+      {{with index .Errors "local_timezone"}}<p class="field-error" data-testid="error-local_timezone">{{.}}</p>{{end}}
     </div>
   </fieldset>
 

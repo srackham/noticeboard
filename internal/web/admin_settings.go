@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"noticeboard/internal/admintable"
+	"noticeboard/internal/clocks"
 	"noticeboard/internal/localtime"
 	"noticeboard/internal/settings"
 )
@@ -29,11 +31,13 @@ type settingsFormView struct {
 	CurrencyCodes    string
 	XratesSchedule   string
 	ShipsSchedule    string
-	HasRatesKey      bool            // an Open Exchange Rates app ID is stored
-	Errors           settings.Errors // field messages, keyed by form field name
-	MaxTitleLength   int             // the HTML maxlength of the title field
-	Status           string          // the outcome of a save, shown in the status line
-	StatusClass      string          // the status line's colour class: "status-ok" or "status-error"
+	LocalTimeZone    string
+	TimeZoneGroups   []admintable.Group // the drop-down options for LocalTimeZone
+	HasRatesKey      bool               // an Open Exchange Rates app ID is stored
+	Errors           settings.Errors    // field messages, keyed by form field name
+	MaxTitleLength   int                // the HTML maxlength of the title field
+	Status           string             // the outcome of a save, shown in the status line
+	StatusClass      string             // the status line's colour class: "status-ok" or "status-error"
 }
 
 // newSettingsView builds the form data from the typed values.
@@ -51,6 +55,8 @@ func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool) 
 		CurrencyCodes:    in.CurrencyCodes,
 		XratesSchedule:   in.XratesSchedule,
 		ShipsSchedule:    in.ShipsSchedule,
+		LocalTimeZone:    in.LocalTimeZone,
+		TimeZoneGroups:   admintable.GroupOptions(admintable.GroupByRegion(clocks.Names(), in.LocalTimeZone)),
 		HasRatesKey:      hasRatesKey,
 		MaxTitleLength:   settings.MaxTitleLength,
 		Errors:           errs,
@@ -72,6 +78,7 @@ func inputFrom(st settings.Settings) settings.Input {
 		CurrencyCodes:    st.CurrencyCodes,
 		XratesSchedule:   st.XratesSchedule,
 		ShipsSchedule:    st.ShipsSchedule,
+		LocalTimeZone:    st.LocalTimeZone,
 	}
 }
 
@@ -110,6 +117,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		CurrencyCodes:    r.PostForm.Get("currency_codes"),
 		XratesSchedule:   r.PostForm.Get("xrates_schedule"),
 		ShipsSchedule:    r.PostForm.Get("ships_schedule"),
+		LocalTimeZone:    r.PostForm.Get("local_timezone"),
 	}
 
 	clean, errs := settings.ParseInput(in)
@@ -133,6 +141,11 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	loc, err := stored.Location()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	view := newSettingsView(inputFrom(stored), nil, stored.RatesKey != "")
 	switch {
 	case r.PostForm.Get("update_rates") == "1":
@@ -141,7 +154,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			view.Status = "Rates update failed: " + err.Error()
 			view.StatusClass = "status-error"
 		} else {
-			view.Status = "Rates updated at " + localtime.Format(updatedAt)
+			view.Status = "Rates updated at " + localtime.FormatIn(updatedAt, loc)
 			view.StatusClass = "status-ok"
 		}
 	case r.PostForm.Get("update_ships") == "1":
@@ -150,7 +163,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			view.Status = "Ships update failed: " + err.Error()
 			view.StatusClass = "status-error"
 		} else {
-			view.Status = "Ships updated at " + localtime.Format(updatedAt)
+			view.Status = "Ships updated at " + localtime.FormatIn(updatedAt, loc)
 			view.StatusClass = "status-ok"
 		}
 	default:

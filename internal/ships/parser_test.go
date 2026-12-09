@@ -3,6 +3,9 @@ package ships
 import (
 	"strings"
 	"testing"
+	"time"
+
+	"noticeboard/internal/localtime"
 )
 
 // feedFixture is a short copy of the shipping CSV feed, including its section
@@ -23,7 +26,7 @@ Date,Vessel Name,IMO,Arrives,Departs,Berth,Agent,Cargo,Last Port,Next Port,
 `
 
 func TestParse(t *testing.T) {
-	ships, skipped, err := Parse(strings.NewReader(feedFixture))
+	ships, skipped, err := Parse(strings.NewReader(feedFixture), time.Local)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
@@ -84,7 +87,7 @@ func TestParse(t *testing.T) {
 }
 
 func TestParseEmptyInput(t *testing.T) {
-	ships, skipped, err := Parse(strings.NewReader(""))
+	ships, skipped, err := Parse(strings.NewReader(""), time.Local)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
@@ -116,5 +119,23 @@ func TestSplitPorts(t *testing.T) {
 				t.Errorf("splitPorts(%q) = %q, %q; want %q, %q", tt.in, last, next, tt.wantLast, tt.wantNext)
 			}
 		})
+	}
+}
+
+func TestParseUsesStoredZone(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+	ships, _, err := Parse(strings.NewReader(feedFixture), loc)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+
+	// 05/12/2026 17:56 NZDT is 2026-12-05 04:56 UTC, which is 2026-12-04 23:56
+	// in New York.
+	want := localtime.FormatIn(time.Date(2026, time.December, 5, 4, 56, 0, 0, time.UTC), loc)
+	if ships[0].UpdatedAt != want {
+		t.Errorf("updated_at = %q, want %q", ships[0].UpdatedAt, want)
 	}
 }

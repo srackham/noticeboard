@@ -275,10 +275,10 @@ func newTableView(slug string, p admintable.Page, q tableQuery, columns []string
 		header := tableHeader{Label: column, URL: sortURL(slug, column, q)}
 		if q.Order.Column == column {
 			header.AriaSort = "ascending"
-			header.Indicator = "▲"
+			header.Indicator = "▼"
 			if q.Order.Desc {
 				header.AriaSort = "descending"
-				header.Indicator = "▼"
+				header.Indicator = "▲"
 			}
 		}
 		view.Headers = append(view.Headers, header)

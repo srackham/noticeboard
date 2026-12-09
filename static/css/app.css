@@ -436,7 +436,8 @@ button:disabled {
   gap: 0.25rem;
 }
 
-.settings-form input {
+.settings-form input,
+.settings-form select {
   font: inherit;
   padding: 0.3rem;
 }

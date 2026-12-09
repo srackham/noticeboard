@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"noticeboard/internal/localtime"
 	"noticeboard/internal/paging"
+	"noticeboard/internal/settings"
 )
 
 // Ship is one row of the ships table.
@@ -66,19 +68,28 @@ func withTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
 	return nil
 }
 
+// storedZone returns the zone configured for stored timestamps.
+func storedZone(ctx context.Context, db *sql.DB) (*time.Location, error) {
+	st, err := settings.Get(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	return st.Location()
+}
+
 // validateValues normalises and checks a ship's editable values. A blank
 // arrival or departure time is allowed; a blank updated_at and ship name are
 // not.
-func validateValues(v Values) (Values, FieldErrors) {
+func validateValues(v Values, loc *time.Location) (Values, FieldErrors) {
 	errs := FieldErrors{}
 
 	v.UpdatedAt = strings.TrimSpace(v.UpdatedAt)
 	if v.UpdatedAt == "" {
 		errs["updated_at"] = "Updated at is required."
-	} else if t, err := localtime.ParseInput(v.UpdatedAt); err != nil {
+	} else if t, err := localtime.ParseInputIn(v.UpdatedAt, time.Now(), loc); err != nil {
 		errs["updated_at"] = "Updated at must be a date and time, such as 2026-12-09 01:05, 09/12/2026 01:05, or now."
 	} else {
-		v.UpdatedAt = localtime.Format(t)
+		v.UpdatedAt = localtime.FormatIn(t, loc)
 	}
 
 	v.ShipName = strings.TrimSpace(v.ShipName)
@@ -88,18 +99,18 @@ func validateValues(v Values) (Values, FieldErrors) {
 
 	v.ArrivesAt = strings.TrimSpace(v.ArrivesAt)
 	if v.ArrivesAt != "" {
-		if t, err := localtime.ParseInput(v.ArrivesAt); err != nil {
+		if t, err := localtime.ParseInputIn(v.ArrivesAt, time.Now(), loc); err != nil {
 			errs["arrives_at"] = "Arrives at must be a date and time, such as 2026-12-09 01:05, 09/12/2026 01:05, or blank."
 		} else {
-			v.ArrivesAt = localtime.Format(t)
+			v.ArrivesAt = localtime.FormatIn(t, loc)
 		}
 	}
 	v.DepartsAt = strings.TrimSpace(v.DepartsAt)
 	if v.DepartsAt != "" {
-		if t, err := localtime.ParseInput(v.DepartsAt); err != nil {
+		if t, err := localtime.ParseInputIn(v.DepartsAt, time.Now(), loc); err != nil {
 			errs["departs_at"] = "Departs at must be a date and time, such as 2026-12-09 01:05, 09/12/2026 01:05, or blank."
 		} else {
-			v.DepartsAt = localtime.Format(t)
+			v.DepartsAt = localtime.FormatIn(t, loc)
 		}
 	}
 
@@ -211,11 +222,15 @@ func Get(ctx context.Context, db *sql.DB, id int64) (Ship, error) {
 
 // Create adds a ship.
 func Create(ctx context.Context, db *sql.DB, v Values) error {
-	clean, errs := validateValues(v)
+	loc, err := storedZone(ctx, db)
+	if err != nil {
+		return err
+	}
+	clean, errs := validateValues(v, loc)
 	if len(errs) > 0 {
 		return errs
 	}
-	_, err := db.ExecContext(ctx, `INSERT INTO ships (`+insertColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	_, err = db.ExecContext(ctx, `INSERT INTO ships (`+insertColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		clean.UpdatedAt, clean.ShipName, clean.IMO, clean.ArrivesAt, clean.DepartsAt,
 		clean.Berth, clean.Agent, clean.Cargo, clean.LastPort, clean.NextPort)
 	if err != nil {
@@ -226,7 +241,11 @@ func Create(ctx context.Context, db *sql.DB, v Values) error {
 
 // Update changes a ship's editable values.
 func Update(ctx context.Context, db *sql.DB, id int64, v Values) error {
-	clean, errs := validateValues(v)
+	loc, err := storedZone(ctx, db)
+	if err != nil {
+		return err
+	}
+	clean, errs := validateValues(v, loc)
 	if len(errs) > 0 {
 		return errs
 	}

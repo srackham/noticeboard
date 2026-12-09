@@ -41,15 +41,19 @@ func DisplayPage(ctx context.Context, db *sql.DB, st settings.Settings) (Display
 		return Display{BaseCurrency: base}, nil
 	}
 
+	loc, err := st.Location()
+	if err != nil {
+		return Display{}, err
+	}
 	var newest time.Time
 	for _, r := range rates {
-		if t, err := localtime.Parse(r.UpdatedAt); err == nil && t.After(newest) {
+		if t, err := localtime.ParseIn(r.UpdatedAt, loc); err == nil && t.After(newest) {
 			newest = t
 		}
 	}
 	updatedAt := ""
 	if !newest.IsZero() {
-		updatedAt = localtime.Format(newest)
+		updatedAt = localtime.FormatIn(newest, loc)
 	}
 
 	baseRate, hasBase := rates[base]

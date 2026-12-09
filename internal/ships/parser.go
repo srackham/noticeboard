@@ -20,11 +20,12 @@ const feedLocation = "Pacific/Auckland"
 const feedTimeLayout = "02/01/2006 15:04"
 
 // Parse reads the Port of Tauranga shipping CSV feed and returns its ships in
-// feed order. The feed has section titles, repeated header rows and blank
-// lines, which are ignored. skipped counts data lines that could not be used;
-// the caller decides whether to carry on with the rest.
-func Parse(r io.Reader) (ships []Ship, skipped int, err error) {
-	loc, err := time.LoadLocation(feedLocation)
+// feed order, with its times in loc, the zone configured for stored timestamps.
+// The feed has section titles, repeated header rows and blank lines, which are
+// ignored. skipped counts data lines that could not be used; the caller decides
+// whether to carry on with the rest.
+func Parse(r io.Reader, loc *time.Location) (ships []Ship, skipped int, err error) {
+	feed, err := time.LoadLocation(feedLocation)
 	if err != nil {
 		return nil, 0, fmt.Errorf("load ship time zone: %w", err)
 	}
@@ -46,7 +47,7 @@ func Parse(r io.Reader) (ships []Ship, skipped int, err error) {
 		}
 
 		// A section title or header row: its first field is not a time.
-		updatedAt, ok := parseFeedTime(record[0], loc)
+		updatedAt, ok := parseFeedTime(record[0], feed, loc)
 		if !ok || updatedAt == "" {
 			continue
 		}
@@ -55,12 +56,12 @@ func Parse(r io.Reader) (ships []Ship, skipped int, err error) {
 			skipped++
 			continue
 		}
-		arrivesAt, ok := parseFeedTime(record[3], loc)
+		arrivesAt, ok := parseFeedTime(record[3], feed, loc)
 		if !ok {
 			skipped++
 			continue
 		}
-		departsAt, ok := parseFeedTime(record[4], loc)
+		departsAt, ok := parseFeedTime(record[4], feed, loc)
 		if !ok {
 			skipped++
 			continue
@@ -84,18 +85,18 @@ func Parse(r io.Reader) (ships []Ship, skipped int, err error) {
 }
 
 // parseFeedTime parses a feed time as the port's local time and returns it as
-// the server's local wall time. A blank value gives "", true, so an absent time
-// is not an error. The second result is false when s is not a feed time.
-func parseFeedTime(s string, loc *time.Location) (string, bool) {
+// a wall time in loc. A blank value gives "", true, so an absent time is not an
+// error. The second result is false when s is not a feed time.
+func parseFeedTime(s string, feed, loc *time.Location) (string, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return "", true
 	}
-	t, err := time.ParseInLocation(feedTimeLayout, s, loc)
+	t, err := time.ParseInLocation(feedTimeLayout, s, feed)
 	if err != nil {
 		return "", false
 	}
-	return localtime.Format(t), true
+	return localtime.FormatIn(t, loc), true
 }
 
 // splitPorts splits the feed's raw "Last Port,Next Port" remainder. The feed

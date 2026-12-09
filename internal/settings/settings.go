@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"noticeboard/internal/localtime"
 )
 
 // Limits for the title, refresh interval, table page size and login timeout.
@@ -42,6 +44,7 @@ type Settings struct {
 	CurrencyCodes    string  // comma-separated codes, in display order
 	XratesSchedule   string  // comma-separated HH:MM times; empty disables automatic updates
 	ShipsSchedule    string  // comma-separated HH:MM times; empty disables automatic updates
+	LocalTimeZone    string  // IANA zone of stored timestamps; empty means the server's zone
 	RatesKey         string  // Open Exchange Rates app ID; set from the CLI only
 }
 
@@ -49,6 +52,12 @@ type Settings struct {
 // pages need it for their data-idle-timeout attribute.
 func (s Settings) LoginTimeoutSeconds() int {
 	return int(math.Round(s.LoginTimeout * 60))
+}
+
+// Location returns the zone of stored timestamps: the server's local zone when
+// LocalTimeZone is empty, otherwise the configured IANA zone.
+func (s Settings) Location() (*time.Location, error) {
+	return localtime.Location(s.LocalTimeZone)
 }
 
 // Field names used as keys in Errors. They match the form field names.
@@ -65,6 +74,7 @@ const (
 	FieldCurrencyCodes    = "currency_codes"
 	FieldXratesSchedule   = "xrates_schedule"
 	FieldShipsSchedule    = "ships_schedule"
+	FieldLocalTimeZone    = "local_timezone"
 )
 
 // Errors maps a field name to a message for the user. It is returned as an
@@ -141,6 +151,11 @@ func Validate(s Settings) (Settings, Errors) {
 		s.ShipsSchedule = strings.Join(times, ",")
 	}
 
+	s.LocalTimeZone = strings.TrimSpace(s.LocalTimeZone)
+	if _, err := localtime.Location(s.LocalTimeZone); err != nil {
+		fail(FieldLocalTimeZone, "Local time zone must be an IANA zone name, such as Australia/Sydney, or blank for the server's zone.")
+	}
+
 	colours := []struct {
 		field string
 		label string
@@ -169,11 +184,11 @@ func Get(ctx context.Context, db *sql.DB) (Settings, error) {
 	err := db.QueryRowContext(ctx, `
 		SELECT title, refresh_seconds, colour_background, colour_label, colour_clock, colour_utc,
 		       table_page_size, login_timeout, base_currency, currency_codes, xrates_schedule, rates_key,
-		       ships_schedule
+		       ships_schedule, local_timezone
 		FROM settings WHERE id = 1`).Scan(
 		&s.Title, &s.RefreshSeconds, &s.ColourBackground, &s.ColourLabel, &s.ColourClock, &s.ColourUTC,
 		&s.TablePageSize, &s.LoginTimeout, &s.BaseCurrency, &s.CurrencyCodes, &s.XratesSchedule, &s.RatesKey,
-		&s.ShipsSchedule,
+		&s.ShipsSchedule, &s.LocalTimeZone,
 	)
 	if err != nil {
 		return Settings{}, fmt.Errorf("read settings: %w", err)
@@ -194,12 +209,12 @@ func Update(ctx context.Context, db *sql.DB, s Settings) (Settings, error) {
 			title = ?, refresh_seconds = ?, colour_background = ?,
 			colour_label = ?, colour_clock = ?, colour_utc = ?, table_page_size = ?,
 			login_timeout = ?, base_currency = ?, currency_codes = ?, xrates_schedule = ?,
-			ships_schedule = ?
+			ships_schedule = ?, local_timezone = ?
 		WHERE id = 1`,
 		clean.Title, clean.RefreshSeconds, clean.ColourBackground,
 		clean.ColourLabel, clean.ColourClock, clean.ColourUTC, clean.TablePageSize,
 		clean.LoginTimeout, clean.BaseCurrency, clean.CurrencyCodes, clean.XratesSchedule,
-		clean.ShipsSchedule,
+		clean.ShipsSchedule, clean.LocalTimeZone,
 	)
 	if err != nil {
 		return s, fmt.Errorf("update settings: %w", err)
@@ -231,6 +246,7 @@ type Input struct {
 	CurrencyCodes    string
 	XratesSchedule   string
 	ShipsSchedule    string
+	LocalTimeZone    string
 }
 
 // ParseInput parses and validates a form submission. It returns the normalised
@@ -248,6 +264,7 @@ func ParseInput(in Input) (Settings, Errors) {
 		CurrencyCodes:    in.CurrencyCodes,
 		XratesSchedule:   in.XratesSchedule,
 		ShipsSchedule:    in.ShipsSchedule,
+		LocalTimeZone:    in.LocalTimeZone,
 	}
 	var errs Errors
 	fail := func(field, msg string) {

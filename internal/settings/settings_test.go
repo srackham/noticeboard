@@ -146,6 +146,24 @@ func TestValidateColours(t *testing.T) {
 	}
 }
 
+func TestValidateLocalTimeZone(t *testing.T) {
+	in := validSettings()
+	in.LocalTimeZone = " Australia/Sydney "
+	clean, errs := Validate(in)
+	if len(errs) != 0 {
+		t.Fatalf("valid zone rejected: %v", errs)
+	}
+	if clean.LocalTimeZone != "Australia/Sydney" {
+		t.Errorf("LocalTimeZone = %q, want the trimmed name", clean.LocalTimeZone)
+	}
+	for _, bad := range []string{"Local", "Bad/Zone"} {
+		in.LocalTimeZone = bad
+		if _, errs := Validate(in); errs[FieldLocalTimeZone] == "" {
+			t.Errorf("LocalTimeZone %q was accepted, want an error", bad)
+		}
+	}
+}
+
 func TestValidateReportsEachField(t *testing.T) {
 	in := Settings{
 		Title:            strings.Repeat("x", MaxTitleLength+1),
@@ -160,12 +178,13 @@ func TestValidateReportsEachField(t *testing.T) {
 		CurrencyCodes:    "",
 		XratesSchedule:   "25:00",
 		ShipsSchedule:    "25:00",
+		LocalTimeZone:    "Bad/Zone",
 	}
 	_, errs := Validate(in)
 	for _, field := range []string{
 		"title", "refresh_seconds", "colour_background", "colour_label", "colour_clock", "colour_utc",
 		"table_page_size", "login_timeout", "base_currency", "currency_codes", "xrates_schedule",
-		"ships_schedule",
+		"ships_schedule", "local_timezone",
 	} {
 		if _, ok := errs[field]; !ok {
 			t.Errorf("missing error for %s: %v", field, errs)
@@ -262,6 +281,24 @@ func TestSetRatesKey(t *testing.T) {
 	}
 	if got.RatesKey != "" {
 		t.Errorf("RatesKey = %q after clear, want empty", got.RatesKey)
+	}
+}
+
+func TestUpdateStoresLocalTimeZone(t *testing.T) {
+	database := openTestDB(t)
+	ctx := context.Background()
+
+	in := validSettings()
+	in.LocalTimeZone = "Australia/Sydney"
+	if _, err := Update(ctx, database, in); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	got, err := Get(ctx, database)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.LocalTimeZone != "Australia/Sydney" {
+		t.Errorf("LocalTimeZone = %q, want Australia/Sydney", got.LocalTimeZone)
 	}
 }
 

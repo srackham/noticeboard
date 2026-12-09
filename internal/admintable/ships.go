@@ -55,8 +55,12 @@ func (t *Ships) Fields() []Field {
 
 // Defaults returns a new record's values.
 func (t *Ships) Defaults(ctx context.Context) (Values, error) {
+	loc, err := storedZone(ctx, t.db)
+	if err != nil {
+		return nil, err
+	}
 	return Values{
-		"updated_at": localtime.Format(time.Now()),
+		"updated_at": localtime.FormatIn(time.Now(), loc),
 	}, nil
 }
 

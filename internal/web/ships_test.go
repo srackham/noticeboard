@@ -123,3 +123,40 @@ func TestUpdateShipsFailureReportsStatus(t *testing.T) {
 		t.Errorf("ships rows = %d, want none after a failed download", n)
 	}
 }
+
+// TestUpdateShipsNowUsesLocalTimeZone checks that a saved local time zone is used
+// for the converted feed times and the status line.
+func TestUpdateShipsNowUsesLocalTimeZone(t *testing.T) {
+	t.Parallel()
+	srv, sqlDB := newServer(t, nil)
+	h := srv.Handler()
+	c := adminSession(t, h, sqlDB)
+
+	fake := fakeShipsServer(t, http.StatusOK, fakeShipsFeed)
+	srv.ships = ships.NewWithOptions(sqlDB, ships.Options{URL: fake.URL})
+
+	form := validSettingsForm()
+	form.Set("local_timezone", "America/New_York")
+	form.Set("update_ships", "1")
+	rec := serve(h, adminRequest(http.MethodPost, "/admin/settings", form, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+	updated := time.Date(2026, time.December, 5, 4, 56, 0, 0, time.UTC) // 17:56 NZDT
+	want := "Ships updated at " + localtime.FormatIn(updated, ny)
+	if !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("response missing %q:\n%s", want, rec.Body.String())
+	}
+	var stored string
+	if err := sqlDB.QueryRow(`SELECT updated_at FROM ships LIMIT 1`).Scan(&stored); err != nil {
+		t.Fatalf("read stored updated_at: %v", err)
+	}
+	if wantStored := localtime.FormatIn(updated, ny); stored != wantStored {
+		t.Errorf("stored updated_at = %q, want %q", stored, wantStored)
+	}
+}

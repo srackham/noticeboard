@@ -11,6 +11,7 @@ import (
 
 	"noticeboard/internal/localtime"
 	"noticeboard/internal/paging"
+	"noticeboard/internal/settings"
 )
 
 // Rate is one row of the xrates table.
@@ -74,17 +75,26 @@ func validCurrencyCode(code string) bool {
 	return true
 }
 
+// storedZone returns the zone configured for stored timestamps.
+func storedZone(ctx context.Context, db *sql.DB) (*time.Location, error) {
+	st, err := settings.Get(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	return st.Location()
+}
+
 // validateValues normalises and checks a rate's editable values.
-func validateValues(v Values) (Values, FieldErrors) {
+func validateValues(v Values, loc *time.Location) (Values, FieldErrors) {
 	errs := FieldErrors{}
 
 	v.UpdatedAt = strings.TrimSpace(v.UpdatedAt)
 	if v.UpdatedAt == "" {
 		errs["updated_at"] = "Updated at is required."
-	} else if t, err := localtime.ParseInput(v.UpdatedAt); err != nil {
+	} else if t, err := localtime.ParseInputIn(v.UpdatedAt, time.Now(), loc); err != nil {
 		errs["updated_at"] = "Updated at must be a date and time, such as 2026-12-09 01:05, 09/12/2026 01:05, or now."
 	} else {
-		v.UpdatedAt = localtime.Format(t)
+		v.UpdatedAt = localtime.FormatIn(t, loc)
 	}
 
 	if math.IsNaN(v.Rate) || math.IsInf(v.Rate, 0) || v.Rate <= 0 {
@@ -197,7 +207,11 @@ func Get(ctx context.Context, db *sql.DB, id int64) (Rate, error) {
 
 // Create adds a rate.
 func Create(ctx context.Context, db *sql.DB, v Values) error {
-	clean, errs := validateValues(v)
+	loc, err := storedZone(ctx, db)
+	if err != nil {
+		return err
+	}
+	clean, errs := validateValues(v, loc)
 	if len(errs) > 0 {
 		return errs
 	}
@@ -221,7 +235,11 @@ func Create(ctx context.Context, db *sql.DB, v Values) error {
 
 // Update changes a rate's editable values.
 func Update(ctx context.Context, db *sql.DB, id int64, v Values) error {
-	clean, errs := validateValues(v)
+	loc, err := storedZone(ctx, db)
+	if err != nil {
+		return err
+	}
+	clean, errs := validateValues(v, loc)
 	if len(errs) > 0 {
 		return errs
 	}
@@ -292,7 +310,11 @@ func AllRates(ctx context.Context, db *sql.DB) (map[string]Rate, error) {
 // base currency. It is used only after a successful fetch, so a failure leaves
 // the previous rates in place.
 func Replace(ctx context.Context, db *sql.DB, updatedAt time.Time, rates map[string]float64, codes []string, base string) error {
-	timestamp := localtime.Format(updatedAt)
+	loc, err := storedZone(ctx, db)
+	if err != nil {
+		return err
+	}
+	timestamp := localtime.FormatIn(updatedAt, loc)
 	return withTx(ctx, db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM xrates`); err != nil {
 			return fmt.Errorf("clear rates: %w", err)
