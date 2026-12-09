@@ -87,11 +87,11 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 
 ### Commands
 
-| Command | Purpose                                               |
-| ------- | ----------------------------------------------------- |
+| Command | Purpose                                                   |
+| ------- | --------------------------------------------------------- |
 | `serve` | Run the web server (public board and admin settings page) |
-| `open`  | Open the board in an app-mode browser window          |
-| `set`   | Set configuration parameters                          |
+| `open`  | Open the board in an app-mode browser window              |
+| `set`   | Set configuration parameters                              |
 
 ### Options
 
@@ -101,7 +101,7 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 | `serve`         | `--db FILE`   | `./noticeboard.db`  | SQLite database file. It is created if absent.                                                                                         |
 | `serve`         | `--log FILE`  | `./noticeboard.log` | Audit log file.                                                                                                                        |
 | `serve`         | `--launch`    | off                 | Open the board in an app-mode browser window. If the address is already in use, open the board at that address and exit with status 0. |
-| `open`          | `--addr ADDR` | `127.0.0.1:8080` | Address of the running board. A host and port or a full URL. |
+| `open`          | `--addr ADDR` | `127.0.0.1:8080`    | Address of the running board. A host and port or a full URL.                                                                           |
 | `set admin`     | `--db FILE`   | `./noticeboard.db`  | Database file to create or update.                                                                                                     |
 | `set rates-key` | `--db FILE`   | `./noticeboard.db`  | Database file holding the Open Exchange Rates app ID. An empty app ID clears the key.                                                  |
 
@@ -110,6 +110,44 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 ## Routes
 
 See [_Routes_ in the design specification](./docs/DESIGN.md#5-routes).
+
+## Timestamps
+
+A _timestamp_ specifies a date and time e.g. `2026-12-09 01:05`.
+Timestamp database value are stored as strings formatted like `YYYY-MM-DD HH:MM` in the local timezone.
+
+### User date/time input
+
+Timestamps can be entered in the in any of the following formats:
+
+- `[<year>-]<month>-<day>[ <hour>:<minutes>]`
+- `<day>/<month>[/<year>][ <hour>:<minutes>]`
+- `now`
+
+Where:
+
+- `<year>` is a 4 digit year or a 2 digit year (current century)
+- `<month>` is a one or 2 digit month number.
+- `<day>` is a one or 2 digit day number.
+- `<hour>` is a one or 2 digit hour number (0..23).
+- `<minutes>` is a one or 2 digit minutes number (1..59).
+- `now` is the current date/time.
+- Square brackets denote optional values:
+  - `<year>`: defaults to current year
+  - `<hour>:<minutes>`: defaults to `00:00`
+
+Examples:
+
+- `2026-12-09 01:05`
+- `26-12-09 01:05`
+- `12-9 1:5`
+- `12-9`
+- `1:5`
+- `09/12/2026 01:05`
+- `09/12/26 01:05`
+- `9/12 1:5`
+- `9/12`
+- `now`
 
 ## Development
 

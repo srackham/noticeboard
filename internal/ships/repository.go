@@ -75,8 +75,10 @@ func validateValues(v Values) (Values, FieldErrors) {
 	v.UpdatedAt = strings.TrimSpace(v.UpdatedAt)
 	if v.UpdatedAt == "" {
 		errs["updated_at"] = "Updated at is required."
-	} else if _, err := localtime.Parse(v.UpdatedAt); err != nil {
-		errs["updated_at"] = "Updated at must be a local time, such as 2026-01-02 15:04."
+	} else if t, err := localtime.ParseInput(v.UpdatedAt); err != nil {
+		errs["updated_at"] = "Updated at must be a date and time, such as 2026-12-09 01:05, 09/12/2026 01:05, or now."
+	} else {
+		v.UpdatedAt = localtime.Format(t)
 	}
 
 	v.ShipName = strings.TrimSpace(v.ShipName)
@@ -86,14 +88,18 @@ func validateValues(v Values) (Values, FieldErrors) {
 
 	v.ArrivesAt = strings.TrimSpace(v.ArrivesAt)
 	if v.ArrivesAt != "" {
-		if _, err := localtime.Parse(v.ArrivesAt); err != nil {
-			errs["arrives_at"] = "Arrives at must be a local time, such as 2026-01-02 15:04, or blank."
+		if t, err := localtime.ParseInput(v.ArrivesAt); err != nil {
+			errs["arrives_at"] = "Arrives at must be a date and time, such as 2026-12-09 01:05, 09/12/2026 01:05, or blank."
+		} else {
+			v.ArrivesAt = localtime.Format(t)
 		}
 	}
 	v.DepartsAt = strings.TrimSpace(v.DepartsAt)
 	if v.DepartsAt != "" {
-		if _, err := localtime.Parse(v.DepartsAt); err != nil {
-			errs["departs_at"] = "Departs at must be a local time, such as 2026-01-02 15:04, or blank."
+		if t, err := localtime.ParseInput(v.DepartsAt); err != nil {
+			errs["departs_at"] = "Departs at must be a date and time, such as 2026-12-09 01:05, 09/12/2026 01:05, or blank."
+		} else {
+			v.DepartsAt = localtime.Format(t)
 		}
 	}
 

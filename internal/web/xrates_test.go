@@ -335,3 +335,32 @@ func TestXratesAdminTablePage(t *testing.T) {
 		t.Errorf("xrates rows = %d after delete, want 0", n)
 	}
 }
+
+// TestXratesTableAcceptsTypedDateAndTime checks that a form accepts a date and
+// time in one of the typed forms and stores the canonical form.
+func TestXratesTableAcceptsTypedDateAndTime(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+
+	form := url.Values{
+		"updated_at":    {"09/12/2026 1:5"},
+		"rate":          {"1.5"},
+		"currency_code": {"NZD"},
+	}
+	rec := serve(h, adminRequest(http.MethodPost, xratesPath, form, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+	if body := rec.Body.String(); !strings.Contains(body, "<td>2026-12-09 01:05</td>") {
+		t.Errorf("canonical updated_at missing from the grid:\n%s", body)
+	}
+
+	var stored string
+	if err := sqlDB.QueryRow(`SELECT updated_at FROM xrates WHERE currency_code = 'NZD'`).Scan(&stored); err != nil {
+		t.Fatalf("read stored updated_at: %v", err)
+	}
+	if stored != "2026-12-09 01:05" {
+		t.Errorf("stored updated_at = %q, want the canonical form", stored)
+	}
+}

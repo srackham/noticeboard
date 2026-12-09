@@ -197,7 +197,7 @@ func TestXratesCreateValidation(t *testing.T) {
 			name:      "updated at not a local time",
 			values:    Values{"updated_at": "soon", "rate": "1", "currency_code": "NZD"},
 			wantField: "updated_at",
-			wantText:  "local time",
+			wantText:  "date and time",
 		},
 		{
 			name:      "rate not a number",

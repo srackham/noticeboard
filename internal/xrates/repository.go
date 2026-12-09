@@ -81,8 +81,10 @@ func validateValues(v Values) (Values, FieldErrors) {
 	v.UpdatedAt = strings.TrimSpace(v.UpdatedAt)
 	if v.UpdatedAt == "" {
 		errs["updated_at"] = "Updated at is required."
-	} else if _, err := localtime.Parse(v.UpdatedAt); err != nil {
-		errs["updated_at"] = "Updated at must be a local time, such as 2026-01-02 15:04."
+	} else if t, err := localtime.ParseInput(v.UpdatedAt); err != nil {
+		errs["updated_at"] = "Updated at must be a date and time, such as 2026-12-09 01:05, 09/12/2026 01:05, or now."
+	} else {
+		v.UpdatedAt = localtime.Format(t)
 	}
 
 	if math.IsNaN(v.Rate) || math.IsInf(v.Rate, 0) || v.Rate <= 0 {

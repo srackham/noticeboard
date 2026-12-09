@@ -37,7 +37,7 @@ func (t *Xrates) Columns() []string {
 // Fields are the editable columns: every column except the ID.
 func (t *Xrates) Fields() []Field {
 	return []Field{
-		{Name: "updated_at", Label: "Updated at (YYYY-MM-DD HH:MM)"},
+		{Name: "updated_at", Label: "Updated at (date and time, or now)"},
 		{Name: "rate", Label: "Rate (per USD)"},
 		{Name: "currency_code", Label: "Currency code", MaxLength: 3},
 	}

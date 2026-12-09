@@ -277,3 +277,46 @@ func TestListPageOrdersByColumn(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateAcceptsTypedDateAndTimes(t *testing.T) {
+	ctx := t.Context()
+	for _, in := range []string{
+		"2026-12-9 1:5",
+		"26-12-9 1:5",
+		"09/12/2026 1:5",
+		"9/12/2026 1:5",
+	} {
+		sqlDB := newTestDB(t)
+		if err := Create(ctx, sqlDB, Values{UpdatedAt: in, Rate: 1, CurrencyCode: "NZD"}); err != nil {
+			t.Fatalf("Create(%q): %v", in, err)
+		}
+		got, err := AllRates(ctx, sqlDB)
+		if err != nil {
+			t.Fatalf("AllRates: %v", err)
+		}
+		if r := got["NZD"]; r.UpdatedAt != "2026-12-09 01:05" {
+			t.Errorf("Create(%q) stored updated_at = %q, want the canonical form", in, r.UpdatedAt)
+		}
+	}
+}
+
+func TestCreateAcceptsNow(t *testing.T) {
+	sqlDB := newTestDB(t)
+	ctx := t.Context()
+
+	before := time.Now()
+	if err := Create(ctx, sqlDB, Values{UpdatedAt: "now", Rate: 1, CurrencyCode: "NZD"}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	got, err := AllRates(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("AllRates: %v", err)
+	}
+	stored, err := localtime.Parse(got["NZD"].UpdatedAt)
+	if err != nil {
+		t.Fatalf("stored updated_at %q: %v", got["NZD"].UpdatedAt, err)
+	}
+	if d := stored.Sub(before); d < -time.Minute || d > time.Minute {
+		t.Errorf("stored now = %v, want within a minute of %v", stored, before)
+	}
+}

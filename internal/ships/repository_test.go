@@ -170,7 +170,7 @@ func TestValidateValues(t *testing.T) {
 		wantField string
 	}{
 		{name: "updated at empty", mutate: func(v *Values) { v.UpdatedAt = " " }, wantField: "updated_at"},
-		{name: "updated at not a local time", mutate: func(v *Values) { v.UpdatedAt = "05/12/2026 17:56" }, wantField: "updated_at"},
+		{name: "updated at not a date and time", mutate: func(v *Values) { v.UpdatedAt = "yesterday" }, wantField: "updated_at"},
 		{name: "ship name empty", mutate: func(v *Values) { v.ShipName = "" }, wantField: "ship_name"},
 		{name: "arrives not a local time", mutate: func(v *Values) { v.ArrivesAt = "yesterday" }, wantField: "arrives_at"},
 		{name: "departs not a local time", mutate: func(v *Values) { v.DepartsAt = "later" }, wantField: "departs_at"},
@@ -235,5 +235,28 @@ func TestListPageOrdersByColumn(t *testing.T) {
 		if page.Ships[i].ShipName != name {
 			t.Fatalf("ship_name descending = %+v, want %v", page.Ships, want)
 		}
+	}
+}
+
+func TestCreateAcceptsTypedDateAndTimes(t *testing.T) {
+	sqlDB := newTestDB(t)
+	ctx := t.Context()
+
+	v := sampleValues()
+	v.UpdatedAt = "2026-12-5 1:5"
+	v.ArrivesAt = "2026-10-7 0:55"
+	v.DepartsAt = "31/1/2027 10:59"
+	if err := Create(ctx, sqlDB, v); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	page, err := ListPage(ctx, sqlDB, 1, 10, "", "", false)
+	if err != nil {
+		t.Fatalf("ListPage: %v", err)
+	}
+	got := page.Ships[0]
+	if got.UpdatedAt != "2026-12-05 01:05" || got.ArrivesAt != "2026-10-07 00:55" || got.DepartsAt != "2027-01-31 10:59" {
+		t.Errorf("stored times = %q, %q, %q; want the canonical forms",
+			got.UpdatedAt, got.ArrivesAt, got.DepartsAt)
 	}
 }

@@ -40,11 +40,11 @@ func (t *Ships) Columns() []string {
 // Fields are the editable columns: every column except the ID.
 func (t *Ships) Fields() []Field {
 	return []Field{
-		{Name: "updated_at", Label: "Updated at (YYYY-MM-DD HH:MM)"},
+		{Name: "updated_at", Label: "Updated at (date and time, or now)"},
 		{Name: "ship_name", Label: "Ship name"},
 		{Name: "imo", Label: "IMO", Optional: true},
-		{Name: "arrives_at", Label: "Arrives at (YYYY-MM-DD HH:MM, or blank)", Optional: true},
-		{Name: "departs_at", Label: "Departs at (YYYY-MM-DD HH:MM, or blank)", Optional: true},
+		{Name: "arrives_at", Label: "Arrives at (date and time, or blank)", Optional: true},
+		{Name: "departs_at", Label: "Departs at (date and time, or blank)", Optional: true},
 		{Name: "berth", Label: "Berth", Optional: true},
 		{Name: "agent", Label: "Agent", Optional: true},
 		{Name: "cargo", Label: "Cargo", Optional: true},
