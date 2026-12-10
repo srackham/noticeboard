@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -24,7 +25,8 @@ const MaxLines = 1000
 type Logger struct {
 	mu    sync.Mutex
 	path  string
-	lines int // lines currently in the file
+	lines int         // lines currently in the file
+	out   *log.Logger // records go through this; nil writes them straight to the file
 }
 
 // Open prepares the audit file at path, creating it if needed, and counts its existing lines.
@@ -44,6 +46,15 @@ func Open(path string) (*Logger, error) {
 	return &Logger{path: path, lines: bytes.Count(data, []byte{'\n'})}, nil
 }
 
+// SetOutput makes Record write its lines through a log.Logger to w, like the
+// application's own log messages, instead of straight to the file. w should
+// include Writer(), so the records still reach the file and its line cap.
+func (l *Logger) SetOutput(w io.Writer) {
+	l.mu.Lock()
+	l.out = log.New(w, "", 0)
+	l.mu.Unlock()
+}
+
 // Record appends one line in the form
 //
 //	<server-local time> <client IP> <METHOD> <path> <status> [detail]
@@ -61,12 +72,21 @@ func (l *Logger) Record(now time.Time, ip, method, path string, status int, deta
 	if d := strings.TrimRight(detail, " "); d != "" {
 		fields = append(fields, clean(d))
 	}
-	return l.append(strings.Join(fields, " "))
+	line := strings.Join(fields, " ")
+
+	l.mu.Lock()
+	out := l.out
+	l.mu.Unlock()
+	if out != nil {
+		out.Print(line)
+		return nil
+	}
+	return l.append(line)
 }
 
-// Writer returns a writer for the application's own log messages, such as the
-// schedulers'. Each Write appends one line, without the audit fields, and
-// counts towards the same MaxLines cap as Record.
+// Writer returns the file sink: each Write appends one line, without the audit
+// fields, and counts towards the same MaxLines cap as Record. It receives the
+// application's own log messages when main makes it part of their output.
 func (l *Logger) Writer() io.Writer {
 	return logWriter{l}
 }
@@ -82,6 +102,8 @@ func (w logWriter) Write(p []byte) (int, error) {
 		return len(p), nil
 	}
 	if err := w.l.append(line); err != nil {
+		// log.Logger drops write errors, so report it here.
+		fmt.Fprintf(os.Stderr, "noticeboard: %v\n", err)
 		return 0, err
 	}
 	return len(p), nil

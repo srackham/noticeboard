@@ -164,9 +164,12 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "noticeboard: %v\n", err)
 		return 1
 	}
-	// Send the standard logger's messages to the console and the log file.
-	// They share the audit log's line cap; see auditlog.Logger.Writer.
-	log.SetOutput(io.MultiWriter(stderr, audit.Writer()))
+	// The application's log messages and the audit records share one output: the
+	// console and the log file, capped like the audit log. Audit records are
+	// written with the same log.Printf mechanism (see auditlog.Logger.SetOutput).
+	sink := io.MultiWriter(stderr, audit.Writer())
+	log.SetOutput(sink)
+	audit.SetOutput(sink)
 
 	// With --launch the window opens only once the server is listening. If the
 	// address is already in use, the clocks page is probably running there already, so

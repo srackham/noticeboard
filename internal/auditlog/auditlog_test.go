@@ -1,7 +1,9 @@
 package auditlog
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -101,6 +103,26 @@ func TestWriterAppendsApplicationLines(t *testing.T) {
 		if lines[i] != want[i] {
 			t.Errorf("line %d = %q, want %q", i, lines[i], want[i])
 		}
+	}
+}
+
+func TestSetOutputSendsRecordsToTheSharedOutput(t *testing.T) {
+	l, path := newLog(t)
+	when := time.Date(2024, time.June, 1, 0, 0, 0, 0, time.UTC)
+	// As main wires it: the console and the file sink, written once each.
+	var console bytes.Buffer
+	l.SetOutput(io.MultiWriter(&console, l.Writer()))
+
+	if err := l.Record(when, "192.0.2.1", "POST", "/login", 200, "login ok admin"); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+
+	want := localtime.Format(when) + " 192.0.2.1 POST /login 200 login ok admin"
+	if got := console.String(); got != want+"\n" {
+		t.Errorf("console = %q, want %q", got, want+"\n")
+	}
+	if lines := readLines(t, path); len(lines) != 1 || lines[0] != want {
+		t.Errorf("file lines = %q, want [%q]", lines, want)
 	}
 }
 

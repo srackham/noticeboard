@@ -304,9 +304,10 @@ The application runs on a VPN, so the design relies on the network for protectio
 - `internal/auditlog` appends to the file given by `serve --log` (default `./noticeboard.log`).
 - One line is written for each login attempt, successful or not, and for each `POST` or `DELETE` request under `/login`, `/logout`, `/settings` or `/tables/...`, including failed ones. `GET` requests are not logged. Passwords are never logged.
 - Each audit line has the form `<server-local time, yyyy-mm-dd hh:mm> <client IP> <METHOD> <path> <status> [detail]`. The client IP is the host part of `r.RemoteAddr`; proxy headers are not trusted. Login lines carry the detail `login ok <username>` or `login failed <username>`.
-- The application's own standard-library `log` messages (scheduler failures, unreadable CSV rows, request errors) go to the same file as well as to stderr. They carry Go's `yyyy/mm/dd hh:mm:ss` prefix instead of the audit fields, so the two kinds of line are easy to tell apart.
+- Audit records are written with the same standard-library `log` mechanism as the application's own messages (`auditlog.Logger.SetOutput`), so both go to stderr and the file through one output.
+- The application's own `log` messages (scheduler failures, unreadable CSV rows, request errors) carry Go's `yyyy/mm/dd hh:mm:ss` prefix instead of the audit fields, so the two kinds of line are easy to tell apart.
 - The file holds at most 1000 lines, audit lines and application lines together. When a new line would exceed that, the oldest lines are removed.
-- If the log cannot be written, the error is printed to stderr and the request is still handled.
+- If the file cannot be written, the error is printed to stderr and the request is still handled.
 
 ## 5. Routes
 
