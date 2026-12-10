@@ -303,8 +303,9 @@ The application runs on a VPN, so the design relies on the network for protectio
 
 - `internal/auditlog` appends to the file given by `serve --log` (default `./noticeboard.log`).
 - One line is written for each login attempt, successful or not, and for each `POST` or `DELETE` request under `/login`, `/logout`, `/settings` or `/tables/...`, including failed ones. `GET` requests are not logged. Passwords are never logged.
-- Each line has the form `<server-local time, yyyy-mm-dd hh:mm> <client IP> <METHOD> <path> <status> [detail]`. The client IP is the host part of `r.RemoteAddr`; proxy headers are not trusted. Login lines carry the detail `login ok <username>` or `login failed <username>`.
-- The file holds at most 1000 lines. When a new line would exceed that, the oldest lines are removed.
+- Each audit line has the form `<server-local time, yyyy-mm-dd hh:mm> <client IP> <METHOD> <path> <status> [detail]`. The client IP is the host part of `r.RemoteAddr`; proxy headers are not trusted. Login lines carry the detail `login ok <username>` or `login failed <username>`.
+- The application's own standard-library `log` messages (scheduler failures, unreadable CSV rows, request errors) go to the same file as well as to stderr. They carry Go's `yyyy/mm/dd hh:mm:ss` prefix instead of the audit fields, so the two kinds of line are easy to tell apart.
+- The file holds at most 1000 lines, audit lines and application lines together. When a new line would exceed that, the oldest lines are removed.
 - If the log cannot be written, the error is printed to stderr and the request is still handled.
 
 ## 5. Routes
@@ -431,7 +432,7 @@ The clock display, exchange rates, ship schedule and table settings are configur
 | ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
 | `serve --addr`          | `127.0.0.1:8080`    | HTTP listen address. Set it to a VPN address to reach the clocks page from other machines (section 4.3) |
 | `serve --db`            | `./noticeboard.db`  | SQLite file; created and migrated on start                                                        |
-| `serve --log`           | `./noticeboard.log` | Audit log file (section 4.4)                                                                      |
+| `serve --log`           | `./noticeboard.log` | Audit and application log file (section 4.4)                                                      |
 | `serve --launch`        | off                 | Open the board in an app-mode window (section 9)                                                  |
 | `open --addr ADDR`   | `127.0.0.1:8080`    | Open an already-running board in an app-mode window; does not start a server (section 9)          |
 | `set admin USERNAME`    | —                   | Create or replace the admin account; prompts for password (section 4.1)                           |
@@ -545,7 +546,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Lost session                | HTMX requests get `401` + `HX-Redirect`; others get `303` to login                                                                                         |
 | Deployment                  | VPN; plain HTTP; no TLS; no login throttling                                                                                                               |
 | Security headers            | `nosniff`, `X-Frame-Options: DENY`, CSP `default-src 'self'`; 64 KiB body limit; 10 s header timeout; graceful shutdown                                    |
-| Audit log                   | `noticeboard.log` (`serve --log`); logins and mutating admin requests; capped at 1000 lines                                                                |
+| Audit log                   | `noticeboard.log` (`serve --log`); logins, mutating admin requests and the application's `log` messages; capped at 1000 lines                              |
 | Clock limit                 | Fixed 3×3 grid; at most nine enabled clocks; disabled clocks unlimited                                                                                     |
 | Clock uniqueness            | Labels (trimmed) and time zones are unique; `""` and `Local` rejected                                                                                     |
 | Clock ordering              | Manual, via the unique `sort` field, edited on the `clocks` table page                                                                                   |

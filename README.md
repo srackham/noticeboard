@@ -14,7 +14,7 @@ A Web application written in Go + HTMX + SQLite to mimic the functionality of th
 - Each clock's time zone is chosen from a list of IANA zones, so daylight saving is applied automatically.
 - Desktop mode: `serve --launch` opens the clocks page in a browser app-mode window, and `open [--addr ADDR]` opens a clocks page that is already running.
 - A single self-contained binary. Data is kept in one SQLite file, and building needs no C compiler.
-- An audit log of logins and changes made in the administration pages.
+- An audit log of logins and changes made in the administration pages, which also holds the application's own log messages.
 
 ## Applications
 
@@ -103,7 +103,7 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 | ------------- | ------------------- | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | `--addr ADDR` | `127.0.0.1:8080`    | `serve`, `open` | HTTP server listen address. A host and port or a full URL.                                                      |
 | `--db FILE`   | `./noticeboard.db`  | `serve`, `set`  | SQLite database file. It is created if absent.                                                                  |
-| `--log FILE`  | `./noticeboard.log` | `serve`         | Audit log file.                                                                                                 |
+| `--log FILE`  | `./noticeboard.log` | `serve`         | Audit and application log file.                                                                                 |
 | `--launch`    |                     | `serve`         | Open the board in an app-mode browser window. If the address is already in use, open the board at that address. |
 
 `open` takes no positional arguments; `--addr` defaults to `127.0.0.1:8080`.

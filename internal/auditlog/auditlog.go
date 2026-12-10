@@ -6,6 +6,7 @@ package auditlog
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -60,8 +61,34 @@ func (l *Logger) Record(now time.Time, ip, method, path string, status int, deta
 	if d := strings.TrimRight(detail, " "); d != "" {
 		fields = append(fields, clean(d))
 	}
-	line := strings.Join(fields, " ")
+	return l.append(strings.Join(fields, " "))
+}
 
+// Writer returns a writer for the application's own log messages, such as the
+// schedulers'. Each Write appends one line, without the audit fields, and
+// counts towards the same MaxLines cap as Record.
+func (l *Logger) Writer() io.Writer {
+	return logWriter{l}
+}
+
+type logWriter struct {
+	l *Logger
+}
+
+// Write appends p as one line. Control characters become '_', as in Record.
+func (w logWriter) Write(p []byte) (int, error) {
+	line := clean(strings.TrimRight(string(p), "\r\n"))
+	if line == "" {
+		return len(p), nil
+	}
+	if err := w.l.append(line); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+// append writes one line and applies the cap. It is safe for concurrent use.
+func (l *Logger) append(line string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if err := appendLine(l.path, line); err != nil {

@@ -72,6 +72,38 @@ func TestRecordSanitisesControlCharacters(t *testing.T) {
 	}
 }
 
+func TestWriterAppendsApplicationLines(t *testing.T) {
+	l, path := newLog(t)
+	when := time.Date(2024, time.June, 1, 0, 0, 0, 0, time.UTC)
+	w := l.Writer()
+
+	if _, err := w.Write([]byte("2024/06/01 00:00:00 ships scheduler: update: boom\n")); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if err := l.Record(when, "192.0.2.1", "POST", "/login", 200, ""); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	// One Write is one line, and control characters cannot forge a line.
+	if _, err := w.Write([]byte("multi\nline\r\n")); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+
+	lines := readLines(t, path)
+	want := []string{
+		"2024/06/01 00:00:00 ships scheduler: update: boom",
+		localtime.Format(when) + " 192.0.2.1 POST /login 200",
+		"multi_line",
+	}
+	if len(lines) != len(want) {
+		t.Fatalf("lines = %q, want %q", lines, want)
+	}
+	for i := range want {
+		if lines[i] != want[i] {
+			t.Errorf("line %d = %q, want %q", i, lines[i], want[i])
+		}
+	}
+}
+
 func TestCapKeepsNewestLines(t *testing.T) {
 	l, path := newLog(t)
 	when := time.Date(2024, time.June, 1, 0, 0, 0, 0, time.UTC)

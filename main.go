@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -61,7 +62,7 @@ Run the web server.
 Options:
   --addr ADDR  listen address (default 127.0.0.1:8080)
   --db FILE    SQLite database file (default ./noticeboard.db)
-  --log FILE   audit log file (default ./noticeboard.log)
+  --log FILE   audit and application log file (default ./noticeboard.log)
   --launch     open the board in an app-mode browser window
 `
 
@@ -140,7 +141,7 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := fs.String("addr", defaultAddr, "listen address")
 	dbPath := fs.String("db", defaultDB, "SQLite database file")
-	logPath := fs.String("log", defaultLog, "audit log file")
+	logPath := fs.String("log", defaultLog, "audit and application log file")
 	launch := fs.Bool("launch", false, "open the board in an app-mode browser window")
 
 	positional, code, ok := parseCommand(fs, serveUsage, args, stdout, stderr)
@@ -163,6 +164,9 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "noticeboard: %v\n", err)
 		return 1
 	}
+	// Send the standard logger's messages to the console and the log file.
+	// They share the audit log's line cap; see auditlog.Logger.Writer.
+	log.SetOutput(io.MultiWriter(stderr, audit.Writer()))
 
 	// With --launch the window opens only once the server is listening. If the
 	// address is already in use, the clocks page is probably running there already, so
