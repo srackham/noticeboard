@@ -114,6 +114,10 @@ Paginated, searchable CRUD pages for the `clocks`, `xrates` and `ships` tables, 
 
 ![Ships table](docs/ships-table.png)
 
+## Settings
+
+![Settings](docs/settings.png)
+
 ## Routes
 
 See [_Routes_ in the design specification](./docs/DESIGN.md#5-routes).
