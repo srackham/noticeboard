@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -424,6 +425,7 @@ func (s *Server) handleTableExport(w http.ResponseWriter, r *http.Request) {
 	case "json":
 		s.exportJSON(w, r, t, page.Rows)
 	}
+	setAuditDetail(r, fmt.Sprintf("exported %s.%s (%d rows)", t.Slug(), format, len(page.Rows)))
 }
 
 // exportCSV writes a table's columns and rows as a CSV download.
@@ -551,6 +553,7 @@ func (s *Server) handleTableCreate(w http.ResponseWriter, r *http.Request) {
 		s.tableFormFailure(w, r, t, err, "New record", tableAction(t.Slug(), q), values)
 		return
 	}
+	setAuditDetail(r, "created "+t.Slug())
 	s.renderTableChange(w, r, t, q.withPage(paging.LastPage))
 }
 
@@ -581,6 +584,7 @@ func (s *Server) handleTableUpdate(w http.ResponseWriter, r *http.Request) {
 		s.tableFormFailure(w, r, t, err, "Edit record", recordURL(t.Slug(), id, q), values)
 		return
 	}
+	setAuditDetail(r, fmt.Sprintf("updated %s id=%d", t.Slug(), id))
 	s.renderTableChange(w, r, t, q)
 }
 
@@ -603,6 +607,7 @@ func (s *Server) handleTableDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	switch err := t.Delete(r.Context(), id); {
 	case err == nil:
+		setAuditDetail(r, fmt.Sprintf("deleted %s id=%d", t.Slug(), id))
 		s.renderTableChange(w, r, t, q)
 	case errors.Is(err, admintable.ErrNotFound):
 		s.tableMissing(w, r, t, q)

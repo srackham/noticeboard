@@ -74,7 +74,7 @@ func setAuditDetail(r *http.Request, text string) {
 	}
 }
 
-// auditLog writes one line for each mutating administration request, with its
+// auditLog writes one line for each audited administration action, with its
 // final status and any detail (DESIGN.md section 4.4). A write error is printed
 // to stderr and the request is still served.
 func (s *Server) auditLog(next http.Handler) http.Handler {
@@ -96,10 +96,19 @@ func (s *Server) auditLog(next http.Handler) http.Handler {
 	})
 }
 
-// isAuditable reports whether a request is a mutating administration request.
+// isAuditable reports whether a request is an administration action worth a
+// log line: a mutating request under an admin path, or a table export download.
 func isAuditable(r *http.Request) bool {
-	mutating := r.Method == http.MethodPost || r.Method == http.MethodDelete
-	return mutating && isAdminPath(r.URL.Path)
+	if !isAdminPath(r.URL.Path) {
+		return false
+	}
+	switch r.Method {
+	case http.MethodPost, http.MethodDelete:
+		return true
+	case http.MethodGet:
+		return strings.HasSuffix(r.URL.Path, "/export")
+	}
+	return false
 }
 
 // clientIP returns the host part of the remote address. Proxy headers are not trusted.

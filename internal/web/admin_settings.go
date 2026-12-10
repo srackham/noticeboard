@@ -146,6 +146,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	setAuditDetail(r, "settings saved")
 	stored, err := settings.Get(r.Context(), s.db)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -166,6 +167,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		} else {
 			view.Status = "Rates updated at " + localtime.FormatIn(updatedAt, loc)
 			view.StatusClass = "status-ok"
+			setAuditDetail(r, "settings saved; rates updated")
 		}
 	case r.PostForm.Get("update_ships") == "1":
 		updatedAt, err := s.ships.Update(r.Context())
@@ -175,6 +177,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		} else {
 			view.Status = "Ships updated at " + localtime.FormatIn(updatedAt, loc)
 			view.StatusClass = "status-ok"
+			setAuditDetail(r, "settings saved; ships updated")
 		}
 	default:
 		view.Status, view.StatusClass = "Settings saved", "status-ok"

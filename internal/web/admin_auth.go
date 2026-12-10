@@ -72,12 +72,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	setAuditDetail(r, "login ok "+username)
 	token, err := auth.CreateSession(ctx, s.db)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
+	setAuditDetail(r, "login ok "+username)
 	// MaxAge 0 makes it a browser-session cookie: the browser drops it when its
 	// session ends. The session itself ends on logout or when the server starts.
 	http.SetCookie(w, newSessionCookie(r, token, 0))
@@ -91,6 +91,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	setAuditDetail(r, "logout ok")
 	// MaxAge -1 makes net/http write "Max-Age=0", which deletes the cookie.
 	http.SetCookie(w, newSessionCookie(r, "", -1))
 	w.Header().Set("HX-Redirect", "/login")

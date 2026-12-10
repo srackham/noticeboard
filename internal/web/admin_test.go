@@ -17,6 +17,7 @@ import (
 	"noticeboard/internal/auditlog"
 	"noticeboard/internal/auth"
 	"noticeboard/internal/localtime"
+	"noticeboard/internal/ships"
 )
 
 const (
@@ -440,7 +441,50 @@ func TestAuditLogRecordsLoginsAndAdminChanges(t *testing.T) {
 	wants := []string{
 		"192.0.2.1 POST /login 422 login failed admin@example.com",
 		"192.0.2.1 POST /login 204 login ok admin@example.com",
-		"192.0.2.1 POST /logout 204",
+		"192.0.2.1 POST /logout 204 logout ok",
+	}
+	for i, want := range wants {
+		if !strings.Contains(lines[i], want) {
+			t.Errorf("line %d = %q, want it to contain %q", i, lines[i], want)
+		}
+	}
+}
+
+func TestAuditLogRecordsSettingsChanges(t *testing.T) {
+	t.Parallel()
+	logPath := filepath.Join(t.TempDir(), "audit.log")
+	audit, err := auditlog.Open(logPath)
+	if err != nil {
+		t.Fatalf("auditlog.Open: %v", err)
+	}
+	srv, sqlDB := newServer(t, audit)
+	h := srv.Handler()
+	c := adminSession(t, h, sqlDB)
+
+	if rec := serve(h, adminRequest(http.MethodPost, "/settings", validSettingsForm(), c)); rec.Code != http.StatusOK {
+		t.Fatalf("save settings: status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+
+	fake := fakeShipsServer(t, http.StatusOK, fakeShipsFeed)
+	srv.ships = ships.NewWithOptions(sqlDB, ships.Options{URL: fake.URL})
+	form := validSettingsForm()
+	form.Set("update_ships", "1")
+	if rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c)); rec.Code != http.StatusOK {
+		t.Fatalf("update ships: status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+
+	var lines []string
+	for _, line := range auditLines(t, logPath) {
+		if strings.Contains(line, "POST /settings") {
+			lines = append(lines, line)
+		}
+	}
+	wants := []string{
+		"POST /settings 200 settings saved",
+		"POST /settings 200 settings saved; ships updated",
+	}
+	if len(lines) != len(wants) {
+		t.Fatalf("audit lines = %d, want %d:\n%s", len(lines), len(wants), strings.Join(lines, "\n"))
 	}
 	for i, want := range wants {
 		if !strings.Contains(lines[i], want) {

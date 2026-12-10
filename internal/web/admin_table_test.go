@@ -499,6 +499,44 @@ func TestTableUnknownRecord(t *testing.T) {
 	}
 }
 
+func TestTableExportsAreAudited(t *testing.T) {
+	t.Parallel()
+	logPath := filepath.Join(t.TempDir(), "audit.log")
+	audit, err := auditlog.Open(logPath)
+	if err != nil {
+		t.Fatalf("auditlog.Open: %v", err)
+	}
+	srv, sqlDB := newServer(t, audit)
+	h := srv.Handler()
+	adminSession(t, h, sqlDB)
+
+	for _, format := range []string{"csv", "json"} {
+		rec := serve(h, httptest.NewRequest(http.MethodGet, clocksPath+"/export?format="+format, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("export %s: status = %d, want 200", format, rec.Code)
+		}
+	}
+
+	var lines []string
+	for _, line := range auditLines(t, logPath) {
+		if strings.Contains(line, "/export") {
+			lines = append(lines, line)
+		}
+	}
+	wants := []string{
+		"GET " + clocksPath + "/export 200 exported clocks.csv (9 rows)",
+		"GET " + clocksPath + "/export 200 exported clocks.json (9 rows)",
+	}
+	if len(lines) != len(wants) {
+		t.Fatalf("audit lines = %d, want %d:\n%s", len(lines), len(wants), strings.Join(lines, "\n"))
+	}
+	for i, want := range wants {
+		if !strings.Contains(lines[i], want) {
+			t.Errorf("line %d = %q, want it to contain %q", i, lines[i], want)
+		}
+	}
+}
+
 func TestTableUnknownSlug(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
@@ -611,9 +649,9 @@ func TestTableChangesAreAudited(t *testing.T) {
 		t.Fatalf("audit lines = %d, want 3:\n%s", len(lines), strings.Join(lines, "\n"))
 	}
 	for i, want := range []string{
-		"POST " + clocksPath + " 200",
-		"POST " + clocksPath + "/" + id + " 200",
-		"DELETE " + clocksPath + "/" + id + " 200",
+		"POST " + clocksPath + " 200 created clocks",
+		"POST " + clocksPath + "/" + id + " 200 updated clocks id=" + id,
+		"DELETE " + clocksPath + "/" + id + " 200 deleted clocks id=" + id,
 	} {
 		if !strings.Contains(lines[i], want) {
 			t.Errorf("line %d = %q, want it to contain %q", i, lines[i], want)
