@@ -20,13 +20,14 @@
       <div class="panel-head">
         <div class="table-toolbar">
           <form id="table-search" class="table-search" data-testid="table-search"
-                hx-get="/tables/{{.Slug}}" hx-target="#table-grid" hx-swap="outerHTML" hx-push-url="true">
+                hx-get="/tables/{{.Slug}}" hx-target="#table-grid" hx-swap="outerHTML" hx-push-url="true"
+                hx-sync="#table-grid:replace">
             <input id="table-search-input" name="q" type="search" value="{{.Grid.Search}}"
                    placeholder="Search" aria-label="Search records">
           </form>
           <div class="table-actions">
             <button type="button" hx-get="/tables/{{.Slug}}/new" hx-target="#table-form" hx-swap="innerHTML"
-                    data-testid="add-record">Add Record</button>
+                    hx-sync="#table-grid:replace" data-testid="add-record">Add Record</button>
             {{template "table-export-links" .Grid}}
           </div>
         </div>
@@ -39,8 +40,11 @@
 </html>
 {{end}}
 
+{{/* The grid polls itself. outerHTML is required: the swapped fragment carries
+     the next poll URL, with the content version it was rendered from. */}}
 {{define "table-grid"}}
-<div id="table-grid" data-testid="table-grid" data-table="{{.Slug}}">{{template "table-grid-body" .}}</div>
+<div id="table-grid" data-testid="table-grid" data-table="{{.Slug}}"
+     hx-get="{{.PollURL}}" hx-trigger="every {{.PollSeconds}}s" hx-swap="outerHTML" hx-sync="this:drop">{{template "table-grid-body" .}}</div>
 {{end}}
 
 {{define "table-grid-response"}}
@@ -68,7 +72,7 @@
   <thead>
     <tr>
       {{- range .Headers}}
-      <th{{if .AriaSort}} aria-sort="{{.AriaSort}}"{{end}}>{{if .URL}}<a class="sort" href="{{.URL}}" hx-get="{{.URL}}" hx-target="#table-grid" hx-swap="outerHTML" hx-push-url="true">{{.Label}}{{if .Indicator}} <span class="sort-arrow" aria-hidden="true">{{.Indicator}}</span>{{end}}</a>{{else}}{{.Label}}{{end}}</th>
+      <th{{if .AriaSort}} aria-sort="{{.AriaSort}}"{{end}}>{{if .URL}}<a class="sort" href="{{.URL}}" hx-get="{{.URL}}" hx-target="#table-grid" hx-swap="outerHTML" hx-push-url="true" hx-sync="#table-grid:replace">{{.Label}}{{if .Indicator}} <span class="sort-arrow" aria-hidden="true">{{.Indicator}}</span>{{end}}</a>{{else}}{{.Label}}{{end}}</th>
       {{- end}}
     </tr>
   </thead>
@@ -86,10 +90,10 @@
 </table>
 <nav class="pager" data-testid="pager">
   <button type="button" hx-get="{{.PrevURL}}" hx-target="#table-grid" hx-swap="outerHTML" hx-push-url="true"
-          {{- if not .Previous}} disabled{{end}}>Previous</button>
+          hx-sync="#table-grid:replace" {{- if not .Previous}} disabled{{end}}>Previous</button>
   <span data-testid="page-number">Page {{.Number}} of {{.Pages}}</span>
   <button type="button" hx-get="{{.NextURL}}" hx-target="#table-grid" hx-swap="outerHTML" hx-push-url="true"
-          {{- if not .Next}} disabled{{end}}>Next</button>
+          hx-sync="#table-grid:replace" {{- if not .Next}} disabled{{end}}>Next</button>
 </nav>
 {{- else}}
 <p class="empty-list" data-testid="table-empty">{{if .Search}}No records found.{{else}}No records yet.{{end}}</p>
@@ -127,7 +131,8 @@
 {{end}}
 
 {{define "table-grid-element"}}
-<div id="table-grid" hx-swap-oob="true" data-testid="table-grid" data-table="{{.Slug}}">{{template "table-grid-body" .}}</div>
+<div id="table-grid" hx-swap-oob="true" data-testid="table-grid" data-table="{{.Slug}}"
+     hx-get="{{.PollURL}}" hx-trigger="every {{.PollSeconds}}s" hx-swap="outerHTML" hx-sync="this:drop">{{template "table-grid-body" .}}</div>
 {{end}}
 
 {{define "table-grid-oob"}}

@@ -11,6 +11,7 @@ A Web application written in Go + HTMX + SQLite to mimic the functionality of th
 - Scheduled exchange rate updates, plus an Update Now button on the administration settings page.
 - A ship schedule downloaded from the Port of Tauranga shipping CSV feed, updated at scheduled times or with an Update Now button, and cached in the `ships` table.
 - Paginated, searchable CRUD pages for the `clocks`, `xrates` and `ships` tables, with Search, Edit, Delete, and CSV/JSON export.
+- The CRUD pages refresh themselves every few seconds, and are only redrawn when the data changed.
 - Each clock's time zone is chosen from a list of IANA zones, so daylight saving is applied automatically.
 - Desktop mode: `serve --launch` opens the clocks page in a browser app-mode window, and `open [--addr ADDR]` opens a clocks page that is already running.
 - A single self-contained binary. Data is kept in one SQLite file, and building needs no C compiler.
@@ -110,7 +111,7 @@ Run `./noticeboard --help`, or `./noticeboard <command> --help`, for the full us
 
 ## Tables
 
-Paginated, searchable CRUD pages for the `clocks`, `xrates` and `ships` tables, with Search, Edit, Delete, and CSV/JSON export.
+Paginated, searchable CRUD pages for the `clocks`, `xrates` and `ships` tables, with Search, Edit, Delete, and CSV/JSON export. The pages refresh themselves every few seconds, and are only redrawn when the data changed.
 
 ![Ships table](docs/ships-table.png)
 

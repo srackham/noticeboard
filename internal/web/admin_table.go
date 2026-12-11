@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"net/http"
 	"net/url"
 	"slices"
@@ -22,6 +23,9 @@ var errBadPage = errors.New("page must be a positive whole number")
 
 // errBadQuery reports a sort or dir query value that the grid does not accept.
 var errBadQuery = errors.New("sort must be a column name and dir asc or desc")
+
+// tablePollSeconds is how often a table grid polls for changes.
+const tablePollSeconds = 5
 
 // tablePageView is the data for the full table page.
 type tablePageView struct {
@@ -50,6 +54,9 @@ type tableView struct {
 
 	ExportCSVURL  string
 	ExportJSONURL string
+
+	PollURL     string // the grid's own URL, carrying the content version
+	PollSeconds int    // how often the grid polls
 }
 
 // tableHeader is one grid column heading. The table's own columns are sort
@@ -307,6 +314,42 @@ func (s *Server) loadGrid(r *http.Request, t admintable.Table, q tableQuery) (ta
 	return newTableView(t.Slug(), p, q, t.Columns()), nil
 }
 
+// loadLiveGrid lists one page and adds the polling attributes. It also returns
+// the content version, which the caller compares with the client's.
+func (s *Server) loadLiveGrid(r *http.Request, t admintable.Table, q tableQuery) (tableView, string, error) {
+	grid, err := s.loadGrid(r, t, q)
+	if err != nil {
+		return tableView{}, "", err
+	}
+	version := gridVersion(grid)
+	grid.PollURL = pollURL(t.Slug(), q.withPage(grid.Number), version)
+	grid.PollSeconds = tablePollSeconds
+	return grid, version, nil
+}
+
+// gridVersion fingerprints the grid's visible content. PollURL and PollSeconds
+// are cleared first so the version does not depend on itself. The fingerprint is
+// a content hash, so it also notices writes made outside the handlers, such as a
+// scheduler refresh, and it survives a server restart.
+func gridVersion(v tableView) string {
+	v.PollURL, v.PollSeconds = "", 0
+	b, err := json.Marshal(v) // deterministic: no maps and a fixed field order
+	if err != nil {
+		return "" // unreachable for this type
+	}
+	h := fnv.New64a()
+	h.Write(b)
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+// pollURL is the grid's own URL for the state and content version.
+func pollURL(slug string, q tableQuery, version string) string {
+	v := q.stateValues()
+	v.Set("page", strconv.Itoa(q.Paging.Page))
+	v.Set("v", version)
+	return "/tables/" + slug + "?" + v.Encode()
+}
+
 // newTableFormView builds the form data, with the values as typed and any field
 // errors. values may be nil for an empty form.
 func newTableFormView(t admintable.Table, heading, action string, values admintable.Values, errs admintable.FieldErrors, message string) tableFormView {
@@ -344,7 +387,7 @@ func (s *Server) handleTablePage(w http.ResponseWriter, r *http.Request) {
 		s.tableQueryError(w, r, err)
 		return
 	}
-	grid, err := s.loadGrid(r, t, q)
+	grid, version, err := s.loadLiveGrid(r, t, q)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -352,6 +395,12 @@ func (s *Server) handleTablePage(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Vary", "HX-Request")
 	if isHTMX(r) {
+		// A poll that finds nothing changed leaves the DOM alone: HTMX does
+		// not swap a 204.
+		if r.URL.Query().Get("v") == version {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		s.execute(w, r, "table-grid-response", grid, http.StatusOK)
 		return
 	}
@@ -619,7 +668,7 @@ func (s *Server) handleTableDelete(w http.ResponseWriter, r *http.Request) {
 // renderTableChange answers a successful change with the refreshed grid and an
 // empty form region.
 func (s *Server) renderTableChange(w http.ResponseWriter, r *http.Request, t admintable.Table, q tableQuery) {
-	grid, err := s.loadGrid(r, t, q)
+	grid, _, err := s.loadLiveGrid(r, t, q)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -630,7 +679,7 @@ func (s *Server) renderTableChange(w http.ResponseWriter, r *http.Request, t adm
 // tableMissing answers a stale record with 404, the refreshed grid and a
 // message in the form region.
 func (s *Server) tableMissing(w http.ResponseWriter, r *http.Request, t admintable.Table, q tableQuery) {
-	grid, err := s.loadGrid(r, t, q)
+	grid, _, err := s.loadLiveGrid(r, t, q)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
