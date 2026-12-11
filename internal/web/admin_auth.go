@@ -3,6 +3,8 @@ package web
 import (
 	"errors"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"noticeboard/internal/auth"
 )
@@ -17,7 +19,8 @@ const wrongCredentials = "Username or password is incorrect."
 type loginView struct {
 	Username string // as typed, so the user can correct a typo
 	Error    string
-	NoAdmin  bool // no administrator exists yet, so show the command-line hint
+	NoAdmin  bool   // no administrator exists yet, so show the command-line hint
+	Next     string // page to return to after a successful login
 }
 
 // sidebarView is the data for the admin menu. LoggedIn chooses between a Log
@@ -38,7 +41,7 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/settings", http.StatusSeeOther)
 		return
 	}
-	view, err := s.newLoginView(r, "", "")
+	view, err := s.newLoginView(r, previousPage(r), "", "")
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -61,9 +64,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	next := returnPath(r, r.PostForm.Get("next"))
 	if !ok {
 		setAuditDetail(r, "login failed "+username)
-		view, err := s.newLoginView(r, typed, wrongCredentials)
+		view, err := s.newLoginView(r, next, typed, wrongCredentials)
 		if err != nil {
 			s.serverError(w, r, err)
 			return
@@ -81,11 +85,15 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// MaxAge 0 makes it a browser-session cookie: the browser drops it when its
 	// session ends. The session itself ends on logout or when the server starts.
 	http.SetCookie(w, newSessionCookie(r, token, 0))
-	w.Header().Set("HX-Redirect", "/settings")
+	// The form carries the page the visitor came from, so the login returns
+	// them there. Without one, the settings page is the destination.
+	w.Header().Set("HX-Redirect", next)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleLogout ends the session and clears the cookie.
+// handleLogout ends the session and clears the cookie. It answers with the Log
+// in menu item, which replaces the Log out item in place: the page the user
+// was on stays put instead of jumping to the login page.
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if err := auth.DeleteSession(r.Context(), s.db, sessionToken(r)); err != nil {
 		s.serverError(w, r, err)
@@ -94,8 +102,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	setAuditDetail(r, "logout ok")
 	// MaxAge -1 makes net/http write "Max-Age=0", which deletes the cookie.
 	http.SetCookie(w, newSessionCookie(r, "", -1))
-	w.Header().Set("HX-Redirect", "/login")
-	w.WriteHeader(http.StatusNoContent)
+	s.execute(w, r, "admin-menu-login", nil, http.StatusOK)
 }
 
 // handleSettingsPage serves the settings page: the settings form.
@@ -127,12 +134,39 @@ func (s *Server) hasSession(r *http.Request) (bool, error) {
 }
 
 // newLoginView builds the login view. It reports whether an administrator account exists.
-func (s *Server) newLoginView(r *http.Request, username, msg string) (loginView, error) {
+func (s *Server) newLoginView(r *http.Request, next, username, msg string) (loginView, error) {
 	exists, err := auth.AdminExists(r.Context(), s.db)
 	if err != nil {
 		return loginView{}, err
 	}
-	return loginView{Username: username, Error: msg, NoAdmin: !exists}, nil
+	return loginView{Username: username, Error: msg, NoAdmin: !exists, Next: next}, nil
+}
+
+// settingsPath is where a login goes when no page to return to is known.
+const settingsPath = "/settings"
+
+// previousPage returns the page the browser came from, or the settings page
+// when there is none. The login page records it in its form.
+func previousPage(r *http.Request) string {
+	return returnPath(r, r.Referer())
+}
+
+// returnPath sanitises a page to return to after a login, so the form cannot
+// send the browser to another site. A path on this site is kept, with its
+// query string; anything else falls back to the settings page.
+func returnPath(r *http.Request, raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Path == "" || u.Path == "/login" {
+		return settingsPath
+	}
+	if u.Host != "" {
+		if u.Host != r.Host {
+			return settingsPath
+		}
+	} else if !strings.HasPrefix(u.Path, "/") {
+		return settingsPath
+	}
+	return u.RequestURI()
 }
 
 // sessionToken returns the session cookie value, or "" if there is none.

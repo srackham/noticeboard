@@ -226,6 +226,38 @@ func TestAdminLoginInBrowser(t *testing.T) {
 	}
 }
 
+// TestAdminLoginReturnsToPreviousPage clicks Log in from a table page and
+// checks that the login returns to that page, not to the settings page.
+func TestAdminLoginReturnsToPreviousPage(t *testing.T) {
+	h, sqlDB := newTestServer(t)
+	seedAdmin(t, sqlDB)
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+	ctx := browserContext(t)
+
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/tables/clocks")); err != nil {
+		t.Fatalf("navigate to the clocks table page: %v", err)
+	}
+	if err := chromedp.Do(ctx, chromedp.Click(`[data-testid="login"]`)); err != nil {
+		t.Fatalf("click Log in: %v", err)
+	}
+	if err := chromedp.Do(ctx,
+		chromedp.WaitVisible(`#login-form`),
+		chromedp.SendKeys(`#username`, adminUsername),
+		chromedp.SendKeys(`#password`, adminPassword),
+		chromedp.Click(`#login-form button[type="submit"]`),
+	); err != nil {
+		t.Fatalf("log in: %v", err)
+	}
+	if err := waitFor(ctx, `location.pathname === "/tables/clocks" &&
+		document.querySelector('[data-testid="logout"]') !== null`); err != nil {
+		t.Fatalf("did not return to the table page after logging in: %v", err)
+	}
+	if n := countRows(t, sqlDB, "sessions"); n != 1 {
+		t.Errorf("sessions rows = %d, want 1", n)
+	}
+}
+
 // TestAdminLogoutInBrowser logs in, then logs out through the admin menu's
 // Log out button, and checks that the session is gone.
 func TestAdminLogoutInBrowser(t *testing.T) {
@@ -240,10 +272,11 @@ func TestAdminLogoutInBrowser(t *testing.T) {
 	if err := chromedp.Do(ctx, chromedp.Click(`[data-testid="logout"]`)); err != nil {
 		t.Fatalf("click Log out: %v", err)
 	}
-	// The logout response carries HX-Redirect: /login.
-	if err := waitFor(ctx, `location.pathname === "/login" &&
-		document.querySelector('#login-form') !== null`); err != nil {
-		t.Fatalf("login page did not load after logging out: %v", err)
+	// The menu's Log out item is replaced by Log in, and the page stays put.
+	if err := waitFor(ctx, `location.pathname === "/settings" &&
+		document.querySelector('[data-testid="login"]') !== null &&
+		document.querySelector('[data-testid="logout"]') === null`); err != nil {
+		t.Fatalf("menu after logging out: %v", err)
 	}
 
 	// The session is gone: a fresh request for the settings page is the public

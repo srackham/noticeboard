@@ -4,6 +4,12 @@
      sidebarView: Active names the current item ("administration",
      "clocks-page", "clocks", "xrates", "ships", "xrates-page", or ""
      for none), and LoggedIn chooses between Log out and Log in. */}}
+{{/* admin-menu-login renders the menu item that replaces Log out after a
+     logout, so the page stays where it is. */}}
+{{define "admin-menu-login"}}
+      <li><a href="/login" data-testid="login">Log in</a></li>
+{{end}}
+
 {{define "admin-sidebar"}}
   <nav class="admin-sidebar" aria-label="Administration menu">
     <ul>
@@ -25,12 +31,12 @@
       <li><a href="/settings" data-testid="menu-administration"{{if eq .Active "administration"}} aria-current="page"{{end}}>Settings</a></li>
       {{if .LoggedIn}}
       <li>
-        <form hx-post="/logout">
+        <form hx-post="/logout" hx-target="closest li" hx-swap="outerHTML">
           <button type="submit" data-testid="logout">Log out</button>
         </form>
       </li>
       {{else}}
-      <li><a href="/login" data-testid="login">Log in</a></li>
+      {{template "admin-menu-login"}}
       {{end}}
     </ul>
   </nav>

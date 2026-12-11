@@ -21,6 +21,7 @@
 <form id="login-form" class="login-form" data-testid="login-form"
       hx-post="/login" hx-target="this" hx-swap="outerHTML">
   {{with .Error}}<p class="error" role="alert" data-testid="login-error">{{.}}</p>{{end}}
+  <input type="hidden" name="next" value="{{.Next}}">
   <label for="username">Username</label>
   <input id="username" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" value="{{.Username}}" autofocus required>
   <label for="password">Password</label>

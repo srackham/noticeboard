@@ -199,6 +199,55 @@ func TestLoginSucceeds(t *testing.T) {
 	}
 }
 
+// TestLoginReturnsToPreviousPage checks that the login page records the page
+// the browser came from and that a successful login returns there.
+func TestLoginReturnsToPreviousPage(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	seedAdmin(t, sqlDB)
+
+	req := httptest.NewRequest(http.MethodGet, "/login", nil)
+	req.Header.Set("Referer", "http://example.com/tables/clocks?v=7")
+	body := serve(h, req).Body.String()
+	if !strings.Contains(body, `value="/tables/clocks?v=7"`) {
+		t.Errorf("login form does not carry the previous page:\n%s", body)
+	}
+
+	// A failed login keeps the page, so the next attempt returns there too.
+	form := url.Values{"username": {adminUsername}, "password": {"wrong"}, "next": {"/tables/clocks?v=7"}}
+	rec := serve(h, formRequest("/login", form, true))
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `value="/tables/clocks?v=7"`) {
+		t.Errorf("failed login: status %d, previous page lost:\n%s", rec.Code, rec.Body.String())
+	}
+
+	form.Set("password", adminPassword)
+	rec = serve(h, formRequest("/login", form, true))
+	if got := rec.Header().Get("HX-Redirect"); got != "/tables/clocks?v=7" {
+		t.Errorf("HX-Redirect = %q, want /tables/clocks?v=7", got)
+	}
+}
+
+// TestLoginPageWithoutPreviousPageGoesToSettings checks the fallback, and that
+// a next page cannot point to another site.
+func TestLoginPageWithoutPreviousPageGoesToSettings(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	seedAdmin(t, sqlDB)
+
+	// A direct visit has no referrer, so the form carries the settings page.
+	body := serve(h, httptest.NewRequest(http.MethodGet, "/login", nil)).Body.String()
+	if !strings.Contains(body, `value="/settings"`) {
+		t.Errorf("login form does not fall back to the settings page:\n%s", body)
+	}
+
+	for _, next := range []string{"", "/login", "https://evil.example/x", "//evil.example/x", "tables/clocks"} {
+		form := url.Values{"username": {adminUsername}, "password": {adminPassword}, "next": {next}}
+		if got := serve(h, formRequest("/login", form, true)).Header().Get("HX-Redirect"); got != "/settings" {
+			t.Errorf("next %q: HX-Redirect = %q, want /settings", next, got)
+		}
+	}
+}
+
 func TestLoginCookieIsSecureOverTLS(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
@@ -326,11 +375,16 @@ func TestLogoutEndsSession(t *testing.T) {
 	req := withCookie(httptest.NewRequest(http.MethodPost, "/logout", nil), c)
 	req.Header.Set("HX-Request", "true")
 	rec := serve(h, req)
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("status = %d, want 204", rec.Code)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
 	}
-	if got := rec.Header().Get("HX-Redirect"); got != "/login" {
-		t.Errorf("HX-Redirect = %q, want /login", got)
+	// The response replaces the menu's Log out item; it does not redirect.
+	if got := rec.Header().Get("HX-Redirect"); got != "" {
+		t.Errorf("HX-Redirect = %q, want none", got)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `data-testid="login"`) || strings.Contains(body, `data-testid="logout"`) {
+		t.Errorf("logout body = %q, want the Log in menu item", body)
 	}
 	cleared := sessionCookie(rec)
 	if cleared == nil || cleared.MaxAge >= 0 || cleared.Path != "/" {
@@ -441,7 +495,7 @@ func TestAuditLogRecordsLoginsAndAdminChanges(t *testing.T) {
 	wants := []string{
 		"192.0.2.1 POST /login 422 login failed admin@example.com",
 		"192.0.2.1 POST /login 204 login ok admin@example.com",
-		"192.0.2.1 POST /logout 204 logout ok",
+		"192.0.2.1 POST /logout 200 logout ok",
 	}
 	for i, want := range wants {
 		if !strings.Contains(lines[i], want) {

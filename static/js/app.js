@@ -84,6 +84,14 @@
       timer = window.setTimeout(signOut, seconds * 1000);
     }
 
+    // A manual logout from the menu keeps the page, so the idle sign-out must
+    // stop too; otherwise it would redirect to the login page later on.
+    document.body.addEventListener("htmx:afterRequest", function (evt) {
+      if (evt.detail.successful && evt.detail.pathInfo && evt.detail.pathInfo.requestPath === "/logout") {
+        window.clearTimeout(timer);
+      }
+    });
+
     idleEvents.forEach(function (name) {
       document.addEventListener(name, reset, { passive: true });
     });
