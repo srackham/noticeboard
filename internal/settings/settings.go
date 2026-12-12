@@ -19,13 +19,16 @@ import (
 	"noticeboard/internal/localtime"
 )
 
-// Limits for the title, refresh interval, table page size and login timeout.
+// Limits for the title, refresh interval, table page size, table poll interval
+// and login timeout.
 const (
 	MaxTitleLength   = 80
 	MinRefresh       = 1
 	MaxRefresh       = 60
 	MinTablePageSize = 5
 	MaxTablePageSize = 100
+	MinTablePoll     = 1 // seconds
+	MaxTablePoll     = 59
 	MinLoginTimeout  = 0.1  // minutes
 	MaxLoginTimeout  = 1440 // minutes, one day
 )
@@ -39,6 +42,7 @@ type Settings struct {
 	ColourClock      string
 	ColourUTC        string
 	TablePageSize    int     // rows per page in the administration table pages
+	TablePollSeconds int     // how often the table pages poll for changes, in seconds
 	LoginTimeout     float64 // minutes without user activity before the admin pages sign out
 	BaseCurrency     string  // ISO 4217 code the exchange rates are calculated against
 	CurrencyCodes    string  // comma-separated codes, in display order
@@ -69,6 +73,7 @@ const (
 	FieldColourClock      = "colour_clock"
 	FieldColourUTC        = "colour_utc"
 	FieldTablePageSize    = "table_page_size"
+	FieldTablePollSeconds = "table_poll_seconds"
 	FieldLoginTimeout     = "login_timeout"
 	FieldBaseCurrency     = "base_currency"
 	FieldCurrencyCodes    = "currency_codes"
@@ -121,6 +126,10 @@ func Validate(s Settings) (Settings, Errors) {
 
 	if s.TablePageSize < MinTablePageSize || s.TablePageSize > MaxTablePageSize {
 		fail(FieldTablePageSize, tablePageSizeMessage())
+	}
+
+	if s.TablePollSeconds < MinTablePoll || s.TablePollSeconds > MaxTablePoll {
+		fail(FieldTablePollSeconds, tablePollMessage())
 	}
 
 	if math.IsNaN(s.LoginTimeout) || math.IsInf(s.LoginTimeout, 0) ||
@@ -184,11 +193,11 @@ func Get(ctx context.Context, db *sql.DB) (Settings, error) {
 	err := db.QueryRowContext(ctx, `
 		SELECT title, refresh_seconds, colour_background, colour_label, colour_clock, colour_utc,
 		       table_page_size, login_timeout, base_currency, currency_codes, xrates_schedule, rates_key,
-		       ships_schedule, local_timezone
+		       ships_schedule, local_timezone, table_poll_seconds
 		FROM settings WHERE id = 1`).Scan(
 		&s.Title, &s.RefreshSeconds, &s.ColourBackground, &s.ColourLabel, &s.ColourClock, &s.ColourUTC,
 		&s.TablePageSize, &s.LoginTimeout, &s.BaseCurrency, &s.CurrencyCodes, &s.XratesSchedule, &s.RatesKey,
-		&s.ShipsSchedule, &s.LocalTimeZone,
+		&s.ShipsSchedule, &s.LocalTimeZone, &s.TablePollSeconds,
 	)
 	if err != nil {
 		return Settings{}, fmt.Errorf("read settings: %w", err)
@@ -209,12 +218,12 @@ func Update(ctx context.Context, db *sql.DB, s Settings) (Settings, error) {
 			title = ?, refresh_seconds = ?, colour_background = ?,
 			colour_label = ?, colour_clock = ?, colour_utc = ?, table_page_size = ?,
 			login_timeout = ?, base_currency = ?, currency_codes = ?, xrates_schedule = ?,
-			ships_schedule = ?, local_timezone = ?
+			ships_schedule = ?, local_timezone = ?, table_poll_seconds = ?
 		WHERE id = 1`,
 		clean.Title, clean.RefreshSeconds, clean.ColourBackground,
 		clean.ColourLabel, clean.ColourClock, clean.ColourUTC, clean.TablePageSize,
 		clean.LoginTimeout, clean.BaseCurrency, clean.CurrencyCodes, clean.XratesSchedule,
-		clean.ShipsSchedule, clean.LocalTimeZone,
+		clean.ShipsSchedule, clean.LocalTimeZone, clean.TablePollSeconds,
 	)
 	if err != nil {
 		return s, fmt.Errorf("update settings: %w", err)
@@ -241,6 +250,7 @@ type Input struct {
 	ColourClock      string
 	ColourUTC        string
 	TablePageSize    string
+	TablePollSeconds string
 	LoginTimeout     string
 	BaseCurrency     string
 	CurrencyCodes    string
@@ -283,6 +293,11 @@ func ParseInput(in Input) (Settings, Errors) {
 		s.TablePageSize = n
 	} else {
 		fail(FieldTablePageSize, tablePageSizeMessage())
+	}
+	if n, err := strconv.Atoi(strings.TrimSpace(in.TablePollSeconds)); err == nil {
+		s.TablePollSeconds = n
+	} else {
+		fail(FieldTablePollSeconds, tablePollMessage())
 	}
 	if n, err := strconv.ParseFloat(strings.TrimSpace(in.LoginTimeout), 64); err == nil {
 		s.LoginTimeout = n
@@ -371,6 +386,11 @@ func refreshMessage() string {
 // tablePageSizeMessage is the message for an invalid table page size.
 func tablePageSizeMessage() string {
 	return fmt.Sprintf("Rows per page must be a whole number from %d to %d.", MinTablePageSize, MaxTablePageSize)
+}
+
+// tablePollMessage is the message for an invalid table poll interval.
+func tablePollMessage() string {
+	return fmt.Sprintf("Polling interval must be a whole number of seconds from %d to %d.", MinTablePoll, MaxTablePoll)
 }
 
 // loginTimeoutMessage is the message for an invalid login timeout.

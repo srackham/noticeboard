@@ -183,6 +183,13 @@
       <p class="hint">How many records each table page shows.</p>
       {{with index .Errors "table_page_size"}}<p class="field-error" data-testid="error-table_page_size">{{.}}</p>{{end}}
     </div>
+
+    <div class="field">
+      <label for="table_poll_seconds">Live updates polling interval</label>
+      <input id="table_poll_seconds" name="table_poll_seconds" type="number" min="1" max="59" step="1" value="{{.TablePollSeconds}}">
+      <p class="hint">Polling interval in seconds (1..59)</p>
+      {{with index .Errors "table_poll_seconds"}}<p class="field-error" data-testid="error-table_poll_seconds">{{.}}</p>{{end}}
+    </div>
   </fieldset>
 
   <div class="form-actions">

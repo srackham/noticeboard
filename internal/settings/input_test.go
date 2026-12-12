@@ -16,6 +16,7 @@ func validInput() Input {
 		ColourClock:      "#000000",
 		ColourUTC:        "#ffffff",
 		TablePageSize:    " 25 ",
+		TablePollSeconds: " 7 ",
 		LoginTimeout:     " 15 ",
 		BaseCurrency:     " nzd ",
 		CurrencyCodes:    " usd, aud, USD ",
@@ -34,6 +35,9 @@ func TestParseInputAcceptsAndNormalises(t *testing.T) {
 	}
 	if s.TablePageSize != 25 {
 		t.Errorf("TablePageSize = %d, want 25", s.TablePageSize)
+	}
+	if s.TablePollSeconds != 7 {
+		t.Errorf("TablePollSeconds = %d, want 7", s.TablePollSeconds)
 	}
 	if s.LoginTimeout != 15 {
 		t.Errorf("LoginTimeout = %v, want 15", s.LoginTimeout)
@@ -66,6 +70,10 @@ func TestParseInputReportsField(t *testing.T) {
 		{name: "page size not a number", mutate: func(in *Input) { in.TablePageSize = "many" }, wantField: FieldTablePageSize},
 		{name: "page size too small", mutate: func(in *Input) { in.TablePageSize = strconv.Itoa(MinTablePageSize - 1) }, wantField: FieldTablePageSize},
 		{name: "page size too large", mutate: func(in *Input) { in.TablePageSize = strconv.Itoa(MaxTablePageSize + 1) }, wantField: FieldTablePageSize},
+		{name: "poll interval empty", mutate: func(in *Input) { in.TablePollSeconds = "" }, wantField: FieldTablePollSeconds},
+		{name: "poll interval not a number", mutate: func(in *Input) { in.TablePollSeconds = "often" }, wantField: FieldTablePollSeconds},
+		{name: "poll interval too small", mutate: func(in *Input) { in.TablePollSeconds = strconv.Itoa(MinTablePoll - 1) }, wantField: FieldTablePollSeconds},
+		{name: "poll interval too large", mutate: func(in *Input) { in.TablePollSeconds = strconv.Itoa(MaxTablePoll + 1) }, wantField: FieldTablePollSeconds},
 		{name: "login timeout empty", mutate: func(in *Input) { in.LoginTimeout = "" }, wantField: FieldLoginTimeout},
 		{name: "login timeout not a number", mutate: func(in *Input) { in.LoginTimeout = "soon" }, wantField: FieldLoginTimeout},
 		{name: "login timeout too small", mutate: func(in *Input) { in.LoginTimeout = "0.05" }, wantField: FieldLoginTimeout},
@@ -97,6 +105,17 @@ func TestParseInputAcceptsPageSizeBounds(t *testing.T) {
 		form.TablePageSize = in
 		if _, errs := ParseInput(form); len(errs) != 0 {
 			t.Errorf("TablePageSize %q: unexpected errors: %v", in, errs)
+		}
+	}
+}
+
+// TestParseInputAcceptsTablePollBounds checks the ends of the accepted range.
+func TestParseInputAcceptsTablePollBounds(t *testing.T) {
+	for _, in := range []string{strconv.Itoa(MinTablePoll), strconv.Itoa(MaxTablePoll), " 5 "} {
+		form := validInput()
+		form.TablePollSeconds = in
+		if _, errs := ParseInput(form); len(errs) != 0 {
+			t.Errorf("TablePollSeconds %q: unexpected errors: %v", in, errs)
 		}
 	}
 }

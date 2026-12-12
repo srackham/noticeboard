@@ -20,6 +20,7 @@ func validSettings() Settings {
 		ColourClock:      "#228b22",
 		ColourUTC:        "#b22222",
 		TablePageSize:    20,
+		TablePollSeconds: 5,
 		LoginTimeout:     15,
 		BaseCurrency:     "NZD",
 		CurrencyCodes:    "USD,AUD,CNY,EUR,JPY",
@@ -173,6 +174,7 @@ func TestValidateReportsEachField(t *testing.T) {
 		ColourClock:      "#123",
 		ColourUTC:        "",
 		TablePageSize:    0,
+		TablePollSeconds: 0,
 		LoginTimeout:     0,
 		BaseCurrency:     "",
 		CurrencyCodes:    "",
@@ -183,7 +185,7 @@ func TestValidateReportsEachField(t *testing.T) {
 	_, errs := Validate(in)
 	for _, field := range []string{
 		"title", "refresh_seconds", "colour_background", "colour_label", "colour_clock", "colour_utc",
-		"table_page_size", "login_timeout", "base_currency", "currency_codes", "xrates_schedule",
+		"table_page_size", "table_poll_seconds", "login_timeout", "base_currency", "currency_codes", "xrates_schedule",
 		"ships_schedule", "local_timezone",
 	} {
 		if _, ok := errs[field]; !ok {

@@ -234,3 +234,28 @@ func TestSettingsRejectBadTablePageSize(t *testing.T) {
 		}
 	}
 }
+
+// TestSettingsRejectBadTablePollSeconds checks the CHECK constraint on the
+// table poll interval, which holds even when the row is written by an external
+// client.
+func TestSettingsRejectBadTablePollSeconds(t *testing.T) {
+	sqlDB, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer sqlDB.Close()
+
+	var seconds int
+	if err := sqlDB.QueryRow(`SELECT table_poll_seconds FROM settings WHERE id = 1`).Scan(&seconds); err != nil {
+		t.Fatalf("read table_poll_seconds: %v", err)
+	}
+	if seconds != 5 {
+		t.Errorf("default table_poll_seconds = %d, want 5", seconds)
+	}
+
+	for _, bad := range []int{0, 60} {
+		if _, err := sqlDB.Exec(`UPDATE settings SET table_poll_seconds = ? WHERE id = 1`, bad); err == nil {
+			t.Errorf("table_poll_seconds %d was accepted, want a CHECK failure", bad)
+		}
+	}
+}

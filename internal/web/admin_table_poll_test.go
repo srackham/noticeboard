@@ -71,6 +71,34 @@ func TestTablePollReturnsGridAfterChange(t *testing.T) {
 	}
 }
 
+// TestTablePollIntervalComesFromSettings checks that the grid uses the Tables
+// setting, and that a change to it reaches an open grid on the next poll.
+func TestTablePollIntervalComesFromSettings(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+
+	body := tableBody(t, h, c, clocksPath)
+	if !strings.Contains(body, `hx-trigger="every 5s"`) {
+		t.Fatalf("grid polls at the default interval:\n%s", body)
+	}
+	v := pollVersion(t, body)
+
+	form := validSettingsForm()
+	form.Set("table_poll_seconds", "3")
+	if rec := serve(h, adminRequest(http.MethodPost, "/settings", form, c)); rec.Code != http.StatusOK {
+		t.Fatalf("save the interval: status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+
+	rec := tablePoll(t, h, c, clocksPath+"?page=1&v="+v)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 after the interval changed:\n%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `hx-trigger="every 3s"`) {
+		t.Errorf("grid did not pick up the new interval:\n%s", rec.Body.String())
+	}
+}
+
 // TestTablePollVersionIsStateScoped checks that a version from one grid state
 // does not silence another.
 func TestTablePollVersionIsStateScoped(t *testing.T) {

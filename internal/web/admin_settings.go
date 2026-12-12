@@ -27,6 +27,7 @@ type settingsFormView struct {
 	ColourClock      string
 	ColourUTC        string
 	TablePageSize    string
+	TablePollSeconds string
 	LoginTimeout     string
 	BaseCurrency     string
 	CurrencyCodes    string
@@ -51,6 +52,7 @@ func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool) 
 		ColourClock:      in.ColourClock,
 		ColourUTC:        in.ColourUTC,
 		TablePageSize:    in.TablePageSize,
+		TablePollSeconds: in.TablePollSeconds,
 		LoginTimeout:     in.LoginTimeout,
 		BaseCurrency:     in.BaseCurrency,
 		CurrencyCodes:    in.CurrencyCodes,
@@ -74,6 +76,7 @@ func inputFrom(st settings.Settings) settings.Input {
 		ColourClock:      st.ColourClock,
 		ColourUTC:        st.ColourUTC,
 		TablePageSize:    strconv.Itoa(st.TablePageSize),
+		TablePollSeconds: strconv.Itoa(st.TablePollSeconds),
 		LoginTimeout:     strconv.FormatFloat(st.LoginTimeout, 'g', -1, 64),
 		BaseCurrency:     st.BaseCurrency,
 		CurrencyCodes:    st.CurrencyCodes,
@@ -122,6 +125,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		ColourClock:      r.PostForm.Get("colour_clock"),
 		ColourUTC:        r.PostForm.Get("colour_utc"),
 		TablePageSize:    r.PostForm.Get("table_page_size"),
+		TablePollSeconds: r.PostForm.Get("table_poll_seconds"),
 		LoginTimeout:     r.PostForm.Get("login_timeout"),
 		BaseCurrency:     r.PostForm.Get("base_currency"),
 		CurrencyCodes:    r.PostForm.Get("currency_codes"),

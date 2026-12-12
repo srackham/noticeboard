@@ -15,19 +15,20 @@ import (
 // validSettingsForm is a submission that passes validation.
 func validSettingsForm() url.Values {
 	return url.Values{
-		"title":             {"Harbour"},
-		"refresh_seconds":   {"10"},
-		"colour_background": {"#FFFFFF"},
-		"colour_label":      {"#4169e1"},
-		"colour_clock":      {"#228b22"},
-		"colour_utc":        {"#b22222"},
-		"table_page_size":   {"20"},
-		"login_timeout":     {"15"},
-		"base_currency":     {"NZD"},
-		"currency_codes":    {"USD,AUD,CNY,EUR,JPY"},
-		"xrates_schedule":   {"01:00"},
-		"ships_schedule":    {"01:00"},
-		"local_timezone":    {""},
+		"title":              {"Harbour"},
+		"refresh_seconds":    {"10"},
+		"colour_background":  {"#FFFFFF"},
+		"colour_label":       {"#4169e1"},
+		"colour_clock":       {"#228b22"},
+		"colour_utc":         {"#b22222"},
+		"table_page_size":    {"20"},
+		"table_poll_seconds": {"5"},
+		"login_timeout":      {"15"},
+		"base_currency":      {"NZD"},
+		"currency_codes":     {"USD,AUD,CNY,EUR,JPY"},
+		"xrates_schedule":    {"01:00"},
+		"ships_schedule":     {"01:00"},
+		"local_timezone":     {""},
 	}
 }
 
@@ -52,6 +53,9 @@ func TestSettingsPageShowsForm(t *testing.T) {
 		`name="colour_clock" type="color" value="#228b22"`,
 		`name="colour_utc" type="color" value="#b22222"`,
 		`name="table_page_size" type="number" min="5" max="100" step="1" value="20"`,
+		`name="table_poll_seconds" type="number" min="1" max="59" step="1" value="5"`,
+		`Live updates polling interval`,
+		`Polling interval in seconds (1..59)`,
 		`<legend>General</legend>`,
 		`name="login_timeout" type="text" inputmode="decimal" value="15"`,
 		`Login idle time-out in minutes`,
@@ -134,6 +138,9 @@ func TestSaveSettingsRejectsInvalidInput(t *testing.T) {
 		{name: "page size too small", field: "table_page_size", value: "4", wantError: "Rows per page must be"},
 		{name: "page size too large", field: "table_page_size", value: "101", wantError: "Rows per page must be"},
 		{name: "page size not a number", field: "table_page_size", value: "many", wantError: "Rows per page must be"},
+		{name: "poll interval too small", field: "table_poll_seconds", value: "0", wantError: "Polling interval must be"},
+		{name: "poll interval too large", field: "table_poll_seconds", value: "60", wantError: "Polling interval must be"},
+		{name: "poll interval not a number", field: "table_poll_seconds", value: "often", wantError: "Polling interval must be"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

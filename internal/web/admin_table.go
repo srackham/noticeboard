@@ -24,9 +24,6 @@ var errBadPage = errors.New("page must be a positive whole number")
 // errBadQuery reports a sort or dir query value that the grid does not accept.
 var errBadQuery = errors.New("sort must be a column name and dir asc or desc")
 
-// tablePollSeconds is how often a table grid polls for changes.
-const tablePollSeconds = 5
-
 // tablePageView is the data for the full table page.
 type tablePageView struct {
 	Slug        string
@@ -317,22 +314,27 @@ func (s *Server) loadGrid(r *http.Request, t admintable.Table, q tableQuery) (ta
 // loadLiveGrid lists one page and adds the polling attributes. It also returns
 // the content version, which the caller compares with the client's.
 func (s *Server) loadLiveGrid(r *http.Request, t admintable.Table, q tableQuery) (tableView, string, error) {
+	st, err := settings.Get(r.Context(), s.db)
+	if err != nil {
+		return tableView{}, "", err
+	}
 	grid, err := s.loadGrid(r, t, q)
 	if err != nil {
 		return tableView{}, "", err
 	}
+	grid.PollSeconds = st.TablePollSeconds
 	version := gridVersion(grid)
 	grid.PollURL = pollURL(t.Slug(), q.withPage(grid.Number), version)
-	grid.PollSeconds = tablePollSeconds
 	return grid, version, nil
 }
 
-// gridVersion fingerprints the grid's visible content. PollURL and PollSeconds
-// are cleared first so the version does not depend on itself. The fingerprint is
-// a content hash, so it also notices writes made outside the handlers, such as a
-// scheduler refresh, and it survives a server restart.
+// gridVersion fingerprints the grid's visible content and its poll interval.
+// PollURL is cleared first so the version does not depend on itself. The
+// fingerprint is a content hash, so it also notices writes made outside the
+// handlers, such as a scheduler refresh, and it survives a server restart.
+// Including the interval means a change to it is picked up by the next poll.
 func gridVersion(v tableView) string {
-	v.PollURL, v.PollSeconds = "", 0
+	v.PollURL = ""
 	b, err := json.Marshal(v) // deterministic: no maps and a fixed field order
 	if err != nil {
 		return "" // unreachable for this type
