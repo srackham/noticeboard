@@ -93,7 +93,7 @@
     <div class="field">
       <label for="title">Title</label>
       <input id="title" name="title" type="text" maxlength="{{.MaxTitleLength}}" value="{{.Title}}">
-      <p class="hint">Leave blank to hide the header.</p>
+      <p class="hint">Leave blank to hide the header</p>
       {{with index .Errors "title"}}<p class="field-error" data-testid="error-title">{{.}}</p>{{end}}
     </div>
 
@@ -110,14 +110,14 @@
     <div class="field">
       <label for="base_currency">Base currency</label>
       <input id="base_currency" name="base_currency" type="text" maxlength="3" value="{{.BaseCurrency}}">
-      <p class="hint">ISO 4217 code shown in the third column header.</p>
+      <p class="hint">ISO 4217 code shown in the third column header</p>
       {{with index .Errors "base_currency"}}<p class="field-error" data-testid="error-base_currency">{{.}}</p>{{end}}
     </div>
 
     <div class="field">
       <label for="currency_codes">Currencies</label>
       <input id="currency_codes" name="currency_codes" type="text" value="{{.CurrencyCodes}}">
-      <p class="hint">Comma-separated ISO 4217 codes, in display order.</p>
+      <p class="hint">Comma-separated ISO 4217 codes, in display order</p>
       {{with index .Errors "currency_codes"}}<p class="field-error" data-testid="error-currency_codes">{{.}}</p>{{end}}
     </div>
 
@@ -129,11 +129,11 @@
                 hx-post="/settings" hx-vals='{"update_rates":"1"}'
                 hx-include="#settings-form" hx-target="#settings-form" hx-swap="outerHTML">Update Now</button>
       </div>
-      <p class="hint">Comma-separated times in HH:MM format; empty disables automatic updates.</p>
+      <p class="hint">Comma-separated times in HH:MM format; empty disables automatic updates</p>
       {{with index .Errors "xrates_schedule"}}<p class="field-error" data-testid="error-xrates_schedule">{{.}}</p>{{end}}
     </div>
 
-    {{if not .HasRatesKey}}<p class="hint" data-testid="rates-key-hint">No Open Exchange Rates app ID is set. Run <code>noticeboard set rates-key RATES_KEY</code>.</p>{{end}}
+    {{if not .HasRatesKey}}<p class="hint" data-testid="rates-key-hint">No Open Exchange Rates app ID is set. Run <code>noticeboard set rates-key RATES_KEY</code></p>{{end}}
   </fieldset>
 
   <fieldset class="settings-group">
@@ -146,7 +146,7 @@
                 hx-post="/settings" hx-vals='{"update_ships":"1"}'
                 hx-include="#settings-form" hx-target="#settings-form" hx-swap="outerHTML">Update Now</button>
       </div>
-      <p class="hint">Comma-separated times in HH:MM format; empty disables automatic updates.</p>
+      <p class="hint">Comma-separated times in HH:MM format; empty disables automatic updates</p>
       {{with index .Errors "ships_schedule"}}<p class="field-error" data-testid="error-ships_schedule">{{.}}</p>{{end}}
     </div>
   </fieldset>
@@ -180,7 +180,7 @@
     <div class="field">
       <label for="table_page_size">Rows per page</label>
       <input id="table_page_size" name="table_page_size" type="number" min="5" max="100" step="1" value="{{.TablePageSize}}">
-      <p class="hint">How many records each table page shows.</p>
+      <p class="hint">How many records each table page shows</p>
       {{with index .Errors "table_page_size"}}<p class="field-error" data-testid="error-table_page_size">{{.}}</p>{{end}}
     </div>
 
