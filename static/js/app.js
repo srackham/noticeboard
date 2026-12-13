@@ -152,6 +152,59 @@
       }
     });
   }
+  // A save attempted without a session is answered with 401 and HX-Redirect,
+  // so HTMX navigates to the login page. Keep the typed settings for the
+  // return, and skip the unsaved-changes warning: leaving is deliberate, not a
+  // mistake. The values are kept in sessionStorage, which is per tab and gone
+  // when the tab closes.
+  var settingsStorageKey = "noticeboard.unsavedSettings";
+  var leavingForLogin = false;
+
+  function stashSettings() {
+    var form = document.getElementById("settings-form");
+    if (!form) {
+      return;
+    }
+    try {
+      sessionStorage.setItem(settingsStorageKey, new URLSearchParams(new FormData(form)).toString());
+    } catch (err) {
+      // Storage may be unavailable; the login still works, without the values.
+    }
+  }
+
+  function restoreSettings() {
+    var stored = null;
+    try {
+      stored = sessionStorage.getItem(settingsStorageKey);
+      sessionStorage.removeItem(settingsStorageKey);
+    } catch (err) {
+      return;
+    }
+    var form = document.getElementById("settings-form");
+    if (!stored || !form) {
+      return;
+    }
+    new URLSearchParams(stored).forEach(function (value, name) {
+      var field = form.elements.namedItem(name);
+      if (field) {
+        field.value = value;
+      }
+    });
+    var status = document.getElementById("status-text");
+    if (status) {
+      status.textContent = "Unsaved settings restored";
+    }
+  }
+
+  // HTMX fires this for every response, before it follows a redirect header.
+  document.body.addEventListener("htmx:beforeOnLoad", function (evt) {
+    var xhr = evt.detail && evt.detail.xhr;
+    if (xhr && xhr.status === 401 && xhr.getResponseHeader("HX-Redirect")) {
+      leavingForLogin = true;
+      stashSettings();
+    }
+  });
+
   // Warn before leaving the settings page when the settings form has been edited
   // since the last successful save. A 200 response means the settings were
   // saved, even when Update Now's rate fetch failed; a 422 means they were not.
@@ -159,9 +212,11 @@
   var savedSettings = settingsForm ? new URLSearchParams(new FormData(settingsForm)).toString() : null;
 
   if (settingsForm) {
+    restoreSettings();
+
     window.addEventListener("beforeunload", function (evt) {
       var form = document.getElementById("settings-form");
-      if (!form || savedSettings === null ||
+      if (leavingForLogin || !form || savedSettings === null ||
           new URLSearchParams(new FormData(form)).toString() === savedSettings) {
         return;
       }
