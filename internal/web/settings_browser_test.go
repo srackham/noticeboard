@@ -104,6 +104,11 @@ func TestSettingsSaveWhileLoggedOutInBrowser(t *testing.T) {
 		`sessionStorage.getItem("noticeboard.unsavedSettings") === null`)); err != nil || !kept {
 		t.Errorf("the kept values should be forgotten after restoring them (%v)", err)
 	}
+	if got, err := chromedp.Run(ctx, chromedp.Text(`#status-text`)); err != nil {
+		t.Fatalf("read the status line: %v", err)
+	} else if got != "Unsaved settings restored" {
+		t.Errorf("status = %q, want the restored message", got)
+	}
 
 	// Saving now goes to the login page, and logging in returns to the
 	// settings page with the values, where a save works.
@@ -136,5 +141,44 @@ func TestSettingsSaveWhileLoggedOutInBrowser(t *testing.T) {
 	}
 	if title != "Draft title" {
 		t.Errorf("stored title = %q, want %q", title, "Draft title")
+	}
+}
+
+// TestSettingsRestoreMessageOnlyForChangesInBrowser checks that keeping the
+// values of a save attempted without a session is only announced when they
+// differ from the stored settings.
+func TestSettingsRestoreMessageOnlyForChangesInBrowser(t *testing.T) {
+	h, _ := newTestServer(t)
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+	ctx := browserContext(t)
+
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/settings")); err != nil {
+		t.Fatalf("navigate to the settings page: %v", err)
+	}
+	if err := waitFor(ctx, `document.getElementById("settings-form") !== null`); err != nil {
+		t.Fatalf("the settings page did not load: %v", err)
+	}
+	// Keep the values of a save attempt without editing anything first.
+	if _, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
+		document.body.dispatchEvent(new CustomEvent("htmx:beforeOnLoad", {
+			detail: { xhr: { status: 401, getResponseHeader: () => "/login" } },
+		}));
+		return sessionStorage.getItem("noticeboard.unsavedSettings") !== null;
+	})()`)); err != nil {
+		t.Fatalf("keep the unchanged values: %v", err)
+	}
+
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/settings")); err != nil {
+		t.Fatalf("reload the settings page: %v", err)
+	}
+	if err := waitFor(ctx, `document.getElementById("settings-form") !== null &&
+		sessionStorage.getItem("noticeboard.unsavedSettings") === null`); err != nil {
+		t.Fatalf("the kept values were not consumed: %v", err)
+	}
+	if got, err := chromedp.Run(ctx, chromedp.Text(`#status-text`)); err != nil {
+		t.Fatalf("read the status line: %v", err)
+	} else if got != "" {
+		t.Errorf("status = %q, want no message for unchanged settings", got)
 	}
 }

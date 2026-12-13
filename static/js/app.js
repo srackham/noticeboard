@@ -190,6 +190,10 @@
         field.value = value;
       }
     });
+    // Say so only when the kept values differ from the stored settings.
+    if (new URLSearchParams(new FormData(form)).toString() === savedSettings) {
+      return;
+    }
     var status = document.getElementById("status-text");
     if (status) {
       status.textContent = "Unsaved settings restored";
