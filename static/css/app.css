@@ -261,8 +261,13 @@ body.admin.with-sidebar .admin-main {
 
 .admin-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* Keep the sidebar toggle close under the title. */
+.admin-bar h1 {
+  margin-bottom: 0.25rem;
 }
 
 .login-form {
@@ -285,6 +290,14 @@ body.admin.with-sidebar .admin-main {
   font: inherit;
   padding: 0.4rem 0.9rem;
   cursor: pointer;
+}
+
+/* The sidebar toggle is a text link under the page title, styled like a hint. */
+.sidebar-toggle {
+  font-size: 0.9rem;
+  color: #666;
+  text-decoration: none;
+  margin-bottom: 1rem;
 }
 
 /* The Cancel link looks like the Log in button. */
@@ -574,6 +587,15 @@ button:disabled {
 .admin-sidebar .menu-sub a {
   padding-left: 2rem;
   font-weight: 400;
+}
+
+/* Hiding the menu returns its space to the page content. */
+body.admin.sidebar-hidden {
+  padding-left: 0;
+}
+
+body.admin.sidebar-hidden .admin-sidebar {
+  display: none;
 }
 
 /* The search box sits above the table actions and spans their width. */

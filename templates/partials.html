@@ -10,8 +10,17 @@
       <li><a href="/login" data-testid="login">Log in</a></li>
 {{end}}
 
+{{/* admin-sidebar-toggle renders the link that shows and hides the
+     administration menu. app.js sets its state and the body class that CSS
+     uses to hide the sidebar. */}}
+{{define "admin-sidebar-toggle"}}
+  <a href="#" class="sidebar-toggle" data-sidebar-toggle
+     aria-controls="admin-sidebar" aria-expanded="true"
+     data-testid="sidebar-toggle">Show/hide sidebar menu</a>
+{{end}}
+
 {{define "admin-sidebar"}}
-  <nav class="admin-sidebar" aria-label="Administration menu">
+  <nav class="admin-sidebar" id="admin-sidebar" aria-label="Administration menu">
     <ul>
       <li>
         <span class="menu-label" data-testid="menu-applications">Applications</span>

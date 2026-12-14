@@ -243,4 +243,38 @@
     });
   }
 
+  // The admin sidebar toggle shows and hides the menu, and remembers the choice
+  // for the next admin page. The hidden state is a body class so the CSS gives
+  // the menu's width back to the page; it applies only to pages with the menu.
+  var sidebarStorageKey = "noticeboard.sidebarHidden";
+  var sidebarToggle = document.querySelector("[data-sidebar-toggle]");
+
+  function setSidebar(hidden, remember) {
+    document.body.classList.toggle("sidebar-hidden", hidden);
+    if (sidebarToggle) {
+      sidebarToggle.setAttribute("aria-expanded", String(!hidden));
+    }
+    if (remember) {
+      try {
+        localStorage.setItem(sidebarStorageKey, hidden ? "true" : "false");
+      } catch (err) {
+        // Storage may be unavailable; the choice still applies to this page.
+      }
+    }
+  }
+
+  if (sidebarToggle) {
+    var sidebarHidden = false;
+    try {
+      sidebarHidden = localStorage.getItem(sidebarStorageKey) === "true";
+    } catch (err) {
+      sidebarHidden = false;
+    }
+    setSidebar(sidebarHidden, false);
+    sidebarToggle.addEventListener("click", function (evt) {
+      evt.preventDefault();
+      setSidebar(!document.body.classList.contains("sidebar-hidden"), true);
+    });
+  }
+
 })();
