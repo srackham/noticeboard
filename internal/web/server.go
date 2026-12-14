@@ -73,6 +73,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(s.static)))
 
+	// AllCodeRelay scanner webhook. The scanner posts each scanned code and
+	// displays the JSON reply. It is public: the scanner has no admin session.
+	mux.Handle("POST /api/scan", http.HandlerFunc(s.handleScan))
+
 	// Administration. The login page and its POST are public. The settings page
 	// and the table pages are public to view; the forms that change data need a
 	// session.
