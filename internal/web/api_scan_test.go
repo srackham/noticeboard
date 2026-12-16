@@ -2,8 +2,10 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,6 +22,10 @@ func TestScanWebhookEchoesScannedCode(t *testing.T) {
 
 	body := `{"code":"ABC-123"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/scan", strings.NewReader(body))
+	req.RemoteAddr = "192.0.2.10:54321"
+	// The local address of the connection is the source of the response.
+	local := &net.TCPAddr{IP: net.ParseIP("192.0.2.141"), Port: 8080}
+	req = req.WithContext(context.WithValue(req.Context(), http.LocalAddrContextKey, local))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Scanner", "AllCodeRelay")
 	rec := httptest.NewRecorder()
@@ -40,16 +46,19 @@ func TestScanWebhookEchoesScannedCode(t *testing.T) {
 	}
 
 	logged := console.String()
-	if !strings.Contains(logged, "scan webhook headers: ") ||
+	if strings.Contains(logged, "scan webhook ip:") {
+		t.Errorf("console still has the separate IP line: %q", logged)
+	}
+	if !strings.Contains(logged, "192.0.2.10 scan webhook headers: ") ||
 		!strings.Contains(logged, "Content-Type:[application/json]") ||
 		!strings.Contains(logged, "X-Scanner:[AllCodeRelay]") {
-		t.Errorf("console missing request headers: %q", logged)
+		t.Errorf("console missing request headers with the request IP: %q", logged)
 	}
-	if !strings.Contains(logged, "scan webhook request: "+body) {
-		t.Errorf("console missing request: %q", logged)
+	if !strings.Contains(logged, "192.0.2.10 scan webhook request: "+body) {
+		t.Errorf("console missing request with the request IP: %q", logged)
 	}
-	if !strings.Contains(logged, "scan webhook response: "+rec.Body.String()) {
-		t.Errorf("console missing response: %q", logged)
+	if !strings.Contains(logged, "192.0.2.141 scan webhook response: "+rec.Body.String()) {
+		t.Errorf("console missing response with the response IP: %q", logged)
 	}
 }
 

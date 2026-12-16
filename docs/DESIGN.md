@@ -132,24 +132,24 @@ One record per clock.
 
 A singleton: exactly one row, enforced by `CHECK (id = 1)` and created by the initial migration. The application reads and updates it. It is never created or deleted through the UI.
 
-| Field               | Type    | Default        | Constraints                                                |
-| ------------------- | ------- | -------------- | ---------------------------------------------------------- |
-| `id`                | INTEGER | `1`            | always `1`                                                 |
-| `title`             | TEXT    | `World Clocks` | trimmed, max 80 characters; blank hides the header         |
-| `refresh_seconds`   | INTEGER | `5`            | 1–60 (`CHECK`)                                             |
-| `colour_background` | TEXT    | `#d9d9d9`      | `#rrggbb` (`CHECK` with `GLOB`)                            |
-| `colour_label`      | TEXT    | `#4169e1`      | `#rrggbb`; label bar background, and the title text colour |
-| `colour_clock`      | TEXT    | `#228b22`      | `#rrggbb` (non-UTC clocks)                                 |
-| `colour_utc`        | TEXT    | `#b22222`      | `#rrggbb` (UTC clock)                                      |
-| `table_page_size`   | INTEGER | `20`           | 5–100 (`CHECK`); rows per page in the administration tables |
-| `table_poll_seconds` | INTEGER | `5`           | 1–59 (`CHECK`); how often the administration table pages poll for changes |
-| `login_timeout`     | REAL    | `15`           | 0.1–1440 (`CHECK`); minutes without user activity before a signed-in admin page signs out |
-| `local_timezone`    | TEXT    | `''`           | IANA zone of stored date/time timestamps; blank means the server's local zone |
-| `base_currency`     | TEXT    | `NZD`          | ISO 4217 code the displayed amounts are calculated against |
-| `currency_codes`    | TEXT    | `USD,AUD,CNY,EUR,JPY` | comma-separated codes, in display order |
-| `xrates_schedule`   | TEXT    | `01:00`        | comma-separated `HH:MM` local times; empty disables automatic updates |
-| `ships_schedule`    | TEXT    | `01:00`        | comma-separated `HH:MM` local times; empty disables automatic updates |
-| `rates_key`         | TEXT    | `''`           | Open Exchange Rates app ID; set only by `noticeboard set rates-key` |
+| Field                | Type    | Default               | Constraints                                                                               |
+| -------------------- | ------- | --------------------- | ----------------------------------------------------------------------------------------- |
+| `id`                 | INTEGER | `1`                   | always `1`                                                                                |
+| `title`              | TEXT    | `World Clocks`        | trimmed, max 80 characters; blank hides the header                                        |
+| `refresh_seconds`    | INTEGER | `5`                   | 1–60 (`CHECK`)                                                                            |
+| `colour_background`  | TEXT    | `#d9d9d9`             | `#rrggbb` (`CHECK` with `GLOB`)                                                           |
+| `colour_label`       | TEXT    | `#4169e1`             | `#rrggbb`; label bar background, and the title text colour                                |
+| `colour_clock`       | TEXT    | `#228b22`             | `#rrggbb` (non-UTC clocks)                                                                |
+| `colour_utc`         | TEXT    | `#b22222`             | `#rrggbb` (UTC clock)                                                                     |
+| `table_page_size`    | INTEGER | `20`                  | 5–100 (`CHECK`); rows per page in the administration tables                               |
+| `table_poll_seconds` | INTEGER | `5`                   | 1–59 (`CHECK`); how often the administration table pages poll for changes                 |
+| `login_timeout`      | REAL    | `15`                  | 0.1–1440 (`CHECK`); minutes without user activity before a signed-in admin page signs out |
+| `local_timezone`     | TEXT    | `''`                  | IANA zone of stored date/time timestamps; blank means the server's local zone             |
+| `base_currency`      | TEXT    | `NZD`                 | ISO 4217 code the displayed amounts are calculated against                                |
+| `currency_codes`     | TEXT    | `USD,AUD,CNY,EUR,JPY` | comma-separated codes, in display order                                                   |
+| `xrates_schedule`    | TEXT    | `01:00`               | comma-separated `HH:MM` local times; empty disables automatic updates                     |
+| `ships_schedule`     | TEXT    | `01:00`               | comma-separated `HH:MM` local times; empty disables automatic updates                     |
+| `rates_key`          | TEXT    | `''`                  | Open Exchange Rates app ID; set only by `noticeboard set rates-key`                       |
 
 - `table_page_size` applies to every administration table page (section 5.3). It is edited on the settings page, in the settings form's "Tables" fieldset.
 - `login_timeout` is the idle log-out period of the signed-in admin pages (section 4.2). It is edited on the settings page, in the settings form's "General" fieldset, and may be fractional, such as `1.5` minutes. The pages receive it in whole seconds as `data-idle-timeout` while the visitor is signed in.
@@ -208,12 +208,12 @@ The mock-up is a single moment, not a specification. Zones are IANA IDs, so dayl
 
 A cache of the latest Open Exchange Rates data. The updater clears the table and inserts one row for each configured currency plus the base currency. The `id` column exists so the generic administration table layer can address a row; the rate logic uses `currency_code`.
 
-| Field           | Type    | Constraints |
-| --------------- | ------- | ----------- |
-| `id`            | INTEGER | primary key, autoincrement (used by the administration table page) |
+| Field           | Type    | Constraints                                                            |
+| --------------- | ------- | ---------------------------------------------------------------------- |
+| `id`            | INTEGER | primary key, autoincrement (used by the administration table page)     |
 | `updated_at`    | TEXT    | required; the fetch time as server-local wall time, `yyyy-mm-dd hh:mm` |
-| `rate`          | REAL    | required, positive; units of `currency_code` per 1 USD |
-| `currency_code` | TEXT    | required, unique; three uppercase letters |
+| `rate`          | REAL    | required, positive; units of `currency_code` per 1 USD                 |
+| `currency_code` | TEXT    | required, unique; three uppercase letters                              |
 
 - The public page lists the configured currencies in `settings.currency_codes` order.
 - Column 2 is `rate[currency] / rate[base]`; column 3 is `rate[base] / rate[currency]`.
@@ -226,19 +226,19 @@ A cache of the latest Open Exchange Rates data. The updater clears the table and
 
 A cache of the Port of Tauranga shipping CSV feed at <http://www.port-tauranga.co.nz/shippingcsv.php>. The updater clears the table and inserts every usable row from the feed. The `id` column exists so the generic administration table layer can address a row.
 
-| Field        | Type    | Constraints |
-| ------------ | ------- | ----------- |
-| `id`         | INTEGER | primary key, autoincrement (used by the administration table page) |
+| Field        | Type    | Constraints                                                                                            |
+| ------------ | ------- | ------------------------------------------------------------------------------------------------------ |
+| `id`         | INTEGER | primary key, autoincrement (used by the administration table page)                                     |
 | `updated_at` | TEXT    | required; the feed's generation time (its `Date` column) as server-local wall time, `yyyy-mm-dd hh:mm` |
-| `ship_name`  | TEXT    | the feed's `Vessel Name` |
-| `imo`        | TEXT    | the feed's `IMO` |
-| `arrives_at` | TEXT    | the feed's `Arrives`, server-local wall time, or empty |
-| `departs_at` | TEXT    | the feed's `Departs`, server-local wall time, or empty |
-| `berth`      | TEXT    | the feed's `Berth` (not always a number, such as `SEA`) |
-| `agent`      | TEXT    | the feed's `Agent` |
-| `cargo`      | TEXT    | the feed's `Cargo` (the feed uses `-` for none) |
-| `last_port`  | TEXT    | the feed's `Last Port` |
-| `next_port`  | TEXT    | the feed's `Next Port` |
+| `ship_name`  | TEXT    | the feed's `Vessel Name`                                                                               |
+| `imo`        | TEXT    | the feed's `IMO`                                                                                       |
+| `arrives_at` | TEXT    | the feed's `Arrives`, server-local wall time, or empty                                                 |
+| `departs_at` | TEXT    | the feed's `Departs`, server-local wall time, or empty                                                 |
+| `berth`      | TEXT    | the feed's `Berth` (not always a number, such as `SEA`)                                                |
+| `agent`      | TEXT    | the feed's `Agent`                                                                                     |
+| `cargo`      | TEXT    | the feed's `Cargo` (the feed uses `-` for none)                                                        |
+| `last_port`  | TEXT    | the feed's `Last Port`                                                                                 |
+| `next_port`  | TEXT    | the feed's `Next Port`                                                                                 |
 
 - The feed's date and time columns are local times at the port (Pacific/Auckland); they are converted to the server's local wall time, like `xrates.updated_at`.
 - The feed has section titles (`In Port`, `Expected Arrivals`, `Departed Vessels`), repeated header rows and blank lines. Only lines whose first field is a feed time are data; the rest are ignored.
@@ -315,23 +315,24 @@ The application runs on a VPN, so the design relies on the network for protectio
 
 ### 5.1 Public
 
-| Method | Path       | Purpose                                                               |
-| ------ | ---------- | --------------------------------------------------------------------- |
-| GET    | `/`        | Redirects to `/apps/clocks`                                                |
-| GET    | `/apps/clocks`  | Full page: HTML shell, styles, font, HTMX, `app.js`; embeds the clock grid. An `HX-Request` poll gets just the clock grid fragment |
-| GET    | `/apps/xrates`  | Full page, or the live fragment with `HX-Request`; polls every 60 seconds and updates the table plus the `Updated at` status |
-| GET    | `/favicon.ico` | Empty `204 No Content`, so the browser's automatic icon request is not an error |
-| GET    | `/static/` | Embedded CSS, JavaScript and font files                               |
+| Method | Path           | Purpose                                                                                                                            |
+| ------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/`            | Redirects to `/apps/clocks`                                                                                                        |
+| GET    | `/apps/clocks` | Full page: HTML shell, styles, font, HTMX, `app.js`; embeds the clock grid. An `HX-Request` poll gets just the clock grid fragment |
+| GET    | `/apps/xrates` | Full page, or the live fragment with `HX-Request`; polls every 60 seconds and updates the table plus the `Updated at` status       |
+| GET    | `/favicon.ico` | Empty `204 No Content`, so the browser's automatic icon request is not an error                                                    |
+| GET    | `/static/`     | Embedded CSS, JavaScript and font files                                                                                            |
+| POST   | `/api/scan`    | AllCodeRelay scanner webhook                                                                                                       |
 
 ### 5.2 Administration
 
-| Method | Path                                  | Purpose                                  |
-| ------ | ------------------------------------- | ---------------------------------------- |
-| GET    | `/login`                        | Login form                               |
-| POST   | `/login`                        | Authenticate, set cookie, redirect to the previous page (or `/settings`) |
-| POST   | `/logout`                       | End session, clear cookie, swap in the Log in item (no redirect) |
-| GET    | `/settings`                              | Settings page (public)                   |
-| POST   | `/settings`                     | Update settings (session required)       |
+| Method | Path        | Purpose                                                                  |
+| ------ | ----------- | ------------------------------------------------------------------------ |
+| GET    | `/login`    | Login form                                                               |
+| POST   | `/login`    | Authenticate, set cookie, redirect to the previous page (or `/settings`) |
+| POST   | `/logout`   | End session, clear cookie, swap in the Log in item (no redirect)         |
+| GET    | `/settings` | Settings page (public)                                                   |
+| POST   | `/settings` | Update settings (session required)                                       |
 
 **Responses**
 
@@ -347,15 +348,15 @@ The settings page is a full page. Its region is `#settings`.
 
 The table pages are generic. `{table}` is a registered slug (`admintable.All`); `clocks`, `xrates` and `ships` are registered. An unknown slug gives 404. The slug is never used to build SQL.
 
-| Method | Path                                               | Purpose                                                    |
-| ------ | -------------------------------------------------- | ---------------------------------------------------------- |
-| GET    | `/tables/{table}`                            | Page: full page, or grid fragment with `HX-Request` (public); the grid polls this route and unchanged content gives 204 |
-| GET    | `/tables/{table}/new`                        | New-record form (session required)                         |
-| POST   | `/tables/{table}`                            | Create (shows the last page; session required)             |
-| GET    | `/tables/{table}/{id}/edit?page=N`           | Edit form (session required)                               |
-| POST   | `/tables/{table}/{id}?page=N`                | Update every editable field (session required)             |
-| DELETE | `/tables/{table}/{id}?page=N`                | Delete after `hx-confirm` (session required)               |
-| GET    | `/tables/{table}/export?format=csv\|json`    | Download every row matching the active search (public)     |
+| Method | Path                                      | Purpose                                                                                                                 |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/tables/{table}`                         | Page: full page, or grid fragment with `HX-Request` (public); the grid polls this route and unchanged content gives 204 |
+| GET    | `/tables/{table}/new`                     | New-record form (session required)                                                                                      |
+| POST   | `/tables/{table}`                         | Create (shows the last page; session required)                                                                          |
+| GET    | `/tables/{table}/{id}/edit?page=N`        | Edit form (session required)                                                                                            |
+| POST   | `/tables/{table}/{id}?page=N`             | Update every editable field (session required)                                                                          |
+| DELETE | `/tables/{table}/{id}?page=N`             | Delete after `hx-confirm` (session required)                                                                            |
+| GET    | `/tables/{table}/export?format=csv\|json` | Download every row matching the active search (public)                                                                  |
 
 - **Grid:** the table's own columns, in schema order, with raw values, and an Actions column holding Edit and Delete only. For `clocks` that is `id`, `label`, `timezone`, `enabled` (`1`/`0`), `sort`; for `xrates` it is `id`, `updated_at`, `rate`, `currency_code`; for `ships` it is its eleven columns. Without a `sort` value the adapter's `List` uses the table's default order; `clocks` uses `sort` ascending, `xrates` uses `currency_code` ascending, and `ships` uses `id` ascending (feed order).
 - **Sorting:** each column heading is a link (an `hx-get` swap of `#table-grid`) that orders the rows by that column, and clicking the sorted heading again reverses the order. `sort` names the column and `dir` is `asc` (the default) or `desc`; the page returns to 1 when the ordering changes. A `sort` that is not one of the table's columns, or a `dir` that is neither value, gives 400. The adapter applies the order in SQL, with the row ID breaking ties so paging is stable. A heading marks its column with `aria-sort` and a ▲ or ▼ triangle. The ordering is kept in the pager, heading, Edit/Delete and export URLs, and after a save or delete.
@@ -434,17 +435,17 @@ Each poll replaces the entire wrapper. A change to the title, colours or refresh
 
 The clock display, exchange rates, ship schedule and table settings are configured from the admin settings page; the clocks themselves are managed on the `clocks` table page. There are no environment variables or config files. The command-line options are:
 
-| Command / flag          | Default             | Purpose                                                                                           |
-| ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
-| `serve --addr`          | `127.0.0.1:8080`    | HTTP listen address. Set it to a VPN address to reach the clocks page from other machines (section 4.3) |
-| `serve --db`            | `./noticeboard.db`  | SQLite file; created and migrated on start                                                        |
-| `serve --log`           | `./noticeboard.log` | Audit and application log file (section 4.4)                                                      |
-| `serve --launch`        | off                 | Open the board in an app-mode window (section 9)                                                  |
-| `open --addr ADDR`   | `127.0.0.1:8080`    | Open an already-running board in an app-mode window; does not start a server (section 9)          |
-| `set admin USERNAME`    | —                   | Create or replace the admin account; prompts for password (section 4.1)                           |
-| `set admin --db`        | `./noticeboard.db`  | Same file as `serve --db`; created and migrated if absent                                         |
-| `set rates-key RATES_KEY`  | —                   | Set the Open Exchange Rates app ID; an empty value clears it                                      |
-| `set rates-key --db`    | `./noticeboard.db`  | Same file as `serve --db`                                                                          |
+| Command / flag            | Default             | Purpose                                                                                                 |
+| ------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `serve --addr`            | `127.0.0.1:8080`    | HTTP listen address. Set it to a VPN address to reach the clocks page from other machines (section 4.3) |
+| `serve --db`              | `./noticeboard.db`  | SQLite file; created and migrated on start                                                              |
+| `serve --log`             | `./noticeboard.log` | Audit and application log file (section 4.4)                                                            |
+| `serve --launch`          | off                 | Open the board in an app-mode window (section 9)                                                        |
+| `open --addr ADDR`        | `127.0.0.1:8080`    | Open an already-running board in an app-mode window; does not start a server (section 9)                |
+| `set admin USERNAME`      | —                   | Create or replace the admin account; prompts for password (section 4.1)                                 |
+| `set admin --db`          | `./noticeboard.db`  | Same file as `serve --db`; created and migrated if absent                                               |
+| `set rates-key RATES_KEY` | —                   | Set the Open Exchange Rates app ID; an empty value clears it                                            |
+| `set rates-key --db`      | `./noticeboard.db`  | Same file as `serve --db`                                                                               |
 
 **Usage and exit codes**
 
@@ -536,57 +537,57 @@ Per the project guidelines. Every test builds its own database and server, so th
 
 ## 13. Decisions and assumptions
 
-| Topic                       | Decision                                                                                                                                                   |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web framework               | None: standard library `net/http` `ServeMux`                                                                                                               |
-| Database                    | SQLite via `database/sql` and `modernc.org/sqlite` (pure Go, no CGO); file `./noticeboard.db`, rollback journal (WAL disabled), 5 s busy timeout           |
-| Schema migrations           | Embedded SQL files, each in a transaction, applied in order; version in `PRAGMA user_version`; forward-only; newer database refused                        |
-| Time zone data              | Embedded with `time/tzdata`                                                                                                                                |
-| Admin account               | Single row in `admins`; no seeded account; created with `noticeboard set admin USERNAME`, which creates the database if absent and deletes all sessions |
-| Login identifier            | Admin username: one or more printable characters with no white space; trimmed and lower-cased; not case-sensitive                                          |
-| Password storage            | bcrypt, `DefaultCost` (`golang.org/x/crypto/bcrypt`); non-empty, at most 72 bytes                                                                          |
-| Admin password entry        | Interactive no-echo prompt, entered twice (`golang.org/x/term`); never a command-line argument                                                             |
-| Login failure               | Dummy-hash comparison when the username is unknown; generic 422 message                                                                                    |
-| Session                     | Random 32-byte token (base64url in cookie); hex SHA-256 stored in `sessions`; no expiry, ends on logout, admin replacement, restart, or idle (the `login_timeout` setting); several allowed |
-| CSRF                        | `HX-Request` required on admin `POST`/`DELETE`; all admin forms are HTMX forms, including login and logout                                                 |
-| Lost session                | HTMX requests get `401` + `HX-Redirect`; others get `303` to login                                                                                         |
-| Deployment                  | VPN; plain HTTP; no TLS; no login throttling                                                                                                               |
-| Security headers            | `nosniff`, `X-Frame-Options: DENY`, CSP `default-src 'self'`; 64 KiB body limit; 10 s header timeout; graceful shutdown                                    |
-| Audit log                   | `noticeboard.log` (`serve --log`); logins, admin changes, table exports and the application's `log` messages; capped at 1000 lines                          |
-| Clock limit                 | Fixed 3×3 grid; at most nine enabled clocks; disabled clocks unlimited                                                                                     |
-| Clock uniqueness            | Labels (trimmed) and time zones are unique; `""` and `Local` rejected                                                                                     |
-| Clock ordering              | Manual, via the unique `sort` field, edited on the `clocks` table page                                                                                   |
-| UTC clock                   | Exactly zone `UTC`; labels are not used                                                                                                                    |
-| Configurable clock display  | Title, refresh interval, and four colours (background, label, clock, UTC); label text fixed white; title uses the label colour                             |
-| Colour format               | `#rrggbb`, case-insensitive on input, stored lowercase                                                                                                     |
-| Empty clocks page           | "No clocks are enabled."                                                                                                                                   |
-| Live updates                | HTMX polling of the whole clock grid wrapper                                                                                                                    |
-| Poll errors                 | Last good clocks display kept; "STALE" indicator outside `#clocks`, hidden on next successful swap                                                                   |
-| Validation responses        | HTTP 422 with fragment; swap enabled in `app.js`                                                                                                           |
-| Admin settings response     | Success returns the settings form with stored values and an outcome status line                                                                             |
-| Admin table pages           | Generic `/tables/{table}` routes over an `internal/admintable` adapter; unknown slug is 404 (section 5.3)                                              |
-| Table grid                  | The table's own columns with raw values, and Edit and Delete per row                                                                                        |
-| Table form                  | Every column except the ID; `enabled` and `sort` are edited here too; a new record uses the adapter's defaults                                              |
-| Table search                | One `q` box filtering every column (contains, without case for ASCII, `%`/`_` literal), left of Add record; Enter applies it and the box's own clear (x) resets it |
-| Table sorting               | A column heading click orders by that column and toggles asc/desc via `sort` and `dir`; the adapter applies it in SQL and the ordering survives paging, edits and exports |
-| Table page size             | `settings.table_page_size`, 5–100, default 20, set on the settings page; the count and rows are read in one transaction (section 3.2)                           |
-| Table live updates          | Each grid polls at `settings.table_poll_seconds` with a content version; an unchanged poll answers 204 and leaves the DOM alone; user clicks abort an in-flight poll (section 5.3) |
-| Local time zone             | `settings.local_timezone`, an IANA zone or blank; the zone of stored date/time timestamps; blank means the server's zone (section 3.2)                        |
-| Stale table record          | 404 with the refreshed grid and a message; swapped because the response is `text/html`                                                                      |
-| CLI                         | `--help` exits 0; usage errors exit 2; runtime errors exit 1                                                                                               |
-| Desktop mode                | Browser app-mode via `serve --launch` or `open [--addr ADDR]`; no webview library; `serve` runs until Ctrl-C/SIGTERM                                           |
-| Font                        | DSEG7 Classic Bold, self-hosted WOFF2, OFL                                                                                                                 |
-| Exchange rates              | `xrates` cache from Open Exchange Rates `latest.json`; `updated_at` is the fetch time; rows are replaced only after a successful fetch                     |
-| Exchange rate settings      | `settings.base_currency`, `currency_codes`, `xrates_schedule`; app ID in `settings.rates_key`, set with `set rates-key`                                      |
-| Exchange rate schedule      | Local server time, default `01:00`, comma-separated `HH:MM`; empty disables automatic updates                                                               |
-| Exchange rate display       | Public `/apps/xrates`, static page; column 3 is the base-currency value of one unit of column 1; missing rows show `—`                                            |
-| xrates admin table          | Generic `/tables/xrates`; the table has an `id` for the generic layer; manual edits are overwritten by the next rate update                            |
-| Ship schedule               | `ships` cache from the Port of Tauranga CSV feed; `updated_at` is the feed's generation time; rows are replaced only after a successful download            |
-| Ship schedule settings      | `settings.ships_schedule`, comma-separated local `HH:MM`, default `01:00`; empty disables automatic updates                                                |
-| Ship times                  | Feed times are Pacific/Auckland local; stored as server-local wall time (`yyyy-mm-dd hh:mm`)                                                                                                |
-| Ship ports                  | The feed is unquoted, so the two ports are split at the first comma followed by a non-space character                                                      |
-| ships admin table           | Generic `/tables/ships`; the table has an `id` for the generic layer; manual edits are overwritten by the next download                               |
-| Scope                       | Clocks, exchange rates and the ship schedule; English only                                                                                                 |
-| UTC label                   | "UTC" (mock-up says "G.M.T.")                                                                                                                              |
-| Canada zone                 | `America/Vancouver` (matches the mock-up during PDT; an assumption)                                                                                        |
-| Repository                  | `.gitignore` covers the binary, database and journal files, audit log, and `sessions/`                                                                     |
+| Topic                      | Decision                                                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web framework              | None: standard library `net/http` `ServeMux`                                                                                                                                                |
+| Database                   | SQLite via `database/sql` and `modernc.org/sqlite` (pure Go, no CGO); file `./noticeboard.db`, rollback journal (WAL disabled), 5 s busy timeout                                            |
+| Schema migrations          | Embedded SQL files, each in a transaction, applied in order; version in `PRAGMA user_version`; forward-only; newer database refused                                                         |
+| Time zone data             | Embedded with `time/tzdata`                                                                                                                                                                 |
+| Admin account              | Single row in `admins`; no seeded account; created with `noticeboard set admin USERNAME`, which creates the database if absent and deletes all sessions                                     |
+| Login identifier           | Admin username: one or more printable characters with no white space; trimmed and lower-cased; not case-sensitive                                                                           |
+| Password storage           | bcrypt, `DefaultCost` (`golang.org/x/crypto/bcrypt`); non-empty, at most 72 bytes                                                                                                           |
+| Admin password entry       | Interactive no-echo prompt, entered twice (`golang.org/x/term`); never a command-line argument                                                                                              |
+| Login failure              | Dummy-hash comparison when the username is unknown; generic 422 message                                                                                                                     |
+| Session                    | Random 32-byte token (base64url in cookie); hex SHA-256 stored in `sessions`; no expiry, ends on logout, admin replacement, restart, or idle (the `login_timeout` setting); several allowed |
+| CSRF                       | `HX-Request` required on admin `POST`/`DELETE`; all admin forms are HTMX forms, including login and logout                                                                                  |
+| Lost session               | HTMX requests get `401` + `HX-Redirect`; others get `303` to login                                                                                                                          |
+| Deployment                 | VPN; plain HTTP; no TLS; no login throttling                                                                                                                                                |
+| Security headers           | `nosniff`, `X-Frame-Options: DENY`, CSP `default-src 'self'`; 64 KiB body limit; 10 s header timeout; graceful shutdown                                                                     |
+| Audit log                  | `noticeboard.log` (`serve --log`); logins, admin changes, table exports and the application's `log` messages; capped at 1000 lines                                                          |
+| Clock limit                | Fixed 3×3 grid; at most nine enabled clocks; disabled clocks unlimited                                                                                                                      |
+| Clock uniqueness           | Labels (trimmed) and time zones are unique; `""` and `Local` rejected                                                                                                                       |
+| Clock ordering             | Manual, via the unique `sort` field, edited on the `clocks` table page                                                                                                                      |
+| UTC clock                  | Exactly zone `UTC`; labels are not used                                                                                                                                                     |
+| Configurable clock display | Title, refresh interval, and four colours (background, label, clock, UTC); label text fixed white; title uses the label colour                                                              |
+| Colour format              | `#rrggbb`, case-insensitive on input, stored lowercase                                                                                                                                      |
+| Empty clocks page          | "No clocks are enabled."                                                                                                                                                                    |
+| Live updates               | HTMX polling of the whole clock grid wrapper                                                                                                                                                |
+| Poll errors                | Last good clocks display kept; "STALE" indicator outside `#clocks`, hidden on next successful swap                                                                                          |
+| Validation responses       | HTTP 422 with fragment; swap enabled in `app.js`                                                                                                                                            |
+| Admin settings response    | Success returns the settings form with stored values and an outcome status line                                                                                                             |
+| Admin table pages          | Generic `/tables/{table}` routes over an `internal/admintable` adapter; unknown slug is 404 (section 5.3)                                                                                   |
+| Table grid                 | The table's own columns with raw values, and Edit and Delete per row                                                                                                                        |
+| Table form                 | Every column except the ID; `enabled` and `sort` are edited here too; a new record uses the adapter's defaults                                                                              |
+| Table search               | One `q` box filtering every column (contains, without case for ASCII, `%`/`_` literal), left of Add record; Enter applies it and the box's own clear (x) resets it                          |
+| Table sorting              | A column heading click orders by that column and toggles asc/desc via `sort` and `dir`; the adapter applies it in SQL and the ordering survives paging, edits and exports                   |
+| Table page size            | `settings.table_page_size`, 5–100, default 20, set on the settings page; the count and rows are read in one transaction (section 3.2)                                                       |
+| Table live updates         | Each grid polls at `settings.table_poll_seconds` with a content version; an unchanged poll answers 204 and leaves the DOM alone; user clicks abort an in-flight poll (section 5.3)          |
+| Local time zone            | `settings.local_timezone`, an IANA zone or blank; the zone of stored date/time timestamps; blank means the server's zone (section 3.2)                                                      |
+| Stale table record         | 404 with the refreshed grid and a message; swapped because the response is `text/html`                                                                                                      |
+| CLI                        | `--help` exits 0; usage errors exit 2; runtime errors exit 1                                                                                                                                |
+| Desktop mode               | Browser app-mode via `serve --launch` or `open [--addr ADDR]`; no webview library; `serve` runs until Ctrl-C/SIGTERM                                                                        |
+| Font                       | DSEG7 Classic Bold, self-hosted WOFF2, OFL                                                                                                                                                  |
+| Exchange rates             | `xrates` cache from Open Exchange Rates `latest.json`; `updated_at` is the fetch time; rows are replaced only after a successful fetch                                                      |
+| Exchange rate settings     | `settings.base_currency`, `currency_codes`, `xrates_schedule`; app ID in `settings.rates_key`, set with `set rates-key`                                                                     |
+| Exchange rate schedule     | Local server time, default `01:00`, comma-separated `HH:MM`; empty disables automatic updates                                                                                               |
+| Exchange rate display      | Public `/apps/xrates`, static page; column 3 is the base-currency value of one unit of column 1; missing rows show `—`                                                                      |
+| xrates admin table         | Generic `/tables/xrates`; the table has an `id` for the generic layer; manual edits are overwritten by the next rate update                                                                 |
+| Ship schedule              | `ships` cache from the Port of Tauranga CSV feed; `updated_at` is the feed's generation time; rows are replaced only after a successful download                                            |
+| Ship schedule settings     | `settings.ships_schedule`, comma-separated local `HH:MM`, default `01:00`; empty disables automatic updates                                                                                 |
+| Ship times                 | Feed times are Pacific/Auckland local; stored as server-local wall time (`yyyy-mm-dd hh:mm`)                                                                                                |
+| Ship ports                 | The feed is unquoted, so the two ports are split at the first comma followed by a non-space character                                                                                       |
+| ships admin table          | Generic `/tables/ships`; the table has an `id` for the generic layer; manual edits are overwritten by the next download                                                                     |
+| Scope                      | Clocks, exchange rates and the ship schedule; English only                                                                                                                                  |
+| UTC label                  | "UTC" (mock-up says "G.M.T.")                                                                                                                                                               |
+| Canada zone                | `America/Vancouver` (matches the mock-up during PDT; an assumption)                                                                                                                         |
+| Repository                 | `.gitignore` covers the binary, database and journal files, audit log, and `sessions/`                                                                                                      |

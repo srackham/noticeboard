@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"log"
+	"net"
 	"net/http"
 )
 
@@ -20,8 +21,9 @@ type scanResponse struct {
 }
 
 // handleScan serves the AllCodeRelay webhook. It answers each scan with the
-// scanned value and then prints the request headers, request JSON and response
-// JSON to the console.
+// scanned value and then prints, to the console, the request source IP with
+// the request headers and JSON, and the response source IP with the response
+// JSON.
 func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -52,7 +54,28 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	// the scanner has it.
 	_ = http.NewResponseController(w).Flush()
 
-	log.Printf("scan webhook headers: %v", r.Header)
-	log.Printf("scan webhook request: %s", body)
-	log.Printf("scan webhook response: %s", out)
+	reqIP := clientIP(r)
+	respIP := localIP(r)
+	if respIP == "" {
+		respIP = "unknown"
+	}
+	log.Printf("%s scan webhook headers: %v", reqIP, r.Header)
+	log.Printf("%s scan webhook request: %s", reqIP, body)
+	log.Printf("%s scan webhook response: %s", respIP, out)
+}
+
+// localIP returns the host part of the local address of the connection the
+// request arrived on, which is the source address the response is sent from.
+// Proxy headers are not trusted. It returns "" when the request did not arrive
+// on a real connection.
+func localIP(r *http.Request) string {
+	addr, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok {
+		return ""
+	}
+	host, _, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		return addr.String()
+	}
+	return host
 }
