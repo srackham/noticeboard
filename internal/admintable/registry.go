@@ -9,5 +9,6 @@ func All(db *sql.DB) []Table {
 		NewClocks(db),
 		NewXrates(db),
 		NewShips(db),
+		NewScans(db),
 	}
 }

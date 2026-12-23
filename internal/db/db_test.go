@@ -259,3 +259,51 @@ func TestSettingsRejectBadTablePollSeconds(t *testing.T) {
 		}
 	}
 }
+
+func TestScansSchemaAndConstraints(t *testing.T) {
+	sqlDB, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer sqlDB.Close()
+
+	rows, err := sqlDB.Query(`PRAGMA table_info(scans)`)
+	if err != nil {
+		t.Fatalf("table_info: %v", err)
+	}
+	defer rows.Close()
+	columns := map[string]bool{}
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, typ string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			t.Fatalf("scan column: %v", err)
+		}
+		columns[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("table_info rows: %v", err)
+	}
+	for _, want := range []string{"id", "timestamp", "consumed", "scanner_name", "client_ip", "type", "data"} {
+		if !columns[want] {
+			t.Errorf("scans has no %s column: %v", want, columns)
+		}
+	}
+
+	for _, typ := range []string{"user", "visitor", "vehicle", "dropoff_location", "pickup_count", "pickup_location", "pickup_hour", "pickup_minutes", "odometer_digit", "sentinel"} {
+		if _, err := sqlDB.Exec(`INSERT INTO scans (timestamp, type, data) VALUES ('2026-12-23 15:45', ?, 'QR')`, typ); err != nil {
+			t.Errorf("valid insert of type %q: %v", typ, err)
+		}
+	}
+	for _, bad := range []string{
+		`INSERT INTO scans (timestamp, type, data) VALUES ('', 'user', 'QR')`,
+		`INSERT INTO scans (timestamp, type, data) VALUES ('2026-12-23 15:45', 'order', 'QR')`,
+		`INSERT INTO scans (timestamp, type, data) VALUES ('2026-12-23 15:45', 'user', '')`,
+		`INSERT INTO scans (timestamp, consumed, type, data) VALUES ('2026-12-23 15:45', 2, 'user', 'QR')`,
+	} {
+		if _, err := sqlDB.Exec(bad); err == nil {
+			t.Errorf("insert was accepted, want a constraint failure: %s", bad)
+		}
+	}
+}

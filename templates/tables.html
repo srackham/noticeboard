@@ -112,11 +112,11 @@
   <select id="field-{{.Name}}" name="{{.Name}}" required>
     <option value=""{{if eq .Value ""}} selected{{end}}>Choose…</option>
     {{- range .Groups}}
-    <optgroup label="{{.Name}}">
+    {{- if .Name}}<optgroup label="{{.Name}}">{{end}}
       {{- range .Options}}
       <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Value}}</option>
       {{- end}}
-    </optgroup>
+    {{- if .Name}}</optgroup>{{end}}
     {{- end}}
   </select>
   {{- else}}

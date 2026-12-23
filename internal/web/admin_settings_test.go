@@ -250,7 +250,7 @@ func TestAdminMenuOrder(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "clocks", "xrates", "ships", "Settings", "Log out"}
+	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "clocks", "xrates", "ships", "scans", "Settings", "Log out"}
 	for _, page := range []string{"/settings", clocksPath} {
 		body := tableFullPage(t, h, c, page)
 		got := menuLinks(t, body)

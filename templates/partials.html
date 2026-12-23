@@ -2,7 +2,7 @@
 
 {{/* admin-sidebar renders the administration menu. Its argument is a
      sidebarView: Active names the current item ("administration",
-     "clocks-page", "clocks", "xrates", "ships", "xrates-page", or ""
+     "clocks-page", "clocks", "xrates", "ships", "scans", "xrates-page", or ""
      for none), and LoggedIn chooses between Log out and Log in. */}}
 {{/* admin-menu-login renders the menu item that replaces Log out after a
      logout, so the page stays where it is. */}}
@@ -35,6 +35,7 @@
           <li><a href="/tables/clocks" data-testid="menu-clocks-table"{{if eq .Active "clocks"}} aria-current="page"{{end}}>clocks</a></li>
           <li><a href="/tables/xrates" data-testid="menu-xrates-table"{{if eq .Active "xrates"}} aria-current="page"{{end}}>xrates</a></li>
           <li><a href="/tables/ships" data-testid="menu-ships-table"{{if eq .Active "ships"}} aria-current="page"{{end}}>ships</a></li>
+          <li><a href="/tables/scans" data-testid="menu-scans-table"{{if eq .Active "scans"}} aria-current="page"{{end}}>scans</a></li>
         </ul>
       </li>
       <li><a href="/settings" data-testid="menu-administration"{{if eq .Active "administration"}} aria-current="page"{{end}}>Settings</a></li>
