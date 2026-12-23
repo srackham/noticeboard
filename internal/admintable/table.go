@@ -79,6 +79,7 @@ type Field struct {
 	Name      string
 	Label     string
 	MaxLength int                           // 0 for none
+	Pattern   string                        // input pattern; empty for none
 	Optional  bool                          // the field may be blank
 	Options   func(current string) []Option // set for select fields; nil for text
 }

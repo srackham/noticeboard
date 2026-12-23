@@ -1,0 +1,93 @@
+package web
+
+import (
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+const scannersPath = "/tables/scanners"
+
+func TestScannersTablePageAndSidebar(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+	exec(t, sqlDB, `INSERT INTO scanners (scanner_id, client_ip) VALUES ('AllCodeRelay', '192.0.2.10')`)
+
+	body := tableFullPage(t, h, c, scannersPath)
+	for _, want := range []string{
+		`data-testid="menu-scans-table"`,
+		`data-testid="menu-scanners-table" aria-current="page"`,
+		">scanner_id</a>",
+		">client_ip</a>",
+		"AllCodeRelay",
+		"192.0.2.10",
+		"Showing 1–1 of 1 records.",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("scanners table page missing %q", want)
+		}
+	}
+	if strings.Index(body, `data-testid="menu-scans-table"`) > strings.Index(body, `data-testid="menu-scanners-table"`) {
+		t.Error("scanners menu item should be after scans")
+	}
+}
+
+func TestScannersTableCRUD(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+
+	newForm := tableBody(t, h, c, scannersPath+"/new")
+	for _, want := range []string{
+		`id="field-scanner_id" name="scanner_id"`,
+		`id="field-client_ip" name="client_ip"`,
+		`pattern=`,
+	} {
+		if !strings.Contains(newForm, want) {
+			t.Errorf("new scanner form missing %q:\n%s", want, newForm)
+		}
+	}
+
+	form := url.Values{
+		"scanner_id": {"AllCodeRelay"},
+		"client_ip":  {"192.0.2.10"},
+	}
+	rec := serve(h, adminRequest(http.MethodPost, scannersPath, form, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+	var id int64
+	if err := sqlDB.QueryRow(`SELECT id FROM scanners WHERE scanner_id = 'AllCodeRelay'`).Scan(&id); err != nil {
+		t.Fatalf("read created scanner: %v", err)
+	}
+
+	form.Set("client_ip", "192.0.2.11")
+	rec = serve(h, adminRequest(http.MethodPost, scannersPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+	var ip string
+	if err := sqlDB.QueryRow(`SELECT client_ip FROM scanners WHERE id = ?`, id).Scan(&ip); err != nil {
+		t.Fatalf("read updated scanner: %v", err)
+	}
+	if ip != "192.0.2.11" {
+		t.Errorf("stored client_ip = %q, want 192.0.2.11", ip)
+	}
+
+	bad := url.Values{"scanner_id": {"AllCodeRelay"}, "client_ip": {"not-an-ip"}}
+	rec = serve(h, adminRequest(http.MethodPost, scannersPath, bad, c))
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "Client IP must be an IPv4 address") {
+		t.Errorf("bad create: status %d, body:\n%s", rec.Code, rec.Body.String())
+	}
+
+	rec = serve(h, adminRequest(http.MethodDelete, scannersPath+"/"+strconv.FormatInt(id, 10)+"?page=1", nil, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete status = %d, want 200", rec.Code)
+	}
+	if n := countRows(t, sqlDB, "scanners"); n != 0 {
+		t.Errorf("scanners rows = %d after delete, want 0", n)
+	}
+}
