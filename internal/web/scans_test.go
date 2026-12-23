@@ -15,7 +15,7 @@ func TestScansTablePageAndSidebar(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 	exec(t, sqlDB, `INSERT INTO scans
-		(timestamp, consumed, scanner_name, client_ip, type, data)
+		(timestamp, consumed, scanner_id, client_ip, type, data)
 		VALUES ('2026-12-23 15:45', 0, 'AllCodeRelay', '192.0.2.10', 'visitor', 'VISITOR-42')`)
 
 	body := tableFullPage(t, h, c, scansPath)
@@ -24,7 +24,7 @@ func TestScansTablePageAndSidebar(t *testing.T) {
 		`data-testid="menu-scans-table" aria-current="page"`,
 		">timestamp</a>",
 		">consumed</a>",
-		">scanner_name</a>",
+		">scanner_id</a>",
 		">client_ip</a>",
 		">type</a>",
 		">data</a>",
@@ -58,12 +58,12 @@ func TestScansTableCRUD(t *testing.T) {
 	}
 
 	form := url.Values{
-		"timestamp":    {"2026-12-23 15:45"},
-		"consumed":     {"0"},
-		"scanner_name": {"AllCodeRelay"},
-		"client_ip":    {"192.0.2.10"},
-		"type":         {"pickup_count"},
-		"data":         {"PICKUP-3"},
+		"timestamp":  {"2026-12-23 15:45"},
+		"consumed":   {"0"},
+		"scanner_id": {"AllCodeRelay"},
+		"client_ip":  {"192.0.2.10"},
+		"type":       {"pickup_count"},
+		"data":       {"PICKUP-3"},
 	}
 	rec := serve(h, adminRequest(http.MethodPost, scansPath, form, c))
 	if rec.Code != http.StatusOK {

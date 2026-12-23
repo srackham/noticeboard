@@ -285,7 +285,7 @@ func TestScansSchemaAndConstraints(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatalf("table_info rows: %v", err)
 	}
-	for _, want := range []string{"id", "timestamp", "consumed", "scanner_name", "client_ip", "type", "data"} {
+	for _, want := range []string{"id", "timestamp", "consumed", "scanner_id", "client_ip", "type", "data"} {
 		if !columns[want] {
 			t.Errorf("scans has no %s column: %v", want, columns)
 		}

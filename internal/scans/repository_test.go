@@ -23,12 +23,12 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	ctx := t.Context()
 
 	in := Values{
-		Timestamp:   "2026-12-23 15:45",
-		Consumed:    false,
-		ScannerName: "AllCodeRelay",
-		ClientIP:    "192.0.2.10",
-		Type:        TypeVisitor,
-		Data:        "VISITOR-42",
+		Timestamp: "2026-12-23 15:45",
+		Consumed:  false,
+		ScannerID: "AllCodeRelay",
+		ClientIP:  "192.0.2.10",
+		Type:      TypeVisitor,
+		Data:      "VISITOR-42",
 	}
 	if err := Create(ctx, sqlDB, in); err != nil {
 		t.Fatalf("Create: %v", err)
@@ -41,7 +41,7 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 		t.Fatalf("page = %+v, want one scan", p)
 	}
 	s := p.Scans[0]
-	if s.Timestamp != in.Timestamp || s.Consumed || s.ScannerName != in.ScannerName ||
+	if s.Timestamp != in.Timestamp || s.Consumed || s.ScannerID != in.ScannerID ||
 		s.ClientIP != in.ClientIP || s.Type != in.Type || s.Data != in.Data {
 		t.Errorf("stored scan = %+v, want %+v", s, in)
 	}

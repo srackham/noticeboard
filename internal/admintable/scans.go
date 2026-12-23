@@ -31,7 +31,7 @@ func (t *Scans) Title() string { return "Scans" }
 
 // Columns are the table's columns, in schema order.
 func (t *Scans) Columns() []string {
-	return []string{"id", "timestamp", "consumed", "scanner_name", "client_ip", "type", "data"}
+	return []string{"id", "timestamp", "consumed", "scanner_id", "client_ip", "type", "data"}
 }
 
 // Fields are the editable columns: every column except the ID.
@@ -39,7 +39,7 @@ func (t *Scans) Fields() []Field {
 	return []Field{
 		{Name: "timestamp", Label: "Timestamp (date and time, or now)"},
 		{Name: "consumed", Label: "Consumed (0 or 1)"},
-		{Name: "scanner_name", Label: "Scanner name", Optional: true},
+		{Name: "scanner_id", Label: "Scanner ID", Optional: true},
 		{Name: "client_ip", Label: "Client IP", Optional: true},
 		{
 			Name:  "type",
@@ -83,7 +83,7 @@ func (t *Scans) List(ctx context.Context, pg Paging, search string, order Order)
 				strconv.FormatInt(s.ID, 10),
 				s.Timestamp,
 				boolValue(s.Consumed),
-				s.ScannerName,
+				s.ScannerID,
 				s.ClientIP,
 				s.Type,
 				s.Data,
@@ -100,12 +100,12 @@ func (t *Scans) Load(ctx context.Context, id int64) (Values, error) {
 		return nil, mapScansError(err)
 	}
 	return Values{
-		"timestamp":    s.Timestamp,
-		"consumed":     boolValue(s.Consumed),
-		"scanner_name": s.ScannerName,
-		"client_ip":    s.ClientIP,
-		"type":         s.Type,
-		"data":         s.Data,
+		"timestamp":  s.Timestamp,
+		"consumed":   boolValue(s.Consumed),
+		"scanner_id": s.ScannerID,
+		"client_ip":  s.ClientIP,
+		"type":       s.Type,
+		"data":       s.Data,
 	}, nil
 }
 
@@ -148,12 +148,12 @@ func parseScansValues(v Values) (scans.Values, error) {
 		return scans.Values{}, errs
 	}
 	return scans.Values{
-		Timestamp:   strings.TrimSpace(v["timestamp"]),
-		Consumed:    out.Consumed,
-		ScannerName: strings.TrimSpace(v["scanner_name"]),
-		ClientIP:    strings.TrimSpace(v["client_ip"]),
-		Type:        strings.TrimSpace(v["type"]),
-		Data:        strings.TrimSpace(v["data"]),
+		Timestamp: strings.TrimSpace(v["timestamp"]),
+		Consumed:  out.Consumed,
+		ScannerID: strings.TrimSpace(v["scanner_id"]),
+		ClientIP:  strings.TrimSpace(v["client_ip"]),
+		Type:      strings.TrimSpace(v["type"]),
+		Data:      strings.TrimSpace(v["data"]),
 	}, nil
 }
 

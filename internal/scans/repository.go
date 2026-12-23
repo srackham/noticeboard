@@ -16,23 +16,23 @@ import (
 
 // Scan is one row of the scans table.
 type Scan struct {
-	ID          int64
-	Timestamp   string
-	Consumed    bool
-	ScannerName string
-	ClientIP    string
-	Type        string
-	Data        string
+	ID        int64
+	Timestamp string
+	Consumed  bool
+	ScannerID string
+	ClientIP  string
+	Type      string
+	Data      string
 }
 
 // Values are a scan's editable column values.
 type Values struct {
-	Timestamp   string
-	Consumed    bool
-	ScannerName string
-	ClientIP    string
-	Type        string
-	Data        string
+	Timestamp string
+	Consumed  bool
+	ScannerID string
+	ClientIP  string
+	Type      string
+	Data      string
 }
 
 // Page is one page of scans.
@@ -96,7 +96,7 @@ func validateValues(v Values, loc *time.Location) (Values, FieldErrors) {
 		v.Timestamp = localtime.FormatIn(t, loc)
 	}
 
-	v.ScannerName = strings.TrimSpace(v.ScannerName)
+	v.ScannerID = strings.TrimSpace(v.ScannerID)
 	v.ClientIP = strings.TrimSpace(v.ClientIP)
 
 	v.Type = strings.TrimSpace(v.Type)
@@ -167,19 +167,19 @@ func orderClause(column string, desc bool) string {
 		direction = " DESC"
 	}
 	switch column {
-	case "id", "timestamp", "consumed", "scanner_name", "client_ip", "type", "data":
+	case "id", "timestamp", "consumed", "scanner_id", "client_ip", "type", "data":
 		return " ORDER BY " + column + direction + ", id"
 	}
 	return " ORDER BY id"
 }
 
 // columns are the table's columns, in schema order.
-const columns = `id, timestamp, consumed, scanner_name, client_ip, type, data`
+const columns = `id, timestamp, consumed, scanner_id, client_ip, type, data`
 
 // scanScan reads one scan from a row of columns.
 func scanScan(rows *sql.Rows) (Scan, error) {
 	var s Scan
-	err := rows.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerName, &s.ClientIP, &s.Type, &s.Data)
+	err := rows.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerID, &s.ClientIP, &s.Type, &s.Data)
 	if err != nil {
 		return Scan{}, fmt.Errorf("read scan: %w", err)
 	}
@@ -190,7 +190,7 @@ func scanScan(rows *sql.Rows) (Scan, error) {
 func Get(ctx context.Context, db *sql.DB, id int64) (Scan, error) {
 	row := db.QueryRowContext(ctx, `SELECT `+columns+` FROM scans WHERE id = ?`, id)
 	var s Scan
-	err := row.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerName, &s.ClientIP, &s.Type, &s.Data)
+	err := row.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerID, &s.ClientIP, &s.Type, &s.Data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Scan{}, ErrNotFound
 	}
@@ -211,7 +211,7 @@ func Create(ctx context.Context, db *sql.DB, v Values) error {
 		return errs
 	}
 	_, err = db.ExecContext(ctx, `INSERT INTO scans (`+insertColumns+`) VALUES (?, ?, ?, ?, ?, ?)`,
-		clean.Timestamp, clean.Consumed, clean.ScannerName, clean.ClientIP, clean.Type, clean.Data)
+		clean.Timestamp, clean.Consumed, clean.ScannerID, clean.ClientIP, clean.Type, clean.Data)
 	if err != nil {
 		return fmt.Errorf("create scan: %w", err)
 	}
@@ -229,9 +229,9 @@ func Update(ctx context.Context, db *sql.DB, id int64, v Values) error {
 		return errs
 	}
 	res, err := db.ExecContext(ctx, `UPDATE scans SET
-			timestamp = ?, consumed = ?, scanner_name = ?, client_ip = ?, type = ?, data = ?
+			timestamp = ?, consumed = ?, scanner_id = ?, client_ip = ?, type = ?, data = ?
 		WHERE id = ?`,
-		clean.Timestamp, clean.Consumed, clean.ScannerName, clean.ClientIP, clean.Type, clean.Data, id)
+		clean.Timestamp, clean.Consumed, clean.ScannerID, clean.ClientIP, clean.Type, clean.Data, id)
 	if err != nil {
 		return fmt.Errorf("update scan: %w", err)
 	}
@@ -262,7 +262,7 @@ func Delete(ctx context.Context, db *sql.DB, id int64) error {
 }
 
 // insertColumns are the editable columns, in schema order.
-const insertColumns = `timestamp, consumed, scanner_name, client_ip, type, data`
+const insertColumns = `timestamp, consumed, scanner_id, client_ip, type, data`
 
 // searchFilter returns the WHERE clause and its arguments for a search. The
 // search text is matched literally: LIKE's wildcards in the text are escaped.
@@ -275,7 +275,7 @@ func searchFilter(search string) (string, []any) {
 	where := ` WHERE (CAST(id AS TEXT) LIKE ? ESCAPE '\'
 		OR timestamp LIKE ? ESCAPE '\'
 		OR CAST(consumed AS TEXT) LIKE ? ESCAPE '\'
-		OR scanner_name LIKE ? ESCAPE '\'
+		OR scanner_id LIKE ? ESCAPE '\'
 		OR client_ip LIKE ? ESCAPE '\'
 		OR type LIKE ? ESCAPE '\'
 		OR data LIKE ? ESCAPE '\')`

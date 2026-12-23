@@ -12,7 +12,7 @@ import (
 func insertScan(t *testing.T, sqlDB *sql.DB, data string) {
 	t.Helper()
 	if _, err := sqlDB.Exec(`INSERT INTO scans
-			(timestamp, consumed, scanner_name, client_ip, type, data)
+			(timestamp, consumed, scanner_id, client_ip, type, data)
 		VALUES ('2026-12-23 15:45', 0, 'AllCodeRelay', '192.0.2.10', 'visitor', ?)`, data); err != nil {
 		t.Fatalf("insert scan %s: %v", data, err)
 	}
@@ -23,7 +23,7 @@ func TestScansShape(t *testing.T) {
 	if tbl.Slug() != "scans" || tbl.Title() != "Scans" {
 		t.Errorf("Slug/Title = %q/%q", tbl.Slug(), tbl.Title())
 	}
-	wantColumns := []string{"id", "timestamp", "consumed", "scanner_name", "client_ip", "type", "data"}
+	wantColumns := []string{"id", "timestamp", "consumed", "scanner_id", "client_ip", "type", "data"}
 	if got := tbl.Columns(); !slices.Equal(got, wantColumns) {
 		t.Errorf("columns = %v, want %v", got, wantColumns)
 	}
@@ -88,12 +88,12 @@ func TestScansListSearchAndCRUD(t *testing.T) {
 	}
 
 	values := Values{
-		"timestamp":    "2026-12-23 16:00",
-		"consumed":     "1",
-		"scanner_name": "AllCodeRelay",
-		"client_ip":    "192.0.2.11",
-		"type":         "vehicle",
-		"data":         "VEHICLE-7",
+		"timestamp":  "2026-12-23 16:00",
+		"consumed":   "1",
+		"scanner_id": "AllCodeRelay",
+		"client_ip":  "192.0.2.11",
+		"type":       "vehicle",
+		"data":       "VEHICLE-7",
 	}
 	if err := tbl.Create(ctx, values); err != nil {
 		t.Fatalf("Create: %v", err)
