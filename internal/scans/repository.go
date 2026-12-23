@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -98,6 +99,11 @@ func validateValues(v Values, loc *time.Location) (Values, FieldErrors) {
 
 	v.ScannerID = strings.TrimSpace(v.ScannerID)
 	v.ClientIP = strings.TrimSpace(v.ClientIP)
+	if v.ClientIP != "" {
+		if addr, err := netip.ParseAddr(v.ClientIP); err != nil || !addr.Is4() {
+			errs["client_ip"] = "Client IP must be an IPv4 address, such as 192.168.1.10, or blank."
+		}
+	}
 
 	v.Type = strings.TrimSpace(v.Type)
 	if !validType(v.Type) {

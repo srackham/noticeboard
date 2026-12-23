@@ -32,6 +32,9 @@ func (t *Scanners) Columns() []string {
 	return []string{"id", "scanner_id", "client_ip"}
 }
 
+// ipv4Pattern is the HTML input pattern for a dotted-quad IPv4 address.
+const ipv4Pattern = `(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}`
+
 // Fields are the editable columns: every column except the ID.
 func (t *Scanners) Fields() []Field {
 	return []Field{
@@ -40,7 +43,7 @@ func (t *Scanners) Fields() []Field {
 			Name:      "client_ip",
 			Label:     "Client IP",
 			MaxLength: 15,
-			Pattern:   `(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}`,
+			Pattern:   ipv4Pattern,
 		},
 	}
 }

@@ -40,7 +40,7 @@ func (t *Scans) Fields() []Field {
 		{Name: "timestamp", Label: "Timestamp (date and time, or now)"},
 		{Name: "consumed", Label: "Consumed (0 or 1)"},
 		{Name: "scanner_id", Label: "Scanner ID", Optional: true},
-		{Name: "client_ip", Label: "Client IP", Optional: true},
+		{Name: "client_ip", Label: "Client IP", MaxLength: 15, Pattern: ipv4Pattern, Optional: true},
 		{
 			Name:  "type",
 			Label: "Type",
