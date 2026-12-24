@@ -11,5 +11,6 @@ func All(db *sql.DB) []Table {
 		NewShips(db),
 		NewScans(db),
 		NewScanners(db),
+		NewHints(db),
 	}
 }

@@ -36,6 +36,7 @@ type settingsFormView struct {
 	LocalTimeZone    string
 	TimeZoneGroups   []admintable.Group // the drop-down options for LocalTimeZone
 	HasRatesKey      bool               // an Open Exchange Rates app ID is stored
+	Hints            map[string]string  // field hints, keyed by field name
 	Errors           settings.Errors    // field messages, keyed by form field name
 	MaxTitleLength   int                // the HTML maxlength of the title field
 	Status           string             // the outcome of a save, shown in the status line
@@ -43,7 +44,7 @@ type settingsFormView struct {
 }
 
 // newSettingsView builds the form data from the typed values.
-func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool) settingsFormView {
+func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool, hintMap map[string]string) settingsFormView {
 	return settingsFormView{
 		Title:            in.Title,
 		RefreshSeconds:   in.RefreshSeconds,
@@ -61,6 +62,7 @@ func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool) 
 		LocalTimeZone:    in.LocalTimeZone,
 		TimeZoneGroups:   admintable.GroupOptions(admintable.GroupByRegion(clocks.Names(), in.LocalTimeZone)),
 		HasRatesKey:      hasRatesKey,
+		Hints:            hintMap,
 		MaxTitleLength:   settings.MaxTitleLength,
 		Errors:           errs,
 	}
@@ -99,8 +101,13 @@ func (s *Server) renderSettingsPage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	hintMap, err := s.settingsHints(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	view := settingsPageView{
-		Settings: newSettingsView(inputFrom(st), nil, st.RatesKey != ""),
+		Settings: newSettingsView(inputFrom(st), nil, st.RatesKey != "", hintMap),
 		Sidebar:  sidebarView{Active: "administration", LoggedIn: loggedIn},
 	}
 	if loggedIn {
@@ -115,6 +122,11 @@ func (s *Server) renderSettingsPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		formError(w, err)
+		return
+	}
+	hintMap, err := s.settingsHints(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
 		return
 	}
 	in := settings.Input{
@@ -141,7 +153,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		view := newSettingsView(in, errs, current.RatesKey != "")
+		view := newSettingsView(in, errs, current.RatesKey != "", hintMap)
 		view.Status, view.StatusClass = "Failed to save settings", "status-error"
 		s.execute(w, r, "settings-form", view, http.StatusUnprocessableEntity)
 		return
@@ -161,7 +173,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	view := newSettingsView(inputFrom(stored), nil, stored.RatesKey != "")
+	view := newSettingsView(inputFrom(stored), nil, stored.RatesKey != "", hintMap)
 	switch {
 	case r.PostForm.Get("update_rates") == "1":
 		updatedAt, err := s.rates.Update(r.Context())

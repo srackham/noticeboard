@@ -68,7 +68,7 @@
     <div class="field">
       <label for="login_timeout">Login timeout</label>
       <input id="login_timeout" name="login_timeout" type="text" inputmode="decimal" value="{{.LoginTimeout}}">
-      <p class="hint">Login idle time-out in minutes</p>
+      <p class="hint">{{index .Hints "login_timeout"}}</p>
       {{with index .Errors "login_timeout"}}<p class="field-error" data-testid="error-login_timeout">{{.}}</p>{{end}}
     </div>
 
@@ -84,7 +84,7 @@
         </optgroup>
         {{- end}}
       </select>
-      <p class="hint">The time zone of stored date/time timestamps</p>
+      <p class="hint">{{index .Hints "local_timezone"}}</p>
       {{with index .Errors "local_timezone"}}<p class="field-error" data-testid="error-local_timezone">{{.}}</p>{{end}}
     </div>
   </fieldset>
@@ -94,14 +94,14 @@
     <div class="field">
       <label for="title">Title</label>
       <input id="title" name="title" type="text" maxlength="{{.MaxTitleLength}}" value="{{.Title}}">
-      <p class="hint">Leave blank to hide the header</p>
+      <p class="hint">{{index .Hints "title"}}</p>
       {{with index .Errors "title"}}<p class="field-error" data-testid="error-title">{{.}}</p>{{end}}
     </div>
 
     <div class="field">
       <label for="refresh_seconds">Refresh interval</label>
       <input id="refresh_seconds" name="refresh_seconds" type="number" min="1" max="60" step="1" value="{{.RefreshSeconds}}">
-      <p class="hint">Clocks update interval in seconds</p>
+      <p class="hint">{{index .Hints "refresh_seconds"}}</p>
       {{with index .Errors "refresh_seconds"}}<p class="field-error" data-testid="error-refresh_seconds">{{.}}</p>{{end}}
     </div>
   </fieldset>
@@ -111,14 +111,14 @@
     <div class="field">
       <label for="base_currency">Base currency</label>
       <input id="base_currency" name="base_currency" type="text" maxlength="3" value="{{.BaseCurrency}}">
-      <p class="hint">ISO 4217 code shown in the third column header</p>
+      <p class="hint">{{index .Hints "base_currency"}}</p>
       {{with index .Errors "base_currency"}}<p class="field-error" data-testid="error-base_currency">{{.}}</p>{{end}}
     </div>
 
     <div class="field">
       <label for="currency_codes">Currencies</label>
       <input id="currency_codes" name="currency_codes" type="text" value="{{.CurrencyCodes}}">
-      <p class="hint">Comma-separated ISO 4217 codes, in display order</p>
+      <p class="hint">{{index .Hints "currency_codes"}}</p>
       {{with index .Errors "currency_codes"}}<p class="field-error" data-testid="error-currency_codes">{{.}}</p>{{end}}
     </div>
 
@@ -130,7 +130,7 @@
                 hx-post="/settings" hx-vals='{"update_rates":"1"}'
                 hx-include="#settings-form" hx-target="#settings-form" hx-swap="outerHTML">Update Now</button>
       </div>
-      <p class="hint">Comma-separated times in HH:MM format; empty disables automatic updates</p>
+      <p class="hint">{{index .Hints "xrates_schedule"}}</p>
       {{with index .Errors "xrates_schedule"}}<p class="field-error" data-testid="error-xrates_schedule">{{.}}</p>{{end}}
     </div>
 
@@ -147,7 +147,7 @@
                 hx-post="/settings" hx-vals='{"update_ships":"1"}'
                 hx-include="#settings-form" hx-target="#settings-form" hx-swap="outerHTML">Update Now</button>
       </div>
-      <p class="hint">Comma-separated times in HH:MM format; empty disables automatic updates</p>
+      <p class="hint">{{index .Hints "ships_schedule"}}</p>
       {{with index .Errors "ships_schedule"}}<p class="field-error" data-testid="error-ships_schedule">{{.}}</p>{{end}}
     </div>
   </fieldset>
@@ -181,14 +181,14 @@
     <div class="field">
       <label for="table_page_size">Rows per page</label>
       <input id="table_page_size" name="table_page_size" type="number" min="5" max="100" step="1" value="{{.TablePageSize}}">
-      <p class="hint">How many records each table page shows</p>
+      <p class="hint">{{index .Hints "table_page_size"}}</p>
       {{with index .Errors "table_page_size"}}<p class="field-error" data-testid="error-table_page_size">{{.}}</p>{{end}}
     </div>
 
     <div class="field">
       <label for="table_poll_seconds">Live updates polling interval</label>
       <input id="table_poll_seconds" name="table_poll_seconds" type="number" min="1" max="59" step="1" value="{{.TablePollSeconds}}">
-      <p class="hint">Polling interval in seconds (1..59)</p>
+      <p class="hint">{{index .Hints "table_poll_seconds"}}</p>
       {{with index .Errors "table_poll_seconds"}}<p class="field-error" data-testid="error-table_poll_seconds">{{.}}</p>{{end}}
     </div>
   </fieldset>

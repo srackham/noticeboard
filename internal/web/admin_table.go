@@ -355,16 +355,24 @@ func pollURL(slug string, q tableQuery, version string) string {
 }
 
 // newTableFormView builds the form data, with the values as typed and any field
-// errors. values may be nil for an empty form.
-func newTableFormView(t admintable.Table, heading, action string, values admintable.Values, errs admintable.FieldErrors, message string) tableFormView {
+// errors. values may be nil for an empty form. Stored hints override the
+// field's hint, and a field with no stored hint falls back to its name.
+func newTableFormView(t admintable.Table, heading, action string, values admintable.Values, errs admintable.FieldErrors, message string, storedHints map[string]string) tableFormView {
 	fields := t.Fields()
 	view := tableFormView{Slug: t.Slug(), Heading: heading, Action: action, Error: message}
 	for _, f := range fields {
 		value := values[f.Name]
+		hint := f.Name
+		if f.Hint != "" {
+			hint = f.Hint
+		}
+		if h, ok := storedHints[f.Name]; ok {
+			hint = h
+		}
 		field := tableFormField{
 			Name:      f.Name,
 			Label:     f.Label,
-			Hint:      f.Hint,
+			Hint:      hint,
 			Value:     value,
 			MaxLength: f.MaxLength,
 			Pattern:   f.Pattern,
@@ -552,7 +560,12 @@ func (s *Server) handleTableNew(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	view := newTableFormView(t, "New record", tableAction(t.Slug(), q), defaults, nil, "")
+	storedHints, err := s.hintsFor(r.Context(), t.Slug())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	view := newTableFormView(t, "New record", tableAction(t.Slug(), q), defaults, nil, "", storedHints)
 	s.execute(w, r, "table-form", view, http.StatusOK)
 }
 
@@ -583,7 +596,12 @@ func (s *Server) handleTableEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := recordURL(t.Slug(), id, q)
-	s.execute(w, r, "table-form", newTableFormView(t, "Edit record", action, values, nil, ""), http.StatusOK)
+	storedHints, err := s.hintsFor(r.Context(), t.Slug())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.execute(w, r, "table-form", newTableFormView(t, "Edit record", action, values, nil, "", storedHints), http.StatusOK)
 }
 
 // handleTableCreate adds a record at the end of the table and shows the last
@@ -699,11 +717,16 @@ func (s *Server) tableMissing(w http.ResponseWriter, r *http.Request, t admintab
 func (s *Server) tableFormFailure(w http.ResponseWriter, r *http.Request, t admintable.Table, err error, heading, action string, values admintable.Values) {
 	var fieldErrs admintable.FieldErrors
 	var refused admintable.Refused
+	storedHints, herr := s.hintsFor(r.Context(), t.Slug())
+	if herr != nil {
+		s.serverError(w, r, herr)
+		return
+	}
 	switch {
 	case errors.As(err, &fieldErrs):
-		s.execute(w, r, "table-form", newTableFormView(t, heading, action, values, fieldErrs, ""), http.StatusUnprocessableEntity)
+		s.execute(w, r, "table-form", newTableFormView(t, heading, action, values, fieldErrs, "", storedHints), http.StatusUnprocessableEntity)
 	case errors.As(err, &refused):
-		s.execute(w, r, "table-form", newTableFormView(t, heading, action, values, nil, refused.Message), http.StatusUnprocessableEntity)
+		s.execute(w, r, "table-form", newTableFormView(t, heading, action, values, nil, refused.Message, storedHints), http.StatusUnprocessableEntity)
 	case errors.Is(err, admintable.ErrNotFound):
 		q, qerr := s.tableQueryFor(r, t)
 		if qerr != nil {
