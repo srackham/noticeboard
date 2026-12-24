@@ -38,16 +38,17 @@ func (t *Clocks) Columns() []string {
 // Fields are the editable columns: every column except the ID.
 func (t *Clocks) Fields() []Field {
 	return []Field{
-		{Name: "label", Label: "Label", MaxLength: clocks.MaxLabelLength},
+		{Name: "label", Label: "Label", Hint: "label", MaxLength: clocks.MaxLabelLength},
 		{
 			Name:  "timezone",
 			Label: "Time zone",
+			Hint:  "timezone",
 			Options: func(current string) []Option {
 				return GroupByRegion(clocks.Names(), current)
 			},
 		},
-		{Name: "enabled", Label: "Enabled (0 or 1)"},
-		{Name: "sort", Label: "Sort"},
+		{Name: "enabled", Label: "Enabled (0 or 1)", Hint: "enabled"},
+		{Name: "sort", Label: "Sort", Hint: "sort"},
 	}
 }
 

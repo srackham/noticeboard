@@ -88,6 +88,7 @@ type tableFormView struct {
 type tableFormField struct {
 	Name      string
 	Label     string
+	Hint      string
 	Value     string
 	MaxLength int
 	Pattern   string
@@ -363,6 +364,7 @@ func newTableFormView(t admintable.Table, heading, action string, values adminta
 		field := tableFormField{
 			Name:      f.Name,
 			Label:     f.Label,
+			Hint:      f.Hint,
 			Value:     value,
 			MaxLength: f.MaxLength,
 			Pattern:   f.Pattern,

@@ -291,7 +291,7 @@ func TestScansSchemaAndConstraints(t *testing.T) {
 		}
 	}
 
-	for _, typ := range []string{"user", "visitor", "vehicle", "dropoff_location", "pickup_count", "pickup_location", "pickup_hour", "pickup_minutes", "odometer_digit", "sentinel"} {
+	for _, typ := range []string{"user", "visitor", "vehicle", "dropoff_location", "pickup_count", "pickup_location", "pickup_hour", "pickup_minutes", "odometer_digit", "sentinel", "unknown"} {
 		if _, err := sqlDB.Exec(`INSERT INTO scans (timestamp, type, data) VALUES ('2026-12-23 15:45', ?, 'QR')`, typ); err != nil {
 			t.Errorf("valid insert of type %q: %v", typ, err)
 		}

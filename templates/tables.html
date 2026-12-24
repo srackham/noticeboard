@@ -107,22 +107,25 @@
   <h3>{{.Heading}}</h3>
   {{with .Error}}<p class="error" role="alert" data-testid="table-form-error">{{.}}</p>{{end}}
   {{- range .Fields}}
-  <label for="field-{{.Name}}">{{.Label}}</label>
-  {{- if .Groups}}
-  <select id="field-{{.Name}}" name="{{.Name}}" required>
-    <option value=""{{if eq .Value ""}} selected{{end}}>Choose…</option>
-    {{- range .Groups}}
-    {{- if .Name}}<optgroup label="{{.Name}}">{{end}}
-      {{- range .Options}}
-      <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Value}}</option>
+  <div class="field">
+    <label for="field-{{.Name}}">{{.Label}}</label>
+    {{- if .Groups}}
+    <select id="field-{{.Name}}" name="{{.Name}}" required>
+      <option value=""{{if eq .Value ""}} selected{{end}}>Choose…</option>
+      {{- range .Groups}}
+      {{- if .Name}}<optgroup label="{{.Name}}">{{end}}
+        {{- range .Options}}
+        <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Value}}</option>
+        {{- end}}
+      {{- if .Name}}</optgroup>{{end}}
       {{- end}}
-    {{- if .Name}}</optgroup>{{end}}
+    </select>
+    {{- else}}
+    <input id="field-{{.Name}}" name="{{.Name}}" type="text"{{with .MaxLength}} maxlength="{{.}}"{{end}}{{with .Pattern}} pattern="{{.}}"{{end}} value="{{.Value}}"{{if not .Optional}} required{{end}}>
     {{- end}}
-  </select>
-  {{- else}}
-  <input id="field-{{.Name}}" name="{{.Name}}" type="text"{{with .MaxLength}} maxlength="{{.}}"{{end}}{{with .Pattern}} pattern="{{.}}"{{end}} value="{{.Value}}"{{if not .Optional}} required{{end}}>
-  {{- end}}
-  {{if .Error}}<p class="field-error" data-testid="error-{{.Name}}">{{.Error}}</p>{{end}}
+    {{with .Hint}}<p class="hint">{{.}}</p>{{end}}
+    {{if .Error}}<p class="field-error" data-testid="error-{{.Name}}">{{.Error}}</p>{{end}}
+  </div>
   {{- end}}
   <div class="form-actions">
     <button type="submit">Save</button>

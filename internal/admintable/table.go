@@ -78,6 +78,7 @@ type Row struct {
 type Field struct {
 	Name      string
 	Label     string
+	Hint      string                        // help text under the input; empty for none
 	MaxLength int                           // 0 for none
 	Pattern   string                        // input pattern; empty for none
 	Optional  bool                          // the field may be blank

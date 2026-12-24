@@ -38,10 +38,11 @@ const ipv4Pattern = `(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\.(25[0-5]|2[0-
 // Fields are the editable columns: every column except the ID.
 func (t *Scanners) Fields() []Field {
 	return []Field{
-		{Name: "scanner_id", Label: "Scanner ID"},
+		{Name: "scanner_id", Label: "Scanner ID", Hint: "scanner_id"},
 		{
 			Name:      "client_ip",
 			Label:     "Client IP",
+			Hint:      "client_ip",
 			MaxLength: 15,
 			Pattern:   ipv4Pattern,
 		},

@@ -40,16 +40,16 @@ func (t *Ships) Columns() []string {
 // Fields are the editable columns: every column except the ID.
 func (t *Ships) Fields() []Field {
 	return []Field{
-		{Name: "updated_at", Label: "Updated at (date and time, or now)"},
-		{Name: "ship_name", Label: "Ship name"},
-		{Name: "imo", Label: "IMO", Optional: true},
-		{Name: "arrives_at", Label: "Arrives at (date and time, or blank)", Optional: true},
-		{Name: "departs_at", Label: "Departs at (date and time, or blank)", Optional: true},
-		{Name: "berth", Label: "Berth", Optional: true},
-		{Name: "agent", Label: "Agent", Optional: true},
-		{Name: "cargo", Label: "Cargo", Optional: true},
-		{Name: "last_port", Label: "Last port", Optional: true},
-		{Name: "next_port", Label: "Next port", Optional: true},
+		{Name: "updated_at", Label: "Updated at (date and time, or now)", Hint: "updated_at"},
+		{Name: "ship_name", Label: "Ship name", Hint: "ship_name"},
+		{Name: "imo", Label: "IMO", Hint: "imo", Optional: true},
+		{Name: "arrives_at", Label: "Arrives at (date and time, or blank)", Hint: "arrives_at", Optional: true},
+		{Name: "departs_at", Label: "Departs at (date and time, or blank)", Hint: "departs_at", Optional: true},
+		{Name: "berth", Label: "Berth", Hint: "berth", Optional: true},
+		{Name: "agent", Label: "Agent", Hint: "agent", Optional: true},
+		{Name: "cargo", Label: "Cargo", Hint: "cargo", Optional: true},
+		{Name: "last_port", Label: "Last port", Hint: "last_port", Optional: true},
+		{Name: "next_port", Label: "Next port", Hint: "next_port", Optional: true},
 	}
 }
 

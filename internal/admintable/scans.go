@@ -37,13 +37,14 @@ func (t *Scans) Columns() []string {
 // Fields are the editable columns: every column except the ID.
 func (t *Scans) Fields() []Field {
 	return []Field{
-		{Name: "timestamp", Label: "Timestamp (date and time, or now)"},
-		{Name: "consumed", Label: "Consumed (0 or 1)"},
-		{Name: "scanner_id", Label: "Scanner ID", Optional: true},
-		{Name: "client_ip", Label: "Client IP", MaxLength: 15, Pattern: ipv4Pattern, Optional: true},
+		{Name: "timestamp", Label: "Timestamp (date and time, or now)", Hint: "timestamp"},
+		{Name: "consumed", Label: "Consumed (0 or 1)", Hint: "consumed"},
+		{Name: "scanner_id", Label: "Scanner ID", Hint: "scanner_id", Optional: true},
+		{Name: "client_ip", Label: "Client IP", Hint: "client_ip", MaxLength: 15, Pattern: ipv4Pattern, Optional: true},
 		{
 			Name:  "type",
 			Label: "Type",
+			Hint:  "type",
 			Options: func(current string) []Option {
 				opts := make([]Option, len(scans.Types))
 				for i, typ := range scans.Types {
@@ -52,7 +53,7 @@ func (t *Scans) Fields() []Field {
 				return opts
 			},
 		},
-		{Name: "data", Label: "Data"},
+		{Name: "data", Label: "Data", Hint: "data"},
 	}
 }
 
