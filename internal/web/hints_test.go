@@ -104,7 +104,7 @@ func TestTableFormHintsComeFromHintsTable(t *testing.T) {
 	for _, path := range []string{"/tables/scanners/new", "/tables/scanners/1/edit"} {
 		if path == "/tables/scanners/1/edit" {
 			rec := serve(h, adminRequest(http.MethodPost, "/tables/scanners",
-				url.Values{"scanner_id": {"Scanner"}, "client_ip": {"192.0.2.10"}}, c))
+				url.Values{"scanner_ip": {"192.0.2.10"}, "client_ip": {"198.51.100.10"}}, c))
 			if rec.Code != http.StatusOK {
 				t.Fatalf("create scanner status = %d", rec.Code)
 			}

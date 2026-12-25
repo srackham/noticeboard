@@ -57,14 +57,15 @@ const (
 	TypePickupMinutes   = "pickup_minutes"
 	TypeOdometerDigit   = "odometer_digit"
 	TypeSentinel        = "sentinel"
-	TypeUnknown         = "unknown"
+	TypeInvalid         = "invalid"
+	TypeFX              = "fx"
 )
 
 // Types are the accepted scan types, in the schema's order.
 var Types = []string{
 	TypeUser, TypeVisitor, TypeVehicle, TypeDropoffLocation, TypePickupCount,
 	TypePickupLocation, TypePickupHour, TypePickupMinutes, TypeOdometerDigit,
-	TypeSentinel, TypeUnknown,
+	TypeSentinel, TypeInvalid, TypeFX,
 }
 
 func validType(s string) bool {

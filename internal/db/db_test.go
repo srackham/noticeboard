@@ -291,7 +291,7 @@ func TestScansSchemaAndConstraints(t *testing.T) {
 		}
 	}
 
-	for _, typ := range []string{"user", "visitor", "vehicle", "dropoff_location", "pickup_count", "pickup_location", "pickup_hour", "pickup_minutes", "odometer_digit", "sentinel", "unknown"} {
+	for _, typ := range []string{"user", "visitor", "vehicle", "dropoff_location", "pickup_count", "pickup_location", "pickup_hour", "pickup_minutes", "odometer_digit", "sentinel", "invalid", "fx"} {
 		if _, err := sqlDB.Exec(`INSERT INTO scans (timestamp, type, data) VALUES ('2026-12-23 15:45', ?, 'QR')`, typ); err != nil {
 			t.Errorf("valid insert of type %q: %v", typ, err)
 		}
@@ -305,5 +305,10 @@ func TestScansSchemaAndConstraints(t *testing.T) {
 		if _, err := sqlDB.Exec(bad); err == nil {
 			t.Errorf("insert was accepted, want a constraint failure: %s", bad)
 		}
+	}
+
+	// client_ip may be NULL.
+	if _, err := sqlDB.Exec(`INSERT INTO scans (timestamp, client_ip, type, data) VALUES ('2026-12-23 15:45', NULL, 'fx', 'QR')`); err != nil {
+		t.Errorf("NULL client_ip insert: %v", err)
 	}
 }
