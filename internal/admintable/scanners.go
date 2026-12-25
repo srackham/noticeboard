@@ -29,7 +29,7 @@ func (t *Scanners) Title() string { return "Scanners" }
 
 // Columns are the table's columns, in schema order.
 func (t *Scanners) Columns() []string {
-	return []string{"id", "scanner_ip", "client_ip"}
+	return []string{"id", "scanner_name", "scanner_ip", "client_name", "client_ip"}
 }
 
 // ipv4Pattern is the HTML input pattern for a dotted-quad IPv4 address.
@@ -38,6 +38,7 @@ const ipv4Pattern = `(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\.(25[0-5]|2[0-
 // Fields are the editable columns: every column except the ID.
 func (t *Scanners) Fields() []Field {
 	return []Field{
+		{Name: "scanner_name", Label: "Scanner name", Hint: "scanner_name", Optional: true},
 		{
 			Name:      "scanner_ip",
 			Label:     "Scanner IP",
@@ -45,6 +46,7 @@ func (t *Scanners) Fields() []Field {
 			MaxLength: 15,
 			Pattern:   ipv4Pattern,
 		},
+		{Name: "client_name", Label: "Client name", Hint: "client_name", Optional: true},
 		{
 			Name:      "client_ip",
 			Label:     "Client IP",
@@ -73,7 +75,9 @@ func (t *Scanners) List(ctx context.Context, pg Paging, search string, order Ord
 			ID: s.ID,
 			Cells: []string{
 				strconv.FormatInt(s.ID, 10),
+				s.ScannerName,
 				s.ScannerIP,
+				s.ClientName,
 				s.ClientIP,
 			},
 		}
@@ -88,8 +92,10 @@ func (t *Scanners) Load(ctx context.Context, id int64) (Values, error) {
 		return nil, mapScannersError(err)
 	}
 	return Values{
-		"scanner_ip": s.ScannerIP,
-		"client_ip":  s.ClientIP,
+		"scanner_name": s.ScannerName,
+		"scanner_ip":   s.ScannerIP,
+		"client_name":  s.ClientName,
+		"client_ip":    s.ClientIP,
 	}, nil
 }
 
@@ -111,8 +117,10 @@ func (t *Scanners) Delete(ctx context.Context, id int64) error {
 // parseScannersValues converts the form's text values.
 func parseScannersValues(v Values) scanners.Values {
 	return scanners.Values{
-		ScannerIP: strings.TrimSpace(v["scanner_ip"]),
-		ClientIP:  strings.TrimSpace(v["client_ip"]),
+		ScannerName: strings.TrimSpace(v["scanner_name"]),
+		ScannerIP:   strings.TrimSpace(v["scanner_ip"]),
+		ClientName:  strings.TrimSpace(v["client_name"]),
+		ClientIP:    strings.TrimSpace(v["client_ip"]),
 	}
 }
 

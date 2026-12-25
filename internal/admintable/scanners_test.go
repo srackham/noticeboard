@@ -18,7 +18,7 @@ func TestScannersShape(t *testing.T) {
 	if tbl.Slug() != "scanners" || tbl.Title() != "Scanners" {
 		t.Errorf("Slug/Title = %q/%q", tbl.Slug(), tbl.Title())
 	}
-	wantColumns := []string{"id", "scanner_ip", "client_ip"}
+	wantColumns := []string{"id", "scanner_name", "scanner_ip", "client_name", "client_ip"}
 	if got := tbl.Columns(); !slices.Equal(got, wantColumns) {
 		t.Errorf("columns = %v, want %v", got, wantColumns)
 	}
@@ -30,11 +30,15 @@ func TestScannersShape(t *testing.T) {
 		t.Errorf("fields = %v, want %v", got, want)
 	}
 	for _, f := range tbl.Fields() {
-		if f.Optional {
-			t.Errorf("field %s Optional = true, want false", f.Name)
+		isIP := f.Name == "scanner_ip" || f.Name == "client_ip"
+		if f.Optional == isIP {
+			t.Errorf("field %s Optional = %v, want %v", f.Name, f.Optional, !isIP)
 		}
-		if f.Pattern == "" {
+		if isIP && f.Pattern == "" {
 			t.Errorf("field %s has no IPv4 pattern", f.Name)
+		}
+		if !isIP && f.Pattern != "" {
+			t.Errorf("field %s has an IPv4 pattern", f.Name)
 		}
 	}
 }
@@ -49,7 +53,7 @@ func TestScannersListSearchAndCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if p.Total != 1 || !slices.Equal(p.Rows[0].Cells, []string{"1", "192.0.2.10", "198.51.100.10"}) {
+	if p.Total != 1 || !slices.Equal(p.Rows[0].Cells, []string{"1", "", "192.0.2.10", "", "198.51.100.10"}) {
 		t.Fatalf("list = %+v, want one raw scanner row", p)
 	}
 	found, err := tbl.List(ctx, Paging{Page: 1, Size: 20}, "192.0.2.10", Order{})
@@ -57,7 +61,12 @@ func TestScannersListSearchAndCRUD(t *testing.T) {
 		t.Errorf("search = %+v, err %v; want one match", found, err)
 	}
 
-	values := Values{"scanner_ip": "192.0.2.11", "client_ip": "198.51.100.11"}
+	values := Values{
+		"scanner_name": "Front desk",
+		"scanner_ip":   "192.0.2.11",
+		"client_name":  "Reception",
+		"client_ip":    "198.51.100.11",
+	}
 	if err := tbl.Create(ctx, values); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -69,9 +78,11 @@ func TestScannersListSearchAndCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if loaded["scanner_ip"] != "192.0.2.11" || loaded["client_ip"] != "198.51.100.11" {
+	if loaded["scanner_name"] != "Front desk" || loaded["scanner_ip"] != "192.0.2.11" ||
+		loaded["client_name"] != "Reception" || loaded["client_ip"] != "198.51.100.11" {
 		t.Errorf("Load = %v", loaded)
 	}
+	values["client_name"] = "Office"
 	values["client_ip"] = "198.51.100.12"
 	if err := tbl.Update(ctx, id, values); err != nil {
 		t.Fatalf("Update: %v", err)

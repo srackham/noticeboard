@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -19,6 +20,7 @@ func TestScannersSchemaAndConstraints(t *testing.T) {
 	}
 	defer rows.Close()
 	columns := map[string]bool{}
+	var names []string
 	for rows.Next() {
 		var cid, notnull, pk int
 		var name, typ string
@@ -27,14 +29,13 @@ func TestScannersSchemaAndConstraints(t *testing.T) {
 			t.Fatalf("scanner column: %v", err)
 		}
 		columns[name] = true
+		names = append(names, name)
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatalf("table_info rows: %v", err)
 	}
-	for _, want := range []string{"id", "scanner_ip", "client_ip"} {
-		if !columns[want] {
-			t.Errorf("scanners has no %s column: %v", want, columns)
-		}
+	if want := []string{"id", "scanner_name", "scanner_ip", "client_name", "client_ip"}; !slices.Equal(names, want) {
+		t.Errorf("scanners columns = %v, want %v", names, want)
 	}
 
 	valid := [][2]string{
@@ -68,5 +69,24 @@ func TestScannersSchemaAndConstraints(t *testing.T) {
 		if _, err := sqlDB.Exec(`INSERT INTO scanners (scanner_ip, client_ip) VALUES (?, NULL)`, ip); err != nil {
 			t.Errorf("NULL client_ip insert of %q: %v", ip, err)
 		}
+	}
+
+	// Names are optional and may be blank or omitted.
+	if _, err := sqlDB.Exec(`INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip) VALUES ('Front desk', '192.0.2.40', 'Reception', '198.51.100.40')`); err != nil {
+		t.Errorf("named insert: %v", err)
+	}
+	var scannerName, clientName string
+	if err := sqlDB.QueryRow(`SELECT scanner_name, client_name FROM scanners WHERE scanner_ip = '192.0.2.40'`).Scan(&scannerName, &clientName); err != nil {
+		t.Fatalf("read names: %v", err)
+	}
+	if scannerName != "Front desk" || clientName != "Reception" {
+		t.Errorf("stored names = %q/%q", scannerName, clientName)
+	}
+	var blankScannerName, blankClientName string
+	if err := sqlDB.QueryRow(`SELECT scanner_name, client_name FROM scanners WHERE scanner_ip = '192.0.2.10'`).Scan(&blankScannerName, &blankClientName); err != nil {
+		t.Fatalf("read blank names: %v", err)
+	}
+	if blankScannerName != "" || blankClientName != "" {
+		t.Errorf("default names = %q/%q, want blank", blankScannerName, blankClientName)
 	}
 }

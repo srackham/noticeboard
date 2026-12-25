@@ -14,15 +14,19 @@ import (
 
 // Scanner is one row of the scanners table.
 type Scanner struct {
-	ID        int64
-	ScannerIP string
-	ClientIP  string
+	ID          int64
+	ScannerName string
+	ScannerIP   string
+	ClientName  string
+	ClientIP    string
 }
 
 // Values are a scanner's editable column values.
 type Values struct {
-	ScannerIP string
-	ClientIP  string
+	ScannerName string
+	ScannerIP   string
+	ClientName  string
+	ClientIP    string
 }
 
 // Page is one page of scanners.
@@ -43,6 +47,9 @@ func validIPv4(s string) bool {
 // validateValues normalises and checks a scanner's editable values.
 func validateValues(v Values) (Values, FieldErrors) {
 	errs := FieldErrors{}
+
+	v.ScannerName = strings.TrimSpace(v.ScannerName)
+	v.ClientName = strings.TrimSpace(v.ClientName)
 
 	v.ScannerIP = strings.TrimSpace(v.ScannerIP)
 	if !validIPv4(v.ScannerIP) {
@@ -154,19 +161,19 @@ func orderClause(column string, desc bool) string {
 		direction = " DESC"
 	}
 	switch column {
-	case "id", "scanner_ip", "client_ip":
+	case "id", "scanner_name", "scanner_ip", "client_name", "client_ip":
 		return " ORDER BY " + column + direction + ", id"
 	}
 	return " ORDER BY id"
 }
 
 // columns are the table's columns, in schema order.
-const columns = `id, scanner_ip, client_ip`
+const columns = `id, scanner_name, scanner_ip, client_name, client_ip`
 
 // scanScanner reads one scanner from a row of columns.
 func scanScanner(rows *sql.Rows) (Scanner, error) {
 	var s Scanner
-	err := rows.Scan(&s.ID, &s.ScannerIP, &s.ClientIP)
+	err := rows.Scan(&s.ID, &s.ScannerName, &s.ScannerIP, &s.ClientName, &s.ClientIP)
 	if err != nil {
 		return Scanner{}, fmt.Errorf("read scanner: %w", err)
 	}
@@ -177,7 +184,7 @@ func scanScanner(rows *sql.Rows) (Scanner, error) {
 func Get(ctx context.Context, db *sql.DB, id int64) (Scanner, error) {
 	row := db.QueryRowContext(ctx, `SELECT `+columns+` FROM scanners WHERE id = ?`, id)
 	var s Scanner
-	err := row.Scan(&s.ID, &s.ScannerIP, &s.ClientIP)
+	err := row.Scan(&s.ID, &s.ScannerName, &s.ScannerIP, &s.ClientName, &s.ClientIP)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Scanner{}, ErrNotFound
 	}
@@ -201,8 +208,8 @@ func Create(ctx context.Context, db *sql.DB, v Values) error {
 		if len(dup) > 0 {
 			return dup
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO scanners (`+insertColumns+`) VALUES (?, ?)`,
-			clean.ScannerIP, clean.ClientIP)
+		_, err = tx.ExecContext(ctx, `INSERT INTO scanners (`+insertColumns+`) VALUES (?, ?, ?, ?)`,
+			clean.ScannerName, clean.ScannerIP, clean.ClientName, clean.ClientIP)
 		if err != nil {
 			return fmt.Errorf("create scanner: %w", err)
 		}
@@ -224,8 +231,10 @@ func Update(ctx context.Context, db *sql.DB, id int64, v Values) error {
 		if len(dup) > 0 {
 			return dup
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE scanners SET scanner_ip = ?, client_ip = ? WHERE id = ?`,
-			clean.ScannerIP, clean.ClientIP, id)
+		res, err := tx.ExecContext(ctx, `UPDATE scanners SET
+			scanner_name = ?, scanner_ip = ?, client_name = ?, client_ip = ?
+		WHERE id = ?`,
+			clean.ScannerName, clean.ScannerIP, clean.ClientName, clean.ClientIP, id)
 		if err != nil {
 			return fmt.Errorf("update scanner: %w", err)
 		}
@@ -257,7 +266,7 @@ func Delete(ctx context.Context, db *sql.DB, id int64) error {
 }
 
 // insertColumns are the editable columns, in schema order.
-const insertColumns = `scanner_ip, client_ip`
+const insertColumns = `scanner_name, scanner_ip, client_name, client_ip`
 
 // searchFilter returns the WHERE clause and its arguments for a search. The
 // search text is matched literally: LIKE's wildcards in the text are escaped.
@@ -268,9 +277,11 @@ func searchFilter(search string) (string, []any) {
 	}
 	pattern := "%" + escapeLike(search) + "%"
 	where := ` WHERE (CAST(id AS TEXT) LIKE ? ESCAPE '\'
+		OR scanner_name LIKE ? ESCAPE '\'
 		OR scanner_ip LIKE ? ESCAPE '\'
+		OR client_name LIKE ? ESCAPE '\'
 		OR client_ip LIKE ? ESCAPE '\')`
-	args := []any{pattern, pattern, pattern}
+	args := []any{pattern, pattern, pattern, pattern, pattern}
 	return where, args
 }
 

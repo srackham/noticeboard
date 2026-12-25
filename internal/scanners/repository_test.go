@@ -22,7 +22,12 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	sqlDB := newTestDB(t)
 	ctx := t.Context()
 
-	in := Values{ScannerIP: "192.0.2.10", ClientIP: "198.51.100.10"}
+	in := Values{
+		ScannerName: "Front desk",
+		ScannerIP:   "192.0.2.10",
+		ClientName:  "Reception",
+		ClientIP:    "198.51.100.10",
+	}
 	if err := Create(ctx, sqlDB, in); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -34,10 +39,12 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 		t.Fatalf("page = %+v, want one scanner", p)
 	}
 	s := p.Scanners[0]
-	if s.ScannerIP != in.ScannerIP || s.ClientIP != in.ClientIP {
+	if s.ScannerName != in.ScannerName || s.ScannerIP != in.ScannerIP ||
+		s.ClientName != in.ClientName || s.ClientIP != in.ClientIP {
 		t.Errorf("stored scanner = %+v, want %+v", s, in)
 	}
 
+	in.ClientName = "Office"
 	in.ClientIP = "198.51.100.11"
 	if err := Update(ctx, sqlDB, s.ID, in); err != nil {
 		t.Fatalf("Update: %v", err)
@@ -46,7 +53,7 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	if got.ClientIP != "198.51.100.11" {
+	if got.ClientName != "Office" || got.ClientIP != "198.51.100.11" {
 		t.Errorf("updated scanner = %+v", got)
 	}
 
@@ -84,12 +91,12 @@ func TestValidationSearchAndUnique(t *testing.T) {
 		}
 	}
 
-	for _, pair := range [][2]string{
-		{"192.0.2.10", "198.51.100.10"},
-		{"192.0.2.11", "198.51.100.11"},
+	for _, in := range []Values{
+		{ScannerName: "Front desk", ScannerIP: "192.0.2.10", ClientName: "Reception", ClientIP: "198.51.100.10"},
+		{ScannerIP: "192.0.2.11", ClientIP: "198.51.100.11"},
 	} {
-		if err := Create(ctx, sqlDB, Values{ScannerIP: pair[0], ClientIP: pair[1]}); err != nil {
-			t.Errorf("Create %v: %v", pair, err)
+		if err := Create(ctx, sqlDB, in); err != nil {
+			t.Errorf("Create %+v: %v", in, err)
 		}
 	}
 
@@ -123,5 +130,19 @@ func TestValidationSearchAndUnique(t *testing.T) {
 	}
 	if found.Total != 1 || found.Scanners[0].ScannerIP != "192.0.2.11" {
 		t.Errorf("search = %+v, want only 192.0.2.11", found)
+	}
+	found, err = ListPage(ctx, sqlDB, 1, 20, "Front desk", "", false)
+	if err != nil {
+		t.Fatalf("ListPage scanner name search: %v", err)
+	}
+	if found.Total != 1 || found.Scanners[0].ScannerName != "Front desk" {
+		t.Errorf("search = %+v, want only Front desk", found)
+	}
+	found, err = ListPage(ctx, sqlDB, 1, 20, "Reception", "", false)
+	if err != nil {
+		t.Fatalf("ListPage client name search: %v", err)
+	}
+	if found.Total != 1 || found.Scanners[0].ClientName != "Reception" {
+		t.Errorf("search = %+v, want only Reception", found)
 	}
 }

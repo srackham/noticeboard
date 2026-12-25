@@ -14,15 +14,19 @@ func TestScannersTablePageAndSidebar(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
-	exec(t, sqlDB, `INSERT INTO scanners (scanner_ip, client_ip) VALUES ('192.0.2.10', '198.51.100.10')`)
+	exec(t, sqlDB, `INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip) VALUES ('Front desk', '192.0.2.10', 'Reception', '198.51.100.10')`)
 
 	body := tableFullPage(t, h, c, scannersPath)
 	for _, want := range []string{
 		`data-testid="menu-scans-table"`,
 		`data-testid="menu-scanners-table" aria-current="page"`,
+		">scanner_name</a>",
 		">scanner_ip</a>",
+		">client_name</a>",
 		">client_ip</a>",
+		"Front desk",
 		"192.0.2.10",
+		"Reception",
 		"198.51.100.10",
 		"Showing 1–1 of 1 records.",
 	} {
@@ -42,7 +46,9 @@ func TestScannersTableCRUD(t *testing.T) {
 
 	newForm := tableBody(t, h, c, scannersPath+"/new")
 	for _, want := range []string{
+		`id="field-scanner_name" name="scanner_name" type="text" value=""`,
 		`id="field-scanner_ip" name="scanner_ip"`,
+		`id="field-client_name" name="client_name" type="text" value=""`,
 		`id="field-client_ip" name="client_ip"`,
 		`pattern=`,
 	} {
@@ -50,10 +56,17 @@ func TestScannersTableCRUD(t *testing.T) {
 			t.Errorf("new scanner form missing %q:\n%s", want, newForm)
 		}
 	}
+	for _, field := range []string{"scanner_name", "client_name"} {
+		if strings.Contains(newForm, `id="field-`+field+`" name="`+field+`" type="text" value="" required`) {
+			t.Errorf("new scanner form field %s must be optional", field)
+		}
+	}
 
 	form := url.Values{
-		"scanner_ip": {"192.0.2.10"},
-		"client_ip":  {"198.51.100.10"},
+		"scanner_name": {"Front desk"},
+		"scanner_ip":   {"192.0.2.10"},
+		"client_name":  {"Reception"},
+		"client_ip":    {"198.51.100.10"},
 	}
 	rec := serve(h, adminRequest(http.MethodPost, scannersPath, form, c))
 	if rec.Code != http.StatusOK {
@@ -64,17 +77,18 @@ func TestScannersTableCRUD(t *testing.T) {
 		t.Fatalf("read created scanner: %v", err)
 	}
 
+	form.Set("client_name", "Office")
 	form.Set("client_ip", "198.51.100.11")
 	rec = serve(h, adminRequest(http.MethodPost, scannersPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("update status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
-	var ip string
-	if err := sqlDB.QueryRow(`SELECT client_ip FROM scanners WHERE id = ?`, id).Scan(&ip); err != nil {
+	var name, ip string
+	if err := sqlDB.QueryRow(`SELECT client_name, client_ip FROM scanners WHERE id = ?`, id).Scan(&name, &ip); err != nil {
 		t.Fatalf("read updated scanner: %v", err)
 	}
-	if ip != "198.51.100.11" {
-		t.Errorf("stored client_ip = %q, want 198.51.100.11", ip)
+	if name != "Office" || ip != "198.51.100.11" {
+		t.Errorf("stored client = %q/%q, want Office/198.51.100.11", name, ip)
 	}
 
 	bad := url.Values{"scanner_ip": {"192.0.2.10"}, "client_ip": {"not-an-ip"}}
