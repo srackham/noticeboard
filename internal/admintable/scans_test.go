@@ -12,8 +12,8 @@ import (
 func insertScan(t *testing.T, sqlDB *sql.DB, data string) {
 	t.Helper()
 	if _, err := sqlDB.Exec(`INSERT INTO scans
-			(timestamp, consumed, scanner_id, client_ip, type, data)
-		VALUES ('2026-12-23 15:45', 0, 'AllCodeRelay', '192.0.2.10', 'visitor', ?)`, data); err != nil {
+			(timestamp, consumed, scanner_ip, client_ip, type, data)
+		VALUES ('2026-12-23 15:45', 0, '192.0.2.5', '192.0.2.10', 'visitor', ?)`, data); err != nil {
 		t.Fatalf("insert scan %s: %v", data, err)
 	}
 }
@@ -23,7 +23,7 @@ func TestScansShape(t *testing.T) {
 	if tbl.Slug() != "scans" || tbl.Title() != "Scans" {
 		t.Errorf("Slug/Title = %q/%q", tbl.Slug(), tbl.Title())
 	}
-	wantColumns := []string{"id", "timestamp", "consumed", "scanner_id", "client_ip", "type", "data"}
+	wantColumns := []string{"id", "timestamp", "consumed", "scanner_ip", "client_ip", "type", "data"}
 	if got := tbl.Columns(); !slices.Equal(got, wantColumns) {
 		t.Errorf("columns = %v, want %v", got, wantColumns)
 	}
@@ -82,7 +82,7 @@ func TestScansListSearchAndCRUD(t *testing.T) {
 	if p.Total != 1 || p.Rows[0].Cells[2] != "0" || p.Rows[0].Cells[5] != "visitor" {
 		t.Fatalf("list = %+v, want one raw scan row", p)
 	}
-	found, err := tbl.List(ctx, Paging{Page: 1, Size: 20}, "AllCodeRelay", Order{})
+	found, err := tbl.List(ctx, Paging{Page: 1, Size: 20}, "192.0.2.5", Order{})
 	if err != nil || found.Total != 1 {
 		t.Errorf("search = %+v, err %v; want one match", found, err)
 	}
@@ -90,7 +90,7 @@ func TestScansListSearchAndCRUD(t *testing.T) {
 	values := Values{
 		"timestamp":  "2026-12-23 16:00",
 		"consumed":   "1",
-		"scanner_id": "AllCodeRelay",
+		"scanner_ip": "192.0.2.5",
 		"client_ip":  "192.0.2.11",
 		"type":       "vehicle",
 		"data":       "VEHICLE-7",

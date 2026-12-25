@@ -20,7 +20,7 @@ type Scan struct {
 	ID        int64
 	Timestamp string
 	Consumed  bool
-	ScannerID string
+	ScannerIP string
 	ClientIP  string
 	Type      string
 	Data      string
@@ -30,7 +30,7 @@ type Scan struct {
 type Values struct {
 	Timestamp string
 	Consumed  bool
-	ScannerID string
+	ScannerIP string
 	ClientIP  string
 	Type      string
 	Data      string
@@ -56,16 +56,20 @@ const (
 	TypePickupHour      = "pickup_hour"
 	TypePickupMinutes   = "pickup_minutes"
 	TypeOdometerDigit   = "odometer_digit"
-	TypeSentinel        = "sentinel"
+	TypeJourneyOut      = "journey_out"
+	TypeJourneyIn       = "journey_in"
+	TypeJourneyPickup   = "journey_pickup"
+	TypeJourneyEnd      = "journey_end"
 	TypeInvalid         = "invalid"
-	TypeFX              = "fx"
+	TypeFXStart         = "fx_start"
 )
 
 // Types are the accepted scan types, in the schema's order.
 var Types = []string{
 	TypeUser, TypeVisitor, TypeVehicle, TypeDropoffLocation, TypePickupCount,
 	TypePickupLocation, TypePickupHour, TypePickupMinutes, TypeOdometerDigit,
-	TypeSentinel, TypeInvalid, TypeFX,
+	TypeJourneyOut, TypeJourneyIn, TypeJourneyPickup, TypeJourneyEnd,
+	TypeInvalid, TypeFXStart,
 }
 
 func validType(s string) bool {
@@ -99,7 +103,12 @@ func validateValues(v Values, loc *time.Location) (Values, FieldErrors) {
 		v.Timestamp = localtime.FormatIn(t, loc)
 	}
 
-	v.ScannerID = strings.TrimSpace(v.ScannerID)
+	v.ScannerIP = strings.TrimSpace(v.ScannerIP)
+	if v.ScannerIP != "" {
+		if addr, err := netip.ParseAddr(v.ScannerIP); err != nil || !addr.Is4() {
+			errs["scanner_ip"] = "Scanner IP must be an IPv4 address, such as 192.168.1.10, or blank."
+		}
+	}
 	v.ClientIP = strings.TrimSpace(v.ClientIP)
 	if v.ClientIP != "" {
 		if addr, err := netip.ParseAddr(v.ClientIP); err != nil || !addr.Is4() {
@@ -175,22 +184,24 @@ func orderClause(column string, desc bool) string {
 		direction = " DESC"
 	}
 	switch column {
-	case "id", "timestamp", "consumed", "scanner_id", "client_ip", "type", "data":
+	case "id", "timestamp", "consumed", "scanner_ip", "client_ip", "type", "data":
 		return " ORDER BY " + column + direction + ", id"
 	}
 	return " ORDER BY id"
 }
 
 // columns are the table's columns, in schema order.
-const columns = `id, timestamp, consumed, scanner_id, client_ip, type, data`
+const columns = `id, timestamp, consumed, scanner_ip, client_ip, type, data`
 
 // scanScan reads one scan from a row of columns.
 func scanScan(rows *sql.Rows) (Scan, error) {
 	var s Scan
-	err := rows.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerID, &s.ClientIP, &s.Type, &s.Data)
+	var data sql.NullString
+	err := rows.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerIP, &s.ClientIP, &s.Type, &data)
 	if err != nil {
 		return Scan{}, fmt.Errorf("read scan: %w", err)
 	}
+	s.Data = data.String
 	return s, nil
 }
 
@@ -198,13 +209,15 @@ func scanScan(rows *sql.Rows) (Scan, error) {
 func Get(ctx context.Context, db *sql.DB, id int64) (Scan, error) {
 	row := db.QueryRowContext(ctx, `SELECT `+columns+` FROM scans WHERE id = ?`, id)
 	var s Scan
-	err := row.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerID, &s.ClientIP, &s.Type, &s.Data)
+	var data sql.NullString
+	err := row.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerIP, &s.ClientIP, &s.Type, &data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Scan{}, ErrNotFound
 	}
 	if err != nil {
 		return Scan{}, fmt.Errorf("read scan: %w", err)
 	}
+	s.Data = data.String
 	return s, nil
 }
 
@@ -219,7 +232,7 @@ func Create(ctx context.Context, db *sql.DB, v Values) error {
 		return errs
 	}
 	_, err = db.ExecContext(ctx, `INSERT INTO scans (`+insertColumns+`) VALUES (?, ?, ?, ?, ?, ?)`,
-		clean.Timestamp, clean.Consumed, clean.ScannerID, clean.ClientIP, clean.Type, clean.Data)
+		clean.Timestamp, clean.Consumed, clean.ScannerIP, clean.ClientIP, clean.Type, clean.Data)
 	if err != nil {
 		return fmt.Errorf("create scan: %w", err)
 	}
@@ -237,9 +250,9 @@ func Update(ctx context.Context, db *sql.DB, id int64, v Values) error {
 		return errs
 	}
 	res, err := db.ExecContext(ctx, `UPDATE scans SET
-			timestamp = ?, consumed = ?, scanner_id = ?, client_ip = ?, type = ?, data = ?
+			timestamp = ?, consumed = ?, scanner_ip = ?, client_ip = ?, type = ?, data = ?
 		WHERE id = ?`,
-		clean.Timestamp, clean.Consumed, clean.ScannerID, clean.ClientIP, clean.Type, clean.Data, id)
+		clean.Timestamp, clean.Consumed, clean.ScannerIP, clean.ClientIP, clean.Type, clean.Data, id)
 	if err != nil {
 		return fmt.Errorf("update scan: %w", err)
 	}
@@ -270,7 +283,7 @@ func Delete(ctx context.Context, db *sql.DB, id int64) error {
 }
 
 // insertColumns are the editable columns, in schema order.
-const insertColumns = `timestamp, consumed, scanner_id, client_ip, type, data`
+const insertColumns = `timestamp, consumed, scanner_ip, client_ip, type, data`
 
 // searchFilter returns the WHERE clause and its arguments for a search. The
 // search text is matched literally: LIKE's wildcards in the text are escaped.
@@ -283,7 +296,7 @@ func searchFilter(search string) (string, []any) {
 	where := ` WHERE (CAST(id AS TEXT) LIKE ? ESCAPE '\'
 		OR timestamp LIKE ? ESCAPE '\'
 		OR CAST(consumed AS TEXT) LIKE ? ESCAPE '\'
-		OR scanner_id LIKE ? ESCAPE '\'
+		OR scanner_ip LIKE ? ESCAPE '\'
 		OR client_ip LIKE ? ESCAPE '\'
 		OR type LIKE ? ESCAPE '\'
 		OR data LIKE ? ESCAPE '\')`

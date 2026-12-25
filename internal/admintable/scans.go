@@ -31,7 +31,7 @@ func (t *Scans) Title() string { return "Scans" }
 
 // Columns are the table's columns, in schema order.
 func (t *Scans) Columns() []string {
-	return []string{"id", "timestamp", "consumed", "scanner_id", "client_ip", "type", "data"}
+	return []string{"id", "timestamp", "consumed", "scanner_ip", "client_ip", "type", "data"}
 }
 
 // Fields are the editable columns: every column except the ID.
@@ -39,7 +39,7 @@ func (t *Scans) Fields() []Field {
 	return []Field{
 		{Name: "timestamp", Label: "Timestamp (date and time, or now)", Hint: "timestamp"},
 		{Name: "consumed", Label: "Consumed (0 or 1)", Hint: "consumed"},
-		{Name: "scanner_id", Label: "Scanner ID", Hint: "scanner_id", Optional: true},
+		{Name: "scanner_ip", Label: "Scanner IP", Hint: "scanner_ip", MaxLength: 15, Pattern: ipv4Pattern, Optional: true},
 		{Name: "client_ip", Label: "Client IP", Hint: "client_ip", MaxLength: 15, Pattern: ipv4Pattern, Optional: true},
 		{
 			Name:  "type",
@@ -84,7 +84,7 @@ func (t *Scans) List(ctx context.Context, pg Paging, search string, order Order)
 				strconv.FormatInt(s.ID, 10),
 				s.Timestamp,
 				boolValue(s.Consumed),
-				s.ScannerID,
+				s.ScannerIP,
 				s.ClientIP,
 				s.Type,
 				s.Data,
@@ -103,7 +103,7 @@ func (t *Scans) Load(ctx context.Context, id int64) (Values, error) {
 	return Values{
 		"timestamp":  s.Timestamp,
 		"consumed":   boolValue(s.Consumed),
-		"scanner_id": s.ScannerID,
+		"scanner_ip": s.ScannerIP,
 		"client_ip":  s.ClientIP,
 		"type":       s.Type,
 		"data":       s.Data,
@@ -151,7 +151,7 @@ func parseScansValues(v Values) (scans.Values, error) {
 	return scans.Values{
 		Timestamp: strings.TrimSpace(v["timestamp"]),
 		Consumed:  out.Consumed,
-		ScannerID: strings.TrimSpace(v["scanner_id"]),
+		ScannerIP: strings.TrimSpace(v["scanner_ip"]),
 		ClientIP:  strings.TrimSpace(v["client_ip"]),
 		Type:      strings.TrimSpace(v["type"]),
 		Data:      strings.TrimSpace(v["data"]),

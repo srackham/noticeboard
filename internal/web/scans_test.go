@@ -15,8 +15,8 @@ func TestScansTablePageAndSidebar(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 	exec(t, sqlDB, `INSERT INTO scans
-		(timestamp, consumed, scanner_id, client_ip, type, data)
-		VALUES ('2026-12-23 15:45', 0, 'AllCodeRelay', '192.0.2.10', 'visitor', 'VISITOR-42')`)
+		(timestamp, consumed, scanner_ip, client_ip, type, data)
+		VALUES ('2026-12-23 15:45', 0, '192.0.2.5', '192.0.2.10', 'visitor', 'VISITOR-42')`)
 
 	body := tableFullPage(t, h, c, scansPath)
 	for _, want := range []string{
@@ -24,11 +24,11 @@ func TestScansTablePageAndSidebar(t *testing.T) {
 		`data-testid="menu-scans-table" aria-current="page"`,
 		">timestamp</a>",
 		">consumed</a>",
-		">scanner_id</a>",
+		">scanner_ip</a>",
 		">client_ip</a>",
 		">type</a>",
 		">data</a>",
-		"AllCodeRelay",
+		"192.0.2.5",
 		"VISITOR-42",
 		"Showing 1–1 of 1 records.",
 	} {
@@ -60,7 +60,7 @@ func TestScansTableCRUD(t *testing.T) {
 	form := url.Values{
 		"timestamp":  {"2026-12-23 15:45"},
 		"consumed":   {"0"},
-		"scanner_id": {"AllCodeRelay"},
+		"scanner_ip": {"192.0.2.5"},
 		"client_ip":  {"192.0.2.10"},
 		"type":       {"pickup_count"},
 		"data":       {"PICKUP-3"},

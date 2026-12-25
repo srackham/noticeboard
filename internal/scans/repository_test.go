@@ -25,7 +25,7 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	in := Values{
 		Timestamp: "2026-12-23 15:45",
 		Consumed:  false,
-		ScannerID: "AllCodeRelay",
+		ScannerIP: "192.0.2.5",
 		ClientIP:  "192.0.2.10",
 		Type:      TypeVisitor,
 		Data:      "VISITOR-42",
@@ -41,7 +41,7 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 		t.Fatalf("page = %+v, want one scan", p)
 	}
 	s := p.Scans[0]
-	if s.Timestamp != in.Timestamp || s.Consumed || s.ScannerID != in.ScannerID ||
+	if s.Timestamp != in.Timestamp || s.Consumed || s.ScannerIP != in.ScannerIP ||
 		s.ClientIP != in.ClientIP || s.Type != in.Type || s.Data != in.Data {
 		t.Errorf("stored scan = %+v, want %+v", s, in)
 	}
@@ -93,12 +93,12 @@ func TestValidationAndSearch(t *testing.T) {
 		}
 	}
 
-	found, err := ListPage(ctx, sqlDB, 1, 20, "QR-sentinel", "", false)
+	found, err := ListPage(ctx, sqlDB, 1, 20, "QR-visitor", "", false)
 	if err != nil {
 		t.Fatalf("ListPage search: %v", err)
 	}
-	if found.Total != 1 || found.Scans[0].Type != TypeSentinel {
-		t.Errorf("search = %+v, want only sentinel", found)
+	if found.Total != 1 || found.Scans[0].Type != TypeVisitor {
+		t.Errorf("search = %+v, want only visitor", found)
 	}
 
 	none, err := ListPage(ctx, sqlDB, 1, 20, "no-such-scan", "", false)
