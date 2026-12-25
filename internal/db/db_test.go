@@ -303,20 +303,23 @@ func TestScansSchemaAndConstraints(t *testing.T) {
 		`INSERT INTO scans (timestamp, scanner_ip, type, data) VALUES ('2026-12-23 15:45', '192.0.2.5', 'fx', 'QR')`,
 		`INSERT INTO scans (timestamp, scanner_ip, consumed, type, data) VALUES ('2026-12-23 15:45', '192.0.2.5', 2, 'user', 'QR')`,
 		`INSERT INTO scans (timestamp, scanner_ip, type, data) VALUES ('2026-12-23 15:45', 'not-an-ip', 'user', 'QR')`,
+		`INSERT INTO scans (timestamp, scanner_ip, client_ip, type, data) VALUES ('2026-12-23 15:45', '192.0.2.5', NULL, 'fx_start', 'QR')`,
+		`INSERT INTO scans (timestamp, scanner_ip, type, data) VALUES ('2026-12-23 15:45', '192.0.2.6', 'user', NULL)`,
 	} {
 		if _, err := sqlDB.Exec(bad); err == nil {
 			t.Errorf("insert was accepted, want a constraint failure: %s", bad)
 		}
 	}
 
-	// client_ip and data may be NULL; data may also be empty.
-	if _, err := sqlDB.Exec(`INSERT INTO scans (timestamp, scanner_ip, client_ip, type, data) VALUES ('2026-12-23 15:45', '192.0.2.5', NULL, 'fx_start', 'QR')`); err != nil {
-		t.Errorf("NULL client_ip insert: %v", err)
-	}
-	if _, err := sqlDB.Exec(`INSERT INTO scans (timestamp, scanner_ip, type, data) VALUES ('2026-12-23 15:45', '192.0.2.6', 'user', NULL)`); err != nil {
-		t.Errorf("NULL data insert: %v", err)
-	}
+	// client_ip and data default to blank and may be empty strings.
 	if _, err := sqlDB.Exec(`INSERT INTO scans (timestamp, scanner_ip, type, data) VALUES ('2026-12-23 15:45', '192.0.2.7', 'user', '')`); err != nil {
 		t.Errorf("empty data insert: %v", err)
+	}
+	var clientIP string
+	if err := sqlDB.QueryRow(`SELECT client_ip FROM scans WHERE scanner_ip = '192.0.2.7'`).Scan(&clientIP); err != nil {
+		t.Fatalf("read default client_ip: %v", err)
+	}
+	if clientIP != "" {
+		t.Errorf("default client_ip = %q, want blank", clientIP)
 	}
 }
