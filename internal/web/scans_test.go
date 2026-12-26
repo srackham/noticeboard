@@ -51,10 +51,14 @@ func TestScansTableCRUD(t *testing.T) {
 		`id="field-type" name="type"`,
 		`<option value="odometer_digit">odometer_digit</option>`,
 		`name="consumed" type="text" value="0"`,
+		`id="field-data" name="data" type="text" value=""`,
 	} {
 		if !strings.Contains(newForm, want) {
 			t.Errorf("new scan form missing %q:\n%s", want, newForm)
 		}
+	}
+	if strings.Contains(newForm, `id="field-data" name="data" type="text" value="" required`) {
+		t.Error("data field must be optional")
 	}
 
 	form := url.Values{
@@ -93,6 +97,18 @@ func TestScansTableCRUD(t *testing.T) {
 	}
 	if consumed != 1 || typ != "vehicle" || data != "VEHICLE-7" {
 		t.Errorf("stored = consumed %d, %q, %q", consumed, typ, data)
+	}
+
+	form.Set("data", "")
+	rec = serve(h, adminRequest(http.MethodPost, scansPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("blank data update status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	}
+	if err := sqlDB.QueryRow(`SELECT data FROM scans WHERE id = ?`, id).Scan(&data); err != nil {
+		t.Fatalf("read blank updated scan: %v", err)
+	}
+	if data != "" {
+		t.Errorf("stored data = %q, want blank", data)
 	}
 
 	bad := url.Values{

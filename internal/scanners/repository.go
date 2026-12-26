@@ -168,7 +168,7 @@ func orderClause(column string, desc bool) string {
 }
 
 // columns are the table's columns, in schema order.
-const columns = `id, scanner_name, scanner_ip, client_name, client_ip`
+const columns = `id, scanner_name, scanner_ip, client_name, COALESCE(client_ip, '')`
 
 // scanScanner reads one scanner from a row of columns.
 func scanScanner(rows *sql.Rows) (Scanner, error) {

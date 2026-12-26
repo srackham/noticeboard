@@ -122,9 +122,6 @@ func validateValues(v Values, loc *time.Location) (Values, FieldErrors) {
 	}
 
 	v.Data = strings.TrimSpace(v.Data)
-	if v.Data == "" {
-		errs["data"] = "Data is required."
-	}
 
 	if len(errs) == 0 {
 		return v, nil
@@ -196,12 +193,10 @@ const columns = `id, timestamp, consumed, scanner_ip, client_ip, type, data`
 // scanScan reads one scan from a row of columns.
 func scanScan(rows *sql.Rows) (Scan, error) {
 	var s Scan
-	var data sql.NullString
-	err := rows.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerIP, &s.ClientIP, &s.Type, &data)
+	err := rows.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerIP, &s.ClientIP, &s.Type, &s.Data)
 	if err != nil {
 		return Scan{}, fmt.Errorf("read scan: %w", err)
 	}
-	s.Data = data.String
 	return s, nil
 }
 
@@ -209,15 +204,13 @@ func scanScan(rows *sql.Rows) (Scan, error) {
 func Get(ctx context.Context, db *sql.DB, id int64) (Scan, error) {
 	row := db.QueryRowContext(ctx, `SELECT `+columns+` FROM scans WHERE id = ?`, id)
 	var s Scan
-	var data sql.NullString
-	err := row.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerIP, &s.ClientIP, &s.Type, &data)
+	err := row.Scan(&s.ID, &s.Timestamp, &s.Consumed, &s.ScannerIP, &s.ClientIP, &s.Type, &s.Data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Scan{}, ErrNotFound
 	}
 	if err != nil {
 		return Scan{}, fmt.Errorf("read scan: %w", err)
 	}
-	s.Data = data.String
 	return s, nil
 }
 

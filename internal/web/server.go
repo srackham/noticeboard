@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"time"
 
@@ -20,14 +21,15 @@ import (
 
 // Server serves the public clocks and exchange rates pages and the administration pages.
 type Server struct {
-	db        *sql.DB
-	templates *template.Template
-	static    fs.FS
-	audit     *auditlog.Logger   // nil disables audit logging
-	tables    []admintable.Table // the registered table pages; tests may replace them
-	rates     *xrates.Updater    // fetches and stores exchange rates
-	ships     *ships.Updater     // fetches and stores the ship schedule
-	now       func() time.Time   // injected by tests
+	db         *sql.DB
+	templates  *template.Template
+	static     fs.FS
+	audit      *auditlog.Logger                                // nil disables audit logging
+	tables     []admintable.Table                              // the registered table pages; tests may replace them
+	rates      *xrates.Updater                                 // fetches and stores exchange rates
+	ships      *ships.Updater                                  // fetches and stores the ship schedule
+	now        func() time.Time                                // injected by tests
+	lookupAddr func(context.Context, string) ([]string, error) // reverse DNS; injected by tests
 }
 
 // New parses the templates in assets/templates and prepares the static files
@@ -43,14 +45,15 @@ func New(db *sql.DB, assets fs.FS, audit *auditlog.Logger) (*Server, error) {
 		return nil, fmt.Errorf("static files: %w", err)
 	}
 	return &Server{
-		db:        db,
-		templates: templates,
-		static:    static,
-		audit:     audit,
-		tables:    admintable.All(db),
-		rates:     xrates.New(db),
-		ships:     ships.New(db),
-		now:       time.Now,
+		db:         db,
+		templates:  templates,
+		static:     static,
+		audit:      audit,
+		tables:     admintable.All(db),
+		rates:      xrates.New(db),
+		ships:      ships.New(db),
+		now:        time.Now,
+		lookupAddr: net.DefaultResolver.LookupAddr,
 	}, nil
 }
 

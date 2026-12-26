@@ -146,3 +146,26 @@ func TestValidationSearchAndUnique(t *testing.T) {
 		t.Errorf("search = %+v, want only Reception", found)
 	}
 }
+
+func TestReadNullClientIP(t *testing.T) {
+	sqlDB := newTestDB(t)
+	ctx := t.Context()
+	if _, err := sqlDB.Exec(`INSERT INTO scanners (scanner_ip, client_ip) VALUES ('192.0.2.50', NULL)`); err != nil {
+		t.Fatalf("insert NULL client_ip: %v", err)
+	}
+
+	p, err := ListPage(ctx, sqlDB, 1, 20, "", "", false)
+	if err != nil {
+		t.Fatalf("ListPage: %v", err)
+	}
+	if p.Total != 1 || p.Scanners[0].ClientIP != "" {
+		t.Errorf("ListPage = %+v, want blank client_ip", p)
+	}
+	got, err := Get(ctx, sqlDB, p.Scanners[0].ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.ClientIP != "" {
+		t.Errorf("Get ClientIP = %q, want blank", got.ClientIP)
+	}
+}

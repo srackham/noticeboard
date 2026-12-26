@@ -53,7 +53,7 @@ func (t *Scans) Fields() []Field {
 				return opts
 			},
 		},
-		{Name: "data", Label: "Data", Hint: "data"},
+		{Name: "data", Label: "Data", Hint: "data", Optional: true},
 	}
 }
 

@@ -79,10 +79,19 @@ func TestValidationAndSearch(t *testing.T) {
 	if !ok {
 		t.Fatalf("Create error = %v, want FieldErrors", err)
 	}
-	for _, field := range []string{"timestamp", "type", "data"} {
+	for _, field := range []string{"timestamp", "type"} {
 		if _, ok := fieldErrs[field]; !ok {
 			t.Errorf("field errors = %v, want one for %s", fieldErrs, field)
 		}
+	}
+	if _, ok := fieldErrs["data"]; ok {
+		t.Errorf("field errors = %v, want no data error for blank data", fieldErrs)
+	}
+
+	if err := Create(ctx, sqlDB, Values{
+		Timestamp: "2026-12-23 15:45", Type: TypeJourneyOut, Data: "",
+	}); err != nil {
+		t.Errorf("Create with blank data: %v", err)
 	}
 
 	for _, typ := range Types {

@@ -34,6 +34,11 @@ func TestScansShape(t *testing.T) {
 	if got, want := names, wantColumns[1:]; !slices.Equal(got, want) {
 		t.Errorf("fields = %v, want %v", got, want)
 	}
+	for _, f := range tbl.Fields() {
+		if f.Name == "data" && !f.Optional {
+			t.Errorf("field data Optional = false, want true")
+		}
+	}
 }
 
 func TestScansDefaultsAndOptions(t *testing.T) {
@@ -109,9 +114,16 @@ func TestScansListSearchAndCRUD(t *testing.T) {
 	if loaded["consumed"] != "1" || loaded["type"] != "vehicle" {
 		t.Errorf("Load = %v", loaded)
 	}
-	values["data"] = "VEHICLE-8"
+	values["data"] = ""
 	if err := tbl.Update(ctx, id, values); err != nil {
-		t.Fatalf("Update: %v", err)
+		t.Fatalf("Update with blank data: %v", err)
+	}
+	var updatedData string
+	if err := sqlDB.QueryRow(`SELECT data FROM scans WHERE id = ?`, id).Scan(&updatedData); err != nil {
+		t.Fatalf("read updated data: %v", err)
+	}
+	if updatedData != "" {
+		t.Errorf("updated data = %q, want blank", updatedData)
 	}
 	if err := tbl.Delete(ctx, id); err != nil {
 		t.Fatalf("Delete: %v", err)
@@ -126,10 +138,13 @@ func TestScansListSearchAndCRUD(t *testing.T) {
 	if !ok {
 		t.Fatalf("Create bad error = %v, want FieldErrors", err)
 	}
-	for _, field := range []string{"timestamp", "type", "data"} {
+	for _, field := range []string{"timestamp", "type"} {
 		if _, ok := fieldErrs[field]; !ok {
 			t.Errorf("field errors = %v, want one for %s", fieldErrs, field)
 		}
+	}
+	if _, ok := fieldErrs["data"]; ok {
+		t.Errorf("field errors = %v, want no data error for blank data", fieldErrs)
 	}
 	bad["consumed"] = "yes"
 	if err := tbl.Create(ctx, bad); err == nil || err.Error() != "Consumed must be 0 or 1." {
