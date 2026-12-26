@@ -138,14 +138,34 @@ func isIPv4(s string) bool {
 	return err == nil && addr.Is4()
 }
 
-// recordWebhookScan writes the scan, and for fx_start maintains the scanner's
-// client IP. Database errors are logged and leave the reply unchanged.
+// recordWebhookScan writes the scan, and maintains the scanners table for
+// fx_start and unknown non-fx scanners. Database errors are logged and leave
+// the reply unchanged.
 func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanData, clientIP string, kind scanKind) string {
 	ts := s.scanTimestamp(ctx)
 
 	if kind == scanKindFXStart {
 		s.recordFXStart(ctx, ts, reqIP, clientIP, scanType, scanData)
 		return clientIP
+	}
+
+	scannerExists := true
+	scannerName := ""
+	if kind == scanKindOther {
+		err := s.db.QueryRowContext(ctx,
+			`SELECT COALESCE(client_ip, '') FROM scanners WHERE scanner_ip = ?`, reqIP).Scan(&clientIP)
+		switch {
+		case err == nil:
+		case errors.Is(err, sql.ErrNoRows):
+			scannerExists = false
+			clientIP = ""
+			dnsCtx, cancel := context.WithTimeout(ctx, dnsLookupTimeout)
+			scannerName = s.reverseLookup(dnsCtx, reqIP)
+			cancel()
+		default:
+			log.Printf("scan: database error: %v", err)
+			clientIP = ""
+		}
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -155,14 +175,12 @@ func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanDat
 	}
 	defer tx.Rollback()
 
-	if kind == scanKindOther {
-		err := tx.QueryRowContext(ctx,
-			`SELECT COALESCE(client_ip, '') FROM scanners WHERE scanner_ip = ?`, reqIP).Scan(&clientIP)
-		if errors.Is(err, sql.ErrNoRows) {
-			clientIP = ""
-		} else if err != nil {
+	if kind == scanKindOther && !scannerExists {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip) VALUES (?, ?, '', NULL)`,
+			scannerName, reqIP); err != nil {
 			log.Printf("scan: database error: %v", err)
-			clientIP = ""
+			return clientIP
 		}
 	}
 
@@ -190,13 +208,13 @@ func (s *Server) recordFXStart(ctx context.Context, ts, scannerIP, clientIP, sca
 		return
 	}
 
-	scannerName, clientName := "", ""
+	dnsCtx, cancel := context.WithTimeout(ctx, dnsLookupTimeout)
+	scannerName := s.reverseLookup(dnsCtx, scannerIP)
+	clientName := ""
 	if !exists {
-		dnsCtx, cancel := context.WithTimeout(ctx, dnsLookupTimeout)
-		scannerName = s.reverseLookup(dnsCtx, scannerIP)
 		clientName = s.reverseLookup(dnsCtx, clientIP)
-		cancel()
 	}
+	cancel()
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -207,7 +225,7 @@ func (s *Server) recordFXStart(ctx context.Context, ts, scannerIP, clientIP, sca
 
 	// client_ip is unique; clear any other scanner holding this client IP.
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE scanners SET client_ip = NULL WHERE client_ip = ? AND scanner_ip <> ?`,
+		`UPDATE scanners SET client_ip = NULL, client_name = '' WHERE client_ip = ? AND scanner_ip <> ?`,
 		clientIP, scannerIP); err != nil {
 		log.Printf("scan: database error: %v", err)
 		return
@@ -215,7 +233,8 @@ func (s *Server) recordFXStart(ctx context.Context, ts, scannerIP, clientIP, sca
 
 	if exists {
 		_, err = tx.ExecContext(ctx,
-			`UPDATE scanners SET client_ip = ? WHERE scanner_ip = ?`, clientIP, scannerIP)
+			`UPDATE scanners SET scanner_name = ?, client_ip = ? WHERE scanner_ip = ?`,
+			scannerName, clientIP, scannerIP)
 	} else {
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip) VALUES (?, ?, ?, ?)`,
