@@ -209,10 +209,7 @@ func (s *Server) recordFXStart(ctx context.Context, ts, scannerIP, clientIP, sca
 
 	dnsCtx, cancel := context.WithTimeout(ctx, dnsLookupTimeout)
 	scannerName := s.reverseLookup(dnsCtx, scannerIP)
-	clientName := ""
-	if !exists {
-		clientName = s.reverseLookup(dnsCtx, clientIP)
-	}
+	clientName := s.reverseLookup(dnsCtx, clientIP)
 	cancel()
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -232,8 +229,8 @@ func (s *Server) recordFXStart(ctx context.Context, ts, scannerIP, clientIP, sca
 
 	if exists {
 		_, err = tx.ExecContext(ctx,
-			`UPDATE scanners SET scanner_name = ?, client_ip = ? WHERE scanner_ip = ?`,
-			scannerName, clientIP, scannerIP)
+			`UPDATE scanners SET scanner_name = ?, client_name = ?, client_ip = ? WHERE scanner_ip = ?`,
+			scannerName, clientName, clientIP, scannerIP)
 	} else {
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip) VALUES (?, ?, ?, ?)`,

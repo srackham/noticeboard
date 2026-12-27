@@ -315,14 +315,18 @@ func TestScanWebhookFXStartDNSFailureStoresBlankNames(t *testing.T) {
 	}
 }
 
-func TestScanWebhookFXStartUpdatesExistingScannerNameAndClientIP(t *testing.T) {
+func TestScanWebhookFXStartUpdatesExistingScannerNamesAndClientIP(t *testing.T) {
 	srv, sqlDB := newServer(t, nil)
 	h := srv.Handler()
 	srv.lookupAddr = func(ctx context.Context, ip string) ([]string, error) {
-		if ip != "192.0.2.22" {
-			t.Errorf("unexpected DNS lookup for %s", ip)
+		switch ip {
+		case "192.0.2.22":
+			return []string{"updated-scanner.lan."}, nil
+		case "198.51.100.22":
+			return []string{"updated-client.lan."}, nil
 		}
-		return []string{"updated-scanner.lan."}, nil
+		t.Errorf("unexpected DNS lookup for %s", ip)
+		return nil, errors.New("not found")
 	}
 	exec(t, sqlDB, `INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip)
 		VALUES ('Old scanner', '192.0.2.22', 'Keep client', '198.51.100.1')`)
@@ -336,7 +340,7 @@ func TestScanWebhookFXStartUpdatesExistingScannerNameAndClientIP(t *testing.T) {
 		Scan(&scannerName, &clientName, &clientIP); err != nil {
 		t.Fatalf("read scanner: %v", err)
 	}
-	if scannerName != "updated-scanner.lan" || clientName != "Keep client" || clientIP != "198.51.100.22" {
+	if scannerName != "updated-scanner.lan" || clientName != "updated-client.lan" || clientIP != "198.51.100.22" {
 		t.Errorf("scanner = %q/%q/%q", scannerName, clientName, clientIP)
 	}
 }
@@ -345,7 +349,14 @@ func TestScanWebhookFXStartClearsOtherScanner(t *testing.T) {
 	srv, sqlDB := newServer(t, nil)
 	h := srv.Handler()
 	srv.lookupAddr = func(ctx context.Context, ip string) ([]string, error) {
-		return []string{"current.lan."}, nil
+		switch ip {
+		case "192.0.2.24":
+			return []string{"current.lan."}, nil
+		case "198.51.100.23":
+			return []string{"new-client.lan."}, nil
+		}
+		t.Errorf("unexpected DNS lookup for %s", ip)
+		return nil, errors.New("not found")
 	}
 	exec(t, sqlDB, `INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip)
 		VALUES ('Other scanner', '192.0.2.23', 'Other client', '198.51.100.23')`)
@@ -376,7 +387,7 @@ func TestScanWebhookFXStartClearsOtherScanner(t *testing.T) {
 		Scan(&currentName, &currentClientName, &currentClientIP); err != nil {
 		t.Fatalf("read current scanner: %v", err)
 	}
-	if currentName != "current.lan" || currentClientName != "Current client" || currentClientIP != "198.51.100.23" {
+	if currentName != "current.lan" || currentClientName != "new-client.lan" || currentClientIP != "198.51.100.23" {
 		t.Errorf("current scanner = %q/%q/%q", currentName, currentClientName, currentClientIP)
 	}
 }
