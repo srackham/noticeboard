@@ -82,9 +82,9 @@ func TestXratesPageShowsConfiguredRows(t *testing.T) {
 		t.Error("xrates page shows the empty message with rates present")
 	}
 
-	// Rows follow the configured currency order.
+	// Rows are sorted by currency code.
 	last := -1
-	for _, code := range []string{"USD", "AUD", "CNY", "EUR", "JPY"} {
+	for _, code := range []string{"AUD", "CNY", "EUR", "JPY", "USD"} {
 		at := strings.Index(body, `data-currency="`+code+`"`)
 		if at < 0 {
 			t.Fatalf("row %s missing", code)

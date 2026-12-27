@@ -36,11 +36,11 @@ func TestDisplayPageCalculatesBothColumns(t *testing.T) {
 		t.Errorf("BaseCurrency = %q, want NZD", display.BaseCurrency)
 	}
 	want := []Row{
-		{CurrencyCode: "USD", Rate: "0.6667", Value: "1.5000"},
 		{CurrencyCode: "AUD", Rate: "0.6000", Value: "1.6667"},
 		{CurrencyCode: "CNY", Rate: "0.1333", Value: "7.5000"},
 		{CurrencyCode: "EUR", Rate: "0.3333", Value: "3.0000"},
 		{CurrencyCode: "JPY", Rate: "0.0067", Value: "150.0000"},
+		{CurrencyCode: "USD", Rate: "0.6667", Value: "1.5000"},
 	}
 	if len(display.Rows) != len(want) {
 		t.Fatalf("rows = %d, want %d", len(display.Rows), len(want))
@@ -65,8 +65,8 @@ func TestDisplayPageBaseCurrencyInList(t *testing.T) {
 		t.Fatalf("DisplayPage: %v", err)
 	}
 	want := []Row{
-		{CurrencyCode: "USD", Rate: "1.0000", Value: "1.0000"},
 		{CurrencyCode: "AUD", Rate: "0.9000", Value: "1.1111"},
+		{CurrencyCode: "USD", Rate: "1.0000", Value: "1.0000"},
 	}
 	if len(display.Rows) != len(want) {
 		t.Fatalf("rows = %+v, want %+v", display.Rows, want)
@@ -93,11 +93,11 @@ func TestDisplayPageMissingRates(t *testing.T) {
 	if len(display.Rows) != 2 {
 		t.Fatalf("rows = %d, want 2", len(display.Rows))
 	}
-	if display.Rows[0].CurrencyCode != "USD" || display.Rows[0].Rate != "0.6667" {
-		t.Errorf("USD row = %+v", display.Rows[0])
+	if display.Rows[0].CurrencyCode != "AUD" || display.Rows[0].Rate != "—" || display.Rows[0].Value != "—" {
+		t.Errorf("missing AUD row = %+v, want dashes", display.Rows[0])
 	}
-	if display.Rows[1].CurrencyCode != "AUD" || display.Rows[1].Rate != "—" || display.Rows[1].Value != "—" {
-		t.Errorf("missing AUD row = %+v, want dashes", display.Rows[1])
+	if display.Rows[1].CurrencyCode != "USD" || display.Rows[1].Rate != "0.6667" {
+		t.Errorf("USD row = %+v", display.Rows[1])
 	}
 }
 

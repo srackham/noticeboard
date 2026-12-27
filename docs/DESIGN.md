@@ -146,7 +146,7 @@ A singleton: exactly one row, enforced by `CHECK (id = 1)` and created by the in
 | `login_timeout`      | REAL    | `15`                  | 0.1–1440 (`CHECK`); minutes without user activity before a signed-in admin page signs out |
 | `local_timezone`     | TEXT    | `''`                  | IANA zone of stored date/time timestamps; blank means the server's local zone             |
 | `base_currency`      | TEXT    | `NZD`                 | ISO 4217 code the displayed amounts are calculated against                                |
-| `currency_codes`     | TEXT    | `USD,AUD,CNY,EUR,JPY` | comma-separated codes, in display order                                                   |
+| `currency_codes`     | TEXT    | `USD,AUD,CNY,EUR,JPY` | comma-separated codes; the public page lists them sorted by code                           |
 | `xrates_schedule`    | TEXT    | `01:00`               | comma-separated `HH:MM` local times; empty disables automatic updates                     |
 | `ships_schedule`     | TEXT    | `01:00`               | comma-separated `HH:MM` local times; empty disables automatic updates                     |
 | `rates_key`          | TEXT    | `''`                  | Open Exchange Rates app ID; set only by `noticeboard set rates-key`                       |
@@ -215,7 +215,7 @@ A cache of the latest Open Exchange Rates data. The updater clears the table and
 | `rate`          | REAL    | required, positive; units of `currency_code` per 1 USD                 |
 | `currency_code` | TEXT    | required, unique; three uppercase letters                              |
 
-- The public page lists the configured currencies in `settings.currency_codes` order.
+- The public page lists the configured currencies sorted by currency code.
 - Column 2 is `rate[currency] / rate[base]`; column 3 is `rate[base] / rate[currency]`.
 - A configured currency with no stored row shows `—`.
 - A failed fetch leaves the previous rows untouched. A successful fetch replaces every row.

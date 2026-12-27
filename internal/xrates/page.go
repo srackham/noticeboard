@@ -3,6 +3,7 @@ package xrates
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,12 +26,13 @@ type Display struct {
 	Rows         []Row
 }
 
-// DisplayPage builds the rates table in the configured currency order.
+// DisplayPage builds the rates table sorted by currency code.
 func DisplayPage(ctx context.Context, db *sql.DB, st settings.Settings) (Display, error) {
 	codes, err := st.CurrencyCodeList()
 	if err != nil {
 		return Display{}, err
 	}
+	slices.Sort(codes)
 	rates, err := AllRates(ctx, db)
 	if err != nil {
 		return Display{}, err
