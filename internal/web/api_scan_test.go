@@ -72,7 +72,7 @@ func TestScanWebhookRecordsOtherType(t *testing.T) {
 		Scan(&timestamp, &consumed, &scannerIP, &clientIP, &typ, &data); err != nil {
 		t.Fatalf("read scan: %v", err)
 	}
-	if want := localtime.FormatIn(fixedNow, time.Local); timestamp != want {
+	if want := localtime.FormatSecondsIn(fixedNow, time.Local); timestamp != want {
 		t.Errorf("timestamp = %q, want %q", timestamp, want)
 	}
 	if consumed != 0 || scannerIP != "192.0.2.10" || clientIP != "" || typ != "visitor" || data != "ABC-123" {

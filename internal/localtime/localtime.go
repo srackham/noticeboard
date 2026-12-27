@@ -1,6 +1,7 @@
-// Package localtime defines the date and time format stored in the database and
+// Package localtime defines the date and time formats stored in the database and
 // shown in the interface: the server's local wall time, to the minute, such as
-// "2026-01-02 15:04". No zone is stored, so a wall time that falls in a
+// "2026-01-02 15:04", and to the second for scans.timestamp, such as
+// "2026-01-02 15:04:05". No zone is stored, so a wall time that falls in a
 // daylight-saving overlap is ambiguous.
 package localtime
 
@@ -11,8 +12,12 @@ import (
 	"time"
 )
 
-// Layout is the storage and display format: yyyy-mm-dd hh:mm.
+// Layout is the storage and display format to the minute: yyyy-mm-dd hh:mm.
 const Layout = "2006-01-02 15:04"
+
+// LayoutSeconds is the storage and display format to the second:
+// yyyy-mm-dd hh:mm:ss.
+const LayoutSeconds = "2006-01-02 15:04:05"
 
 // ErrInvalid reports a typed value that is not an accepted date and time.
 var ErrInvalid = errors.New("not a date and time")
@@ -45,6 +50,16 @@ func FormatIn(t time.Time, loc *time.Location) string {
 	return t.In(loc).Format(Layout)
 }
 
+// FormatSeconds renders t as a wall time, to the second.
+func FormatSeconds(t time.Time) string {
+	return FormatSecondsIn(t, time.Local)
+}
+
+// FormatSecondsIn renders t as a wall time in loc, to the second.
+func FormatSecondsIn(t time.Time, loc *time.Location) string {
+	return t.In(loc).Format(LayoutSeconds)
+}
+
 // Parse reads a stored value as the server's local wall time. Use ParseInput
 // for values typed into a form.
 func Parse(s string) (time.Time, error) {
@@ -54,6 +69,16 @@ func Parse(s string) (time.Time, error) {
 // ParseIn reads a stored value as a wall time in loc.
 func ParseIn(s string, loc *time.Location) (time.Time, error) {
 	return time.ParseInLocation(Layout, s, loc)
+}
+
+// ParseSeconds reads a stored value with seconds as a wall time.
+func ParseSeconds(s string) (time.Time, error) {
+	return ParseSecondsIn(s, time.Local)
+}
+
+// ParseSecondsIn reads a stored value with seconds as a wall time in loc.
+func ParseSecondsIn(s string, loc *time.Location) (time.Time, error) {
+	return time.ParseInLocation(LayoutSeconds, s, loc)
 }
 
 // ParseInput parses a date and time typed into a form, using the current time
@@ -81,9 +106,23 @@ func ParseInputAt(s string, now time.Time) (time.Time, error) {
 // time is 00:00, and a time without a date is now's date. "now" is now, to the
 // minute. now supplies those defaults and the value of "now", which are in loc.
 func ParseInputIn(s string, now time.Time, loc *time.Location) (time.Time, error) {
+	return parseInput(s, now, loc, false)
+}
+
+// ParseInputSecondsIn is like ParseInputIn, but accepts an optional seconds part
+// after the minutes, as in "2026-12-09 01:05:30". A missing seconds part is 0,
+// and "now" is now to the second.
+func ParseInputSecondsIn(s string, now time.Time, loc *time.Location) (time.Time, error) {
+	return parseInput(s, now, loc, true)
+}
+
+func parseInput(s string, now time.Time, loc *time.Location, withSeconds bool) (time.Time, error) {
 	s = strings.TrimSpace(s)
 	localNow := now.In(loc)
 	if strings.EqualFold(s, "now") {
+		if withSeconds {
+			return localNow.Truncate(time.Second), nil
+		}
 		return localNow.Truncate(time.Minute), nil
 	}
 
@@ -91,7 +130,7 @@ func ParseInputIn(s string, now time.Time, loc *time.Location) (time.Time, error
 	if datePart == "" && timePart == "" {
 		return time.Time{}, ErrInvalid
 	}
-	hour, minute, err := parseClock(timePart)
+	hour, minute, second, err := parseClock(timePart, withSeconds)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -103,7 +142,7 @@ func ParseInputIn(s string, now time.Time, loc *time.Location) (time.Time, error
 		}
 	}
 
-	t := time.Date(year, month, day, hour, minute, 0, 0, loc)
+	t := time.Date(year, month, day, hour, minute, second, 0, loc)
 	if t.Year() != year || t.Month() != month || t.Day() != day {
 		return time.Time{}, ErrInvalid // the components did not name a real date
 	}
@@ -126,21 +165,28 @@ func splitInput(s string) (datePart, timePart string) {
 	return "", ""
 }
 
-// parseClock parses an hour and minute, such as "1:5" or "01:05".
-func parseClock(s string) (hour, minute int, err error) {
+// parseClock parses an hour and minute, such as "1:5" or "01:05", and
+// optionally seconds, such as "1:5:30".
+func parseClock(s string, withSeconds bool) (hour, minute, second int, err error) {
 	parts := strings.Split(s, ":")
-	if len(parts) != 2 {
-		return 0, 0, ErrInvalid
+	if len(parts) != 2 && !(withSeconds && len(parts) == 3) {
+		return 0, 0, 0, ErrInvalid
 	}
 	hour, ok := smallNumber(parts[0], 0, 23)
 	if !ok {
-		return 0, 0, ErrInvalid
+		return 0, 0, 0, ErrInvalid
 	}
 	minute, ok = smallNumber(parts[1], 0, 59)
 	if !ok {
-		return 0, 0, ErrInvalid
+		return 0, 0, 0, ErrInvalid
 	}
-	return hour, minute, nil
+	if len(parts) == 3 {
+		second, ok = smallNumber(parts[2], 0, 59)
+		if !ok {
+			return 0, 0, 0, ErrInvalid
+		}
+	}
+	return hour, minute, second, nil
 }
 
 // parseDate parses the date part in either of the accepted orders.

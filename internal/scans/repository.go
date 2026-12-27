@@ -97,10 +97,10 @@ func validateValues(v Values, loc *time.Location) (Values, FieldErrors) {
 	v.Timestamp = strings.TrimSpace(v.Timestamp)
 	if v.Timestamp == "" {
 		errs["timestamp"] = "Timestamp is required."
-	} else if t, err := localtime.ParseInputIn(v.Timestamp, time.Now(), loc); err != nil {
-		errs["timestamp"] = "Timestamp must be a date and time, such as 2026-12-09 01:05, 09/12/2026 01:05, or now."
+	} else if t, err := localtime.ParseInputSecondsIn(v.Timestamp, time.Now(), loc); err != nil {
+		errs["timestamp"] = "Timestamp must be a date and time, such as 2026-12-09 01:05:30, 09/12/2026 01:05, or now."
 	} else {
-		v.Timestamp = localtime.FormatIn(t, loc)
+		v.Timestamp = localtime.FormatSecondsIn(t, loc)
 	}
 
 	v.ScannerIP = strings.TrimSpace(v.ScannerIP)

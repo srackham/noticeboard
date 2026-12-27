@@ -23,7 +23,7 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	ctx := t.Context()
 
 	in := Values{
-		Timestamp: "2026-12-23 15:45",
+		Timestamp: "2026-12-23 15:45:30",
 		Consumed:  false,
 		ScannerIP: "192.0.2.5",
 		ClientIP:  "192.0.2.10",

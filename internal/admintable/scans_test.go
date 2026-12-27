@@ -50,7 +50,7 @@ func TestScansDefaultsAndOptions(t *testing.T) {
 	if values["consumed"] != "0" {
 		t.Errorf("default consumed = %q, want 0", values["consumed"])
 	}
-	if _, err := localtime.Parse(values["timestamp"]); err != nil {
+	if _, err := localtime.ParseSeconds(values["timestamp"]); err != nil {
 		t.Errorf("default timestamp = %q, want a local time: %v", values["timestamp"], err)
 	}
 

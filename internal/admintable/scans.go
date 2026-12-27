@@ -64,7 +64,7 @@ func (t *Scans) Defaults(ctx context.Context) (Values, error) {
 		return nil, err
 	}
 	return Values{
-		"timestamp": localtime.FormatIn(time.Now(), loc),
+		"timestamp": localtime.FormatSecondsIn(time.Now(), loc),
 		"consumed":  "0",
 	}, nil
 }

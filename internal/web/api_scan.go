@@ -276,14 +276,14 @@ func (s *Server) scanTimestamp(ctx context.Context) string {
 	st, err := settings.Get(ctx, s.db)
 	if err != nil {
 		log.Printf("scan: database error: %v", err)
-		return localtime.Format(s.now())
+		return localtime.FormatSeconds(s.now())
 	}
 	loc, err := st.Location()
 	if err != nil {
 		log.Printf("scan: time zone error: %v", err)
-		return localtime.Format(s.now())
+		return localtime.FormatSeconds(s.now())
 	}
-	return localtime.FormatIn(s.now(), loc)
+	return localtime.FormatSecondsIn(s.now(), loc)
 }
 
 // localIP returns the host part of the local address of the connection the

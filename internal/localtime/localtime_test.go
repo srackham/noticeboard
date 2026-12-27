@@ -60,6 +60,51 @@ func TestParseInputAtRejects(t *testing.T) {
 	}
 }
 
+func TestParseInputSecondsIn(t *testing.T) {
+	now := time.Date(2026, time.December, 9, 15, 42, 17, 0, time.Local)
+	at := func(year int, month time.Month, day, hour, minute, second int) time.Time {
+		return time.Date(year, month, day, hour, minute, second, 0, time.Local)
+	}
+
+	tests := []struct {
+		name string
+		in   string
+		want time.Time
+	}{
+		{name: "with seconds", in: "2026-12-09 01:05:30", want: at(2026, 12, 9, 1, 5, 30)},
+		{name: "without seconds", in: "2026-12-09 01:05", want: at(2026, 12, 9, 1, 5, 0)},
+		{name: "time only with seconds", in: "1:5:9", want: at(2026, 12, 9, 1, 5, 9)},
+		{name: "now keeps seconds", in: "now", want: now},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseInputSecondsIn(tt.in, now, time.Local)
+			if err != nil {
+				t.Fatalf("ParseInputSecondsIn(%q): %v", tt.in, err)
+			}
+			if !got.Equal(tt.want) {
+				t.Errorf("ParseInputSecondsIn(%q) = %v, want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+	for _, in := range []string{"2026-12-09 1:2:60", "2026-12-09 1:2:3:4"} {
+		if got, err := ParseInputSecondsIn(in, now, time.Local); err == nil {
+			t.Errorf("ParseInputSecondsIn(%q) = %v, want an error", in, got)
+		}
+	}
+}
+
+func TestFormatSeconds(t *testing.T) {
+	tm := time.Date(2026, time.December, 9, 1, 5, 30, 0, time.UTC)
+	if got, want := FormatSecondsIn(tm, time.UTC), "2026-12-09 01:05:30"; got != want {
+		t.Errorf("FormatSecondsIn = %q, want %q", got, want)
+	}
+	got, err := ParseSecondsIn("2026-12-09 01:05:30", time.UTC)
+	if err != nil || !got.Equal(tm) {
+		t.Errorf("ParseSecondsIn = %v, %v; want %v", got, err, tm)
+	}
+}
+
 func TestLocation(t *testing.T) {
 	loc, err := Location("")
 	if err != nil || loc != time.Local {
