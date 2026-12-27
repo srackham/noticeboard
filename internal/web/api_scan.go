@@ -113,14 +113,14 @@ func (s *Server) processScan(ctx context.Context, code, reqIP string) scanRespon
 		scanData = data
 	}
 
-	clientIP = s.recordWebhookScan(ctx, reqIP, scanType, scanData, clientIP, kind)
+	s.recordWebhookScan(ctx, reqIP, scanType, scanData, clientIP, kind)
 
 	switch kind {
 	case scanKindInvalid:
 		// Response and scan log are set above.
 	case scanKindFXStart, scanKindOther:
 		log.Printf("scan: %s", code)
-		resp.Code = "CLIENT_IP: " + clientIP
+		resp.Code = "SCANNED"
 	}
 	return resp
 }

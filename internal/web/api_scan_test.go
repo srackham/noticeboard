@@ -62,8 +62,8 @@ func TestScanWebhookRecordsOtherType(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want application/json", got)
 	}
-	if resp.Code != "CLIENT_IP: " || resp.CodeValue != "visitor:ABC-123" {
-		t.Errorf("response = %+v, want CLIENT_IP: and visitor:ABC-123", resp)
+	if resp.Code != "SCANNED" || resp.CodeValue != "visitor:ABC-123" {
+		t.Errorf("response = %+v, want SCANNED and visitor:ABC-123", resp)
 	}
 
 	var timestamp, scannerIP, clientIP, typ, data string
@@ -198,7 +198,7 @@ func TestScanWebhookOtherTypeUsesScannerClientIP(t *testing.T) {
 		VALUES ('Front', '192.0.2.13', 'Desk', '198.51.100.13')`)
 
 	_, resp := postScan(t, h, "192.0.2.13", `{"code":"  user:42:Stuart Rackham  "}`)
-	if resp.Code != "CLIENT_IP: 198.51.100.13" || resp.CodeValue != "user:42:Stuart Rackham" {
+	if resp.Code != "SCANNED" || resp.CodeValue != "user:42:Stuart Rackham" {
 		t.Errorf("response = %+v", resp)
 	}
 	var typ, data, clientIP string
@@ -221,7 +221,7 @@ func TestScanWebhookBlankDataJourneyOut(t *testing.T) {
 	}
 
 	_, resp := postScan(t, h, "192.0.2.14", `{"code":"journey_out"}`)
-	if resp.Code != "CLIENT_IP: " || resp.CodeValue != "journey_out" {
+	if resp.Code != "SCANNED" || resp.CodeValue != "journey_out" {
 		t.Errorf("response = %+v", resp)
 	}
 	var typ, data, clientIP string
@@ -266,7 +266,7 @@ func TestScanWebhookFXStartInsertsScannerWithDNS(t *testing.T) {
 	}
 
 	_, resp := postScan(t, h, "192.0.2.20", `{"code":"fx_start:198.51.100.20"}`)
-	if resp.Code != "CLIENT_IP: 198.51.100.20" || resp.CodeValue != "fx_start:198.51.100.20" {
+	if resp.Code != "SCANNED" || resp.CodeValue != "fx_start:198.51.100.20" {
 		t.Errorf("response = %+v", resp)
 	}
 	if !looked["192.0.2.20"] || !looked["198.51.100.20"] {
@@ -302,7 +302,7 @@ func TestScanWebhookFXStartDNSFailureStoresBlankNames(t *testing.T) {
 	}
 
 	_, resp := postScan(t, h, "192.0.2.21", `{"code":"fx_start:198.51.100.21"}`)
-	if resp.Code != "CLIENT_IP: 198.51.100.21" {
+	if resp.Code != "SCANNED" {
 		t.Errorf("response = %+v", resp)
 	}
 	var scannerName, clientName, clientIP string
@@ -332,7 +332,7 @@ func TestScanWebhookFXStartUpdatesExistingScannerNamesAndClientIP(t *testing.T) 
 		VALUES ('Old scanner', '192.0.2.22', 'Keep client', '198.51.100.1')`)
 
 	_, resp := postScan(t, h, "192.0.2.22", `{"code":"fx_start:198.51.100.22"}`)
-	if resp.Code != "CLIENT_IP: 198.51.100.22" {
+	if resp.Code != "SCANNED" {
 		t.Errorf("response = %+v", resp)
 	}
 	var scannerName, clientName, clientIP string
@@ -364,7 +364,7 @@ func TestScanWebhookFXStartClearsOtherScanner(t *testing.T) {
 		VALUES ('Current scanner', '192.0.2.24', 'Current client', '198.51.100.24')`)
 
 	_, resp := postScan(t, h, "192.0.2.24", `{"code":"fx_start:198.51.100.23"}`)
-	if resp.Code != "CLIENT_IP: 198.51.100.23" {
+	if resp.Code != "SCANNED" {
 		t.Errorf("response = %+v", resp)
 	}
 	var otherScannerName, otherClientName string
@@ -399,7 +399,7 @@ func TestScanWebhookDatabaseErrorOnlyLogs(t *testing.T) {
 	exec(t, sqlDB, `DROP TABLE scans`)
 
 	_, resp := postScan(t, h, "192.0.2.25", `{"code":"visitor:DB-FAIL"}`)
-	if resp.Code != "CLIENT_IP: " || resp.CodeValue != "visitor:DB-FAIL" {
+	if resp.Code != "SCANNED" || resp.CodeValue != "visitor:DB-FAIL" {
 		t.Errorf("response = %+v, want normal reply despite database error", resp)
 	}
 	if !strings.Contains(console.String(), "scan: database error:") {
