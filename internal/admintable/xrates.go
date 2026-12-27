@@ -43,6 +43,11 @@ func (t *Xrates) Fields() []Field {
 	}
 }
 
+// DefaultOrder returns the grid's default ordering.
+func (t *Xrates) DefaultOrder() Order {
+	return Order{Column: "currency_code"}
+}
+
 // Defaults returns a new record's values.
 func (t *Xrates) Defaults(ctx context.Context) (Values, error) {
 	loc, err := storedZone(ctx, t.db)

@@ -53,6 +53,11 @@ func (t *Ships) Fields() []Field {
 	}
 }
 
+// DefaultOrder returns the grid's default ordering.
+func (t *Ships) DefaultOrder() Order {
+	return Order{Column: "arrives_at"}
+}
+
 // Defaults returns a new record's values.
 func (t *Ships) Defaults(ctx context.Context) (Values, error) {
 	loc, err := storedZone(ctx, t.db)

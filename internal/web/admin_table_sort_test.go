@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -42,6 +43,44 @@ func TestTableSortHeadings(t *testing.T) {
 	searched := tableBody(t, h, c, clocksPath+"?q=Asia&sort=label&dir=desc")
 	if want := `href="` + clocksPath + `?q=Asia&amp;sort=timezone"`; !strings.Contains(searched, want) {
 		t.Errorf("searched grid missing %q:\n%s", want, searched)
+	}
+}
+
+// TestTableDefaultSortIndicators checks that opening a table page marks its
+// default sort column with the sort indicator.
+func TestTableDefaultSortIndicators(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+
+	exec(t, sqlDB, `INSERT INTO xrates (updated_at, rate, currency_code) VALUES ('2026-12-23 15:45', 1, 'USD')`)
+	exec(t, sqlDB, `INSERT INTO ships (updated_at, ship_name) VALUES ('2026-12-23 15:45', 'SHIP')`)
+	exec(t, sqlDB, `INSERT INTO scans (timestamp, consumed, scanner_ip, client_ip, type, data) VALUES ('2026-12-23 15:45:00', 0, '192.0.2.5', '192.0.2.10', 'visitor', 'QR')`)
+	exec(t, sqlDB, `INSERT INTO scanners (scanner_ip, client_ip) VALUES ('192.0.2.5', '192.0.2.10')`)
+
+	for _, tc := range []struct {
+		path   string
+		column string
+		aria   string
+		arrow  string
+	}{
+		{clocksPath, "sort", "ascending", "▼"},
+		{xratesPath, "currency_code", "ascending", "▼"},
+		{shipsPath, "arrives_at", "ascending", "▼"},
+		{scansPath, "timestamp", "descending", "▲"},
+		{scannersPath, "id", "ascending", "▼"},
+		{hintsPath, "id", "ascending", "▼"},
+	} {
+		body := tableBody(t, h, c, tc.path)
+		pat := regexp.MustCompile(`<th aria-sort="` + tc.aria + `"><a[^>]*>` +
+			regexp.QuoteMeta(tc.column) + ` <span class="sort-arrow" aria-hidden="true">` +
+			regexp.QuoteMeta(tc.arrow) + `</span></a></th>`)
+		if !pat.MatchString(body) {
+			t.Errorf("%s missing default sort indicator for %s", tc.path, tc.column)
+		}
+		if n := strings.Count(body, `class="sort-arrow"`); n != 1 {
+			t.Errorf("%s sort-arrow count = %d, want 1", tc.path, n)
+		}
 	}
 }
 

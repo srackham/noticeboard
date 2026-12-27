@@ -28,6 +28,9 @@ type Table interface {
 	// Defaults returns the form values for a new record, such as the next sort
 	// value. It may return nil for an empty form.
 	Defaults(ctx context.Context) (Values, error)
+	// DefaultOrder is the grid ordering used when no sort query value is
+	// given.
+	DefaultOrder() Order
 	// List returns one page of rows in the given order. A non-empty search
 	// keeps only the records whose values contain it, in any of the table's
 	// columns.

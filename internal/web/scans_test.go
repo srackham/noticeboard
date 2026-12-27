@@ -22,7 +22,7 @@ func TestScansTablePageAndSidebar(t *testing.T) {
 	for _, want := range []string{
 		`data-testid="menu-ships-table"`,
 		`data-testid="menu-scans-table" aria-current="page"`,
-		">timestamp</a>",
+		">timestamp <span",
 		">consumed</a>",
 		">scanner_ip</a>",
 		">client_ip</a>",

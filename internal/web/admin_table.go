@@ -247,21 +247,25 @@ func tableAction(slug string, q tableQuery) string {
 
 // sortURL is the URL that orders the grid by column, toggling the direction
 // when the grid is already ordered by that column. The page returns to 1.
-func sortURL(slug, column string, q tableQuery) string {
+func sortURL(slug, column string, q tableQuery, order admintable.Order) string {
 	v := q.stateValues()
 	v.Del("sort")
 	v.Del("dir")
 	v.Set("sort", column)
-	if q.Order.Column == column && !q.Order.Desc {
+	if order.Column == column && !order.Desc {
 		v.Set("dir", "desc")
 	}
 	return "/tables/" + slug + "?" + v.Encode()
 }
 
-// newTableView builds the grid data from a page of records, the grid state and
-// the table's columns, whose headings sort the grid.
-func newTableView(slug string, p admintable.Page, q tableQuery, columns []string) tableView {
+// newTableView builds the grid data from a page of records, the grid state, the
+// table's columns whose headings sort the grid, and the table's default order.
+func newTableView(slug string, p admintable.Page, q tableQuery, columns []string, defaultOrder admintable.Order) tableView {
 	q = q.withPage(p.Number)
+	order := q.Order
+	if order.Column == "" {
+		order = defaultOrder
+	}
 	view := tableView{
 		Slug:     slug,
 		Search:   q.Search,
@@ -281,11 +285,11 @@ func newTableView(slug string, p admintable.Page, q tableQuery, columns []string
 	}
 	view.Headers = append(view.Headers, tableHeader{Label: "Actions"})
 	for _, column := range columns {
-		header := tableHeader{Label: column, URL: sortURL(slug, column, q)}
-		if q.Order.Column == column {
+		header := tableHeader{Label: column, URL: sortURL(slug, column, q, order)}
+		if order.Column == column {
 			header.AriaSort = "ascending"
 			header.Indicator = "▼"
-			if q.Order.Desc {
+			if order.Desc {
 				header.AriaSort = "descending"
 				header.Indicator = "▲"
 			}
@@ -310,7 +314,7 @@ func (s *Server) loadGrid(r *http.Request, t admintable.Table, q tableQuery) (ta
 	if err != nil {
 		return tableView{}, err
 	}
-	return newTableView(t.Slug(), p, q, t.Columns()), nil
+	return newTableView(t.Slug(), p, q, t.Columns(), t.DefaultOrder()), nil
 }
 
 // loadLiveGrid lists one page and adds the polling attributes. It also returns

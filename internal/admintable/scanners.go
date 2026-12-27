@@ -57,6 +57,11 @@ func (t *Scanners) Fields() []Field {
 	}
 }
 
+// DefaultOrder returns the grid's default ordering.
+func (t *Scanners) DefaultOrder() Order {
+	return Order{Column: "id"}
+}
+
 // Defaults returns a new record's values.
 func (t *Scanners) Defaults(ctx context.Context) (Values, error) {
 	return Values{}, nil

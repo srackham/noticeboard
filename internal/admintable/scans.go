@@ -57,6 +57,11 @@ func (t *Scans) Fields() []Field {
 	}
 }
 
+// DefaultOrder returns the grid's default ordering.
+func (t *Scans) DefaultOrder() Order {
+	return Order{Column: "timestamp", Desc: true}
+}
+
 // Defaults returns a new record's values.
 func (t *Scans) Defaults(ctx context.Context) (Values, error) {
 	loc, err := storedZone(ctx, t.db)

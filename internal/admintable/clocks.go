@@ -52,6 +52,11 @@ func (t *Clocks) Fields() []Field {
 	}
 }
 
+// DefaultOrder returns the grid's default ordering.
+func (t *Clocks) DefaultOrder() Order {
+	return Order{Column: "sort"}
+}
+
 // Defaults returns a new record's values: enabled, and sorted after the last
 // clock.
 func (t *Clocks) Defaults(ctx context.Context) (Values, error) {

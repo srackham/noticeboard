@@ -61,7 +61,7 @@ func TestTablePageShowsRawColumns(t *testing.T) {
 		`>label</a>`,
 		`>timezone</a>`,
 		`>enabled</a>`,
-		`>sort</a>`,
+		`>sort <span class="sort-arrow" aria-hidden="true">▼</span></a>`,
 		"<th>Actions</th>",
 		"Showing 1–9 of 9 records.",
 		"Page 1 of 1",
@@ -677,6 +677,9 @@ func (n *notebookTable) Columns() []string {
 func (n *notebookTable) Fields() []admintable.Field {
 	return []admintable.Field{{Name: "text", Label: "Text", MaxLength: 50}}
 }
+func (n *notebookTable) DefaultOrder() admintable.Order {
+	return admintable.Order{Column: "id"}
+}
 func (n *notebookTable) Defaults(ctx context.Context) (admintable.Values, error) {
 	return admintable.Values{"text": "note"}, nil
 }
@@ -722,7 +725,7 @@ func TestTableLayerIsGeneric(t *testing.T) {
 		t.Errorf("generic page title missing:\n%s", full)
 	}
 	body := tableBody(t, h, c, "/tables/notebook")
-	for _, want := range []string{"first", ">id</a>", ">text</a>", "Showing 1–1 of 1 records."} {
+	for _, want := range []string{"first", ">id <span", ">text</a>", "Showing 1–1 of 1 records."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("generic grid missing %q:\n%s", want, body)
 		}

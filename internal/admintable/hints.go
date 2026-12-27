@@ -41,6 +41,11 @@ func (t *Hints) Fields() []Field {
 	}
 }
 
+// DefaultOrder returns the grid's default ordering.
+func (t *Hints) DefaultOrder() Order {
+	return Order{Column: "id"}
+}
+
 // Defaults returns a new record's values.
 func (t *Hints) Defaults(ctx context.Context) (Values, error) {
 	return Values{}, nil
