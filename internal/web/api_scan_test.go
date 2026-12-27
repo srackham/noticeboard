@@ -87,8 +87,8 @@ func TestScanWebhookRecordsOtherType(t *testing.T) {
 		Scan(&scannerName, &gotScannerIP, &clientName, &gotClientIP); err != nil {
 		t.Fatalf("read inserted scanner: %v", err)
 	}
-	if scannerName != "scanner.lan" || gotScannerIP != "192.0.2.10" || clientName != "" || gotClientIP.Valid {
-		t.Errorf("scanner = %q/%q/%q/%v, want scanner.lan/192.0.2.10/blank/NULL", scannerName, gotScannerIP, clientName, gotClientIP)
+	if scannerName != "scanner" || gotScannerIP != "192.0.2.10" || clientName != "" || gotClientIP.Valid {
+		t.Errorf("scanner = %q/%q/%q/%v, want scanner/192.0.2.10/blank/NULL", scannerName, gotScannerIP, clientName, gotClientIP)
 	}
 
 	logged := console.String()
@@ -281,7 +281,7 @@ func TestScanWebhookFXStartInsertsScannerWithDNS(t *testing.T) {
 		Scan(&scannerName, &clientName, &clientIP); err != nil {
 		t.Fatalf("read scanner: %v", err)
 	}
-	if scannerName != "scanner.lan" || clientName != "client.lan" || clientIP != "198.51.100.20" {
+	if scannerName != "scanner" || clientName != "client" || clientIP != "198.51.100.20" {
 		t.Errorf("scanner = %q/%q/%q", scannerName, clientName, clientIP)
 	}
 	var typ, data, scanClientIP string
@@ -340,7 +340,7 @@ func TestScanWebhookFXStartUpdatesExistingScannerNamesAndClientIP(t *testing.T) 
 		Scan(&scannerName, &clientName, &clientIP); err != nil {
 		t.Fatalf("read scanner: %v", err)
 	}
-	if scannerName != "updated-scanner.lan" || clientName != "updated-client.lan" || clientIP != "198.51.100.22" {
+	if scannerName != "updated-scanner" || clientName != "updated-client" || clientIP != "198.51.100.22" {
 		t.Errorf("scanner = %q/%q/%q", scannerName, clientName, clientIP)
 	}
 }
@@ -387,7 +387,7 @@ func TestScanWebhookFXStartClearsOtherScanner(t *testing.T) {
 		Scan(&currentName, &currentClientName, &currentClientIP); err != nil {
 		t.Fatalf("read current scanner: %v", err)
 	}
-	if currentName != "current.lan" || currentClientName != "new-client.lan" || currentClientIP != "198.51.100.23" {
+	if currentName != "current" || currentClientName != "new-client" || currentClientIP != "198.51.100.23" {
 		t.Errorf("current scanner = %q/%q/%q", currentName, currentClientName, currentClientIP)
 	}
 }

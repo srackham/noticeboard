@@ -269,7 +269,8 @@ func (s *Server) reverseLookup(ctx context.Context, ip string) string {
 	if err != nil || len(names) == 0 {
 		return ""
 	}
-	return strings.TrimSuffix(strings.TrimSpace(names[0]), ".")
+	host, _, _ := strings.Cut(strings.TrimSpace(names[0]), ".")
+	return host
 }
 
 func (s *Server) scanTimestamp(ctx context.Context) string {
