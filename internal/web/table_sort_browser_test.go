@@ -26,7 +26,7 @@ func TestTableSortInBrowser(t *testing.T) {
 		t.Fatalf("sort headings did not load: %v", err)
 	}
 
-	firstLabel := `document.querySelector('[data-testid="table-row"] td:nth-child(2)').textContent`
+	firstLabel := `document.querySelector('[data-testid="table-row"] td:nth-child(3)').textContent`
 	if _, err := chromedp.Run(ctx, chromedp.Click(labelHeading)); err != nil {
 		t.Fatalf("click the label heading: %v", err)
 	}

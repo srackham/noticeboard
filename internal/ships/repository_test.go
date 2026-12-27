@@ -100,6 +100,41 @@ func TestReplaceAndListPage(t *testing.T) {
 	}
 }
 
+func TestListPageDefaultOrderByArrivesAt(t *testing.T) {
+	sqlDB := newTestDB(t)
+	ctx := t.Context()
+
+	for _, tc := range []struct {
+		name    string
+		arrives string
+	}{
+		{"MIDDLE", localStamp("2026-10-07T00:55:00Z")},
+		{"LATER", localStamp("2026-10-10T00:55:00Z")},
+		{"EARLIER", localStamp("2026-10-02T00:55:00Z")},
+	} {
+		v := sampleValues()
+		v.ShipName = tc.name
+		v.ArrivesAt = tc.arrives
+		if err := Create(ctx, sqlDB, v); err != nil {
+			t.Fatalf("Create %s: %v", tc.name, err)
+		}
+	}
+
+	page, err := ListPage(ctx, sqlDB, 1, 10, "", "", false)
+	if err != nil {
+		t.Fatalf("ListPage: %v", err)
+	}
+	if len(page.Ships) != 3 {
+		t.Fatalf("ships = %d, want 3", len(page.Ships))
+	}
+	want := []string{"EARLIER", "MIDDLE", "LATER"}
+	for i, name := range want {
+		if page.Ships[i].ShipName != name {
+			t.Errorf("ship %d = %q, want %q", i, page.Ships[i].ShipName, name)
+		}
+	}
+}
+
 func TestReplaceKeepsPreviousRowsOnFailure(t *testing.T) {
 	sqlDB := newTestDB(t)
 	ctx := t.Context()

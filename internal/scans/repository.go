@@ -132,6 +132,10 @@ func validateValues(v Values, loc *time.Location) (Values, FieldErrors) {
 // ListPage returns one page of scans. A non-empty search keeps only the rows
 // with a value containing it, in any column. The count and the rows are read in
 // one transaction, so they agree.
+//
+// order is one of the table's column names, or "" for the default order
+// (timestamp descending). desc reverses it. A name that is not a column is
+// ignored.
 func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order string, desc bool) (Page, error) {
 	where, args := searchFilter(search)
 
@@ -174,7 +178,8 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order str
 }
 
 // orderClause returns the ORDER BY clause for a column, or the default order
-// when the column is not one of the table's.
+// when the column is not one of the table's. The ID breaks ties, so a column
+// with repeated values still pages deterministically.
 func orderClause(column string, desc bool) string {
 	direction := ""
 	if desc {
@@ -184,7 +189,7 @@ func orderClause(column string, desc bool) string {
 	case "id", "timestamp", "consumed", "scanner_ip", "client_ip", "type", "data":
 		return " ORDER BY " + column + direction + ", id"
 	}
-	return " ORDER BY id"
+	return " ORDER BY timestamp DESC, id"
 }
 
 // columns are the table's columns, in schema order.

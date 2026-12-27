@@ -76,6 +76,12 @@ func TestTablePageShowsRawColumns(t *testing.T) {
 	if n := strings.Count(body, `data-testid="table-row"`); n != 9 {
 		t.Errorf("rows = %d, want 9", n)
 	}
+	// Actions is the leading column.
+	actionsAt := strings.Index(body, "<th>Actions</th>")
+	idAt := strings.Index(body, `>id</a>`)
+	if actionsAt < 0 || idAt < 0 || actionsAt > idAt {
+		t.Errorf("Actions header should come before the data columns")
+	}
 	// The seed's first row is shown with its raw values.
 	row := `<td>1</td><td>UTC</td><td>UTC</td><td>1</td><td>10</td>`
 	if !strings.Contains(body, row) {

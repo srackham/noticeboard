@@ -68,6 +68,41 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	}
 }
 
+func TestListPageDefaultOrderByTimestampDescending(t *testing.T) {
+	sqlDB := newTestDB(t)
+	ctx := t.Context()
+
+	for _, tc := range []struct {
+		timestamp string
+		data      string
+	}{
+		{"2026-12-23 15:45:10", "A"},
+		{"2026-12-23 15:45:30", "B"},
+		{"2026-12-23 15:45:20", "C"},
+		{"2026-12-23 15:45:30", "D"},
+	} {
+		if err := Create(ctx, sqlDB, Values{
+			Timestamp: tc.timestamp, Type: TypeVisitor, Data: tc.data,
+		}); err != nil {
+			t.Fatalf("Create %s: %v", tc.data, err)
+		}
+	}
+
+	page, err := ListPage(ctx, sqlDB, 1, 10, "", "", false)
+	if err != nil {
+		t.Fatalf("ListPage: %v", err)
+	}
+	if len(page.Scans) != 4 {
+		t.Fatalf("scans = %d, want 4", len(page.Scans))
+	}
+	want := []string{"B", "D", "C", "A"}
+	for i, data := range want {
+		if page.Scans[i].Data != data {
+			t.Errorf("scan %d = %q, want %q", i, page.Scans[i].Data, data)
+		}
+	}
+}
+
 func TestValidationAndSearch(t *testing.T) {
 	sqlDB := newTestDB(t)
 	ctx := t.Context()

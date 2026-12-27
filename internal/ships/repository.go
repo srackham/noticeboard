@@ -131,8 +131,9 @@ func validateValues(v Values, loc *time.Location) (Values, FieldErrors) {
 // with a value containing it, in any column. The count and the rows are read in
 // one transaction, so they agree.
 //
-// order is one of the table's column names, or "" for feed order (id
-// ascending). desc reverses it. A name that is not a column is ignored.
+// order is one of the table's column names, or "" for the default order
+// (arrives_at ascending). desc reverses it. A name that is not a column is
+// ignored.
 func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order string, desc bool) (Page, error) {
 	where, args := searchFilter(search)
 
@@ -174,9 +175,9 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order str
 	return Page{Ships: ships, Number: number, Pages: pages, Total: total, Offset: offset}, nil
 }
 
-// orderClause returns the ORDER BY clause for a column, or feed order when the
-// column is not one of the table's. The ID breaks ties, so a column with
-// repeated values still pages deterministically.
+// orderClause returns the ORDER BY clause for a column, or the default order
+// when the column is not one of the table's. The ID breaks ties, so a column
+// with repeated values still pages deterministically.
 func orderClause(column string, desc bool) string {
 	direction := ""
 	if desc {
@@ -187,7 +188,7 @@ func orderClause(column string, desc bool) string {
 		"berth", "agent", "cargo", "last_port", "next_port":
 		return " ORDER BY " + column + direction + ", id"
 	}
-	return " ORDER BY id"
+	return " ORDER BY arrives_at, id"
 }
 
 // columns are the table's columns, in schema order.

@@ -279,6 +279,7 @@ func newTableView(slug string, p admintable.Page, q tableQuery, columns []string
 		ExportCSVURL:  tableExportURL(slug, "csv", q),
 		ExportJSONURL: tableExportURL(slug, "json", q),
 	}
+	view.Headers = append(view.Headers, tableHeader{Label: "Actions"})
 	for _, column := range columns {
 		header := tableHeader{Label: column, URL: sortURL(slug, column, q)}
 		if q.Order.Column == column {
@@ -291,7 +292,6 @@ func newTableView(slug string, p admintable.Page, q tableQuery, columns []string
 		}
 		view.Headers = append(view.Headers, header)
 	}
-	view.Headers = append(view.Headers, tableHeader{Label: "Actions"})
 	for i, row := range p.Rows {
 		view.Rows[i] = tableRow{
 			ID:        row.ID,

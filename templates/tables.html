@@ -80,11 +80,11 @@
   <tbody>
     {{- range .Rows}}
     <tr data-testid="table-row" data-record-id="{{.ID}}">
-      {{- range .Cells}}<td>{{.}}</td>{{end}}
       <td class="actions">
         <button type="button" hx-get="{{.EditURL}}" hx-target="#table-form" hx-swap="innerHTML">Edit</button>
         <button type="button" hx-delete="{{.DeleteURL}}" hx-confirm="{{.Confirm}}" hx-swap="none">Delete</button>
       </td>
+      {{- range .Cells}}<td>{{.}}</td>{{end}}
     </tr>
     {{- end}}
   </tbody>
