@@ -78,7 +78,6 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	if respIP == "" {
 		respIP = "unknown"
 	}
-	log.Printf("%s scan webhook headers: %v", reqIP, r.Header)
 	log.Printf("%s scan webhook request: %s", reqIP, body)
 	log.Printf("%s scan webhook response: %s", respIP, out)
 }

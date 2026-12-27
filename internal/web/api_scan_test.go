@@ -92,10 +92,6 @@ func TestScanWebhookRecordsOtherType(t *testing.T) {
 	}
 
 	logged := console.String()
-	if !strings.Contains(logged, "192.0.2.10 scan webhook headers: ") ||
-		!strings.Contains(logged, "Content-Type:[application/json]") {
-		t.Errorf("console missing request headers with the request IP: %q", logged)
-	}
 	if !strings.Contains(logged, "192.0.2.10 scan webhook request: "+body) {
 		t.Errorf("console missing request with the request IP: %q", logged)
 	}
