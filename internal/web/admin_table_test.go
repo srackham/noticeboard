@@ -219,11 +219,12 @@ func TestTableRecordPageDetails(t *testing.T) {
 	newBody := tableFullPage(t, h, c, clocksPath+"/new?page=2&q=Asia&sort=label")
 	for _, want := range []string{
 		`<title>New clocks record · Noticeboard</title>`,
-		`<h1>clocks</h1>`,
+		`<h1>New clocks record</h1>`,
 		`id="field-id" type="text" value="" placeholder="Assigned on save" readonly>`,
 		`<p class="hint">Assigned when the record is saved</p>`,
 		`hx-post="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label"`,
-		`<a class="button" href="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label">Close</a>`,
+		`<button type="submit">Save</button>`,
+		`<a class="button" href="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label">Cancel</a>`,
 	} {
 		if !strings.Contains(newBody, want) {
 			t.Errorf("new record page missing %q:\n%s", want, newBody)
@@ -242,10 +243,11 @@ func TestTableRecordPageDetails(t *testing.T) {
 	recordBody := tableFullPage(t, h, c, clocksPath+"/"+id+"?page=2&q=Asia&sort=label")
 	for _, want := range []string{
 		`<title>clocks record ` + id + ` · Noticeboard</title>`,
-		`<h1>clocks</h1>`,
+		`<h1>clocks record ` + id + `</h1>`,
 		`id="field-id" type="text" value="` + id + `" readonly>`,
 		`<p class="hint">Unique record identifier</p>`,
 		`hx-post="` + clocksPath + `/` + id + `?page=2&amp;q=Asia&amp;sort=label"`,
+		`<button type="submit">Save</button>`,
 		`<a class="button" href="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label">Close</a>`,
 	} {
 		if !strings.Contains(recordBody, want) {

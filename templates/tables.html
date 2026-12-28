@@ -55,7 +55,7 @@
   {{template "admin-sidebar" .Sidebar}}
   <main class="admin-main full">
     <header class="admin-bar">
-      <h1>{{.Slug}}</h1>
+      <h1>{{.Title}}</h1>
       {{template "admin-sidebar-toggle"}}
     </header>
 
@@ -159,7 +159,7 @@
   {{- end}}
   <div class="form-actions">
     <button type="submit">Save</button>
-    <a class="button" href="{{.CloseURL}}">Close</a>
+    <a class="button" href="{{.CloseURL}}">{{if .RecordID}}Close{{else}}Cancel{{end}}</a>
   </div>
 </form>
 {{end}}

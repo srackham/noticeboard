@@ -436,6 +436,7 @@ button:disabled {
 .zone-form input[readonly] {
   color: #444;
   background: #f4f4f4;
+  border: 1px solid #ccc;
 }
 
 .zone-form .hint {
