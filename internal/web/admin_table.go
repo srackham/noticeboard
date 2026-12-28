@@ -78,14 +78,12 @@ type tableRow struct {
 
 // tableFormView is the data for the record form.
 type tableFormView struct {
-	Slug                string
-	Action              string // the URL the form posts to
-	CloseURL            string // the grid page the Close link returns to
-	RecordID            string // empty for a new record
-	RecordIDPlaceholder string
-	RecordIDHint        string
-	Fields              []tableFormField
-	Error               string // a message for the whole form, such as the clock limit
+	Slug       string
+	Action     string // the URL the form posts to
+	CloseURL   string // the grid page the Close link returns to
+	CloseLabel string // "Cancel" for a new record, "Close" for an existing record
+	Fields     []tableFormField
+	Error      string // a message for the whole form, such as the clock limit
 }
 
 // tableRecordPageView is the data for the New-record and record pages.
@@ -384,22 +382,16 @@ func pollURL(slug string, q tableQuery, version string) string {
 // field's hint, and a field with no stored hint falls back to its name.
 func newTableFormView(t admintable.Table, id int64, action, closeURL string, values admintable.Values, errs admintable.FieldErrors, message string, storedHints map[string]string) tableFormView {
 	fields := t.Fields()
-	recordID := ""
-	placeholder := "Assigned on save"
-	idHint := "Assigned when the record is saved"
+	closeLabel := "Cancel"
 	if id != 0 {
-		recordID = strconv.FormatInt(id, 10)
-		placeholder = ""
-		idHint = "Unique record identifier"
+		closeLabel = "Close"
 	}
 	view := tableFormView{
-		Slug:                t.Slug(),
-		Action:              action,
-		CloseURL:            closeURL,
-		RecordID:            recordID,
-		RecordIDPlaceholder: placeholder,
-		RecordIDHint:        idHint,
-		Error:               message,
+		Slug:       t.Slug(),
+		Action:     action,
+		CloseURL:   closeURL,
+		CloseLabel: closeLabel,
+		Error:      message,
 	}
 	for _, f := range fields {
 		value := values[f.Name]

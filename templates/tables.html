@@ -131,11 +131,6 @@
 <form id="table-form" class="zone-form" data-testid="table-form"
       hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML">
   {{with .Error}}<p class="error" role="alert" data-testid="table-form-error">{{.}}</p>{{end}}
-  <div class="field">
-    <label for="field-id">Record ID</label>
-    <input id="field-id" type="text" value="{{.RecordID}}"{{with .RecordIDPlaceholder}} placeholder="{{.}}"{{end}} readonly>
-    <p class="hint">{{.RecordIDHint}}</p>
-  </div>
   {{- range .Fields}}
   <div class="field">
     <label for="field-{{.Name}}">{{.Label}}</label>
@@ -159,7 +154,7 @@
   {{- end}}
   <div class="form-actions">
     <button type="submit">Save</button>
-    <a class="button" href="{{.CloseURL}}">{{if .RecordID}}Close{{else}}Cancel{{end}}</a>
+    <a class="button" href="{{.CloseURL}}">{{.CloseLabel}}</a>
   </div>
 </form>
 {{end}}

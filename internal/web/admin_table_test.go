@@ -220,8 +220,6 @@ func TestTableRecordPageDetails(t *testing.T) {
 	for _, want := range []string{
 		`<title>New clocks record · Noticeboard</title>`,
 		`<h1>New clocks record</h1>`,
-		`id="field-id" type="text" value="" placeholder="Assigned on save" readonly>`,
-		`<p class="hint">Assigned when the record is saved</p>`,
 		`hx-post="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label"`,
 		`<button type="submit">Save</button>`,
 		`<a class="button" href="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label">Cancel</a>`,
@@ -233,19 +231,14 @@ func TestTableRecordPageDetails(t *testing.T) {
 	if strings.Contains(newBody, "<h3>") {
 		t.Error("the record form must not have an h3 heading")
 	}
-	if strings.Index(newBody, `for="field-id"`) > strings.Index(newBody, `for="field-label"`) {
-		t.Error("Record ID should be the first form field")
-	}
-	if strings.Contains(newBody, `name="id"`) {
-		t.Error("Record ID must not be submitted with the form")
+	if strings.Contains(newBody, `id="field-id"`) || strings.Contains(newBody, "Record ID") {
+		t.Error("the record form must not have a Record ID field")
 	}
 
 	recordBody := tableFullPage(t, h, c, clocksPath+"/"+id+"?page=2&q=Asia&sort=label")
 	for _, want := range []string{
 		`<title>clocks record ` + id + ` · Noticeboard</title>`,
 		`<h1>clocks record ` + id + `</h1>`,
-		`id="field-id" type="text" value="` + id + `" readonly>`,
-		`<p class="hint">Unique record identifier</p>`,
 		`hx-post="` + clocksPath + `/` + id + `?page=2&amp;q=Asia&amp;sort=label"`,
 		`<button type="submit">Save</button>`,
 		`<a class="button" href="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label">Close</a>`,
@@ -257,8 +250,8 @@ func TestTableRecordPageDetails(t *testing.T) {
 	if strings.Contains(recordBody, "<h3>") {
 		t.Error("the record form must not have an h3 heading")
 	}
-	if strings.Index(recordBody, `for="field-id"`) > strings.Index(recordBody, `for="field-label"`) {
-		t.Error("Record ID should be the first form field")
+	if strings.Contains(recordBody, `id="field-id"`) || strings.Contains(recordBody, "Record ID") {
+		t.Error("the record form must not have a Record ID field")
 	}
 }
 
@@ -396,7 +389,6 @@ func TestTableEditFormShowsAllEditableFields(t *testing.T) {
 	body := tableFullPage(t, h, c, clocksPath+"/"+id+"?page=1")
 	for _, want := range []string{
 		`hx-post="` + clocksPath + `/` + id + `?page=1"`,
-		`id="field-id" type="text" value="` + id + `" readonly`,
 		`value="Melbourne/Sydney"`,
 		`<option value="Australia/Sydney" selected>Australia/Sydney</option>`,
 		`name="enabled" type="text" value="1"`,
@@ -473,8 +465,8 @@ func TestTableUpdateValidation(t *testing.T) {
 	if !strings.Contains(body, `hx-post="`+clocksPath+`/`+id+`?page=1"`) {
 		t.Errorf("form should keep its action and page:\n%s", body)
 	}
-	if !strings.Contains(body, `id="field-id" type="text" value="`+id+`" readonly`) {
-		t.Errorf("failed update should keep the Record ID:\n%s", body)
+	if strings.Contains(body, `id="field-id"`) {
+		t.Errorf("failed update must not show a Record ID field:\n%s", body)
 	}
 }
 

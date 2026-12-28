@@ -433,12 +433,6 @@ button:disabled {
   padding: 0.4rem;
 }
 
-.zone-form input[readonly] {
-  color: #444;
-  background: #f4f4f4;
-  border: 1px solid #ccc;
-}
-
 .zone-form .hint {
   margin: 0;
   font-size: 0.85rem;
