@@ -54,8 +54,8 @@ func TestHintsTableCRUD(t *testing.T) {
 		"hint":  {"Custom hint"},
 	}
 	rec := serve(h, adminRequest(http.MethodPost, hintsPath, form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("create status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("create status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
 	var id int64
 	if err := sqlDB.QueryRow(`SELECT id FROM hints WHERE form = 'custom' AND field = 'field'`).Scan(&id); err != nil {
@@ -64,8 +64,8 @@ func TestHintsTableCRUD(t *testing.T) {
 
 	form.Set("hint", "Displayed custom hint")
 	rec = serve(h, adminRequest(http.MethodPost, hintsPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("update status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("update status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
 	var hint string
 	if err := sqlDB.QueryRow(`SELECT hint FROM hints WHERE id = ?`, id).Scan(&hint); err != nil {
@@ -101,12 +101,12 @@ func TestTableFormHintsComeFromHintsTable(t *testing.T) {
 
 	// A stored hint overrides the field name on both the new and edit forms.
 	exec(t, sqlDB, `INSERT INTO hints (form, field, hint) VALUES ('scanners', 'client_ip', 'IPv4 address of the scanner')`)
-	for _, path := range []string{"/tables/scanners/new", "/tables/scanners/1/edit"} {
-		if path == "/tables/scanners/1/edit" {
+	for _, path := range []string{"/tables/scanners/new", "/tables/scanners/1"} {
+		if path == "/tables/scanners/1" {
 			rec := serve(h, adminRequest(http.MethodPost, "/tables/scanners",
 				url.Values{"scanner_ip": {"192.0.2.10"}, "client_ip": {"198.51.100.10"}}, c))
-			if rec.Code != http.StatusOK {
-				t.Fatalf("create scanner status = %d", rec.Code)
+			if rec.Code != http.StatusNoContent {
+				t.Fatalf("create scanner status = %d, want 204", rec.Code)
 			}
 		}
 		form := tableBody(t, h, c, path)

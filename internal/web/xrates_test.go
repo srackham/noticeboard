@@ -293,15 +293,16 @@ func TestXratesAdminTablePage(t *testing.T) {
 		"currency_code": {"NZD"},
 	}
 	rec := serve(h, adminRequest(http.MethodPost, xratesPath, form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("create status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("create status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
-	if body := rec.Body.String(); !strings.Contains(body, "<td>NZD</td>") || !strings.Contains(body, "<td>1.5</td>") {
+	body = tableBody(t, h, c, rec.Header().Get("HX-Redirect"))
+	if !strings.Contains(body, "<td>NZD</td>") || !strings.Contains(body, "<td>1.5</td>") {
 		t.Errorf("created record missing from grid:\n%s", body)
 	}
 	for _, want := range []string{">id</a>", ">updated_at</a>", ">rate</a>", ">currency_code <span"} {
-		if !strings.Contains(rec.Body.String(), want) {
-			t.Errorf("created grid missing %q:\n%s", want, rec.Body.String())
+		if !strings.Contains(body, want) {
+			t.Errorf("created grid missing %q:\n%s", want, body)
 		}
 	}
 
@@ -310,15 +311,15 @@ func TestXratesAdminTablePage(t *testing.T) {
 		t.Fatalf("read created id: %v", err)
 	}
 
-	editPath := xratesPath + "/" + strconv.FormatInt(id, 10) + "/edit?page=1"
+	editPath := xratesPath + "/" + strconv.FormatInt(id, 10) + "?page=1"
 	edit := tableBody(t, h, c, editPath)
 	if !strings.Contains(edit, `value="1.5"`) || !strings.Contains(edit, `value="NZD"`) {
 		t.Errorf("edit form does not show the stored values:\n%s", edit)
 	}
 
 	form.Set("rate", "2.5")
-	if rec := serve(h, adminRequest(http.MethodPost, xratesPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c)); rec.Code != http.StatusOK {
-		t.Fatalf("update status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec := serve(h, adminRequest(http.MethodPost, xratesPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c)); rec.Code != http.StatusNoContent {
+		t.Fatalf("update status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
 	var rate float64
 	if err := sqlDB.QueryRow(`SELECT rate FROM xrates WHERE id = ?`, id).Scan(&rate); err != nil {
@@ -349,10 +350,10 @@ func TestXratesTableAcceptsTypedDateAndTime(t *testing.T) {
 		"currency_code": {"NZD"},
 	}
 	rec := serve(h, adminRequest(http.MethodPost, xratesPath, form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("create status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("create status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
-	if body := rec.Body.String(); !strings.Contains(body, "<td>2026-12-09 01:05</td>") {
+	if body := tableBody(t, h, c, rec.Header().Get("HX-Redirect")); !strings.Contains(body, "<td>2026-12-09 01:05</td>") {
 		t.Errorf("canonical updated_at missing from the grid:\n%s", body)
 	}
 

@@ -37,8 +37,8 @@ func TestTablePageShowsExportLinks(t *testing.T) {
 	if addAt < 0 || csvAt < 0 || jsonAt < 0 || !(addAt < csvAt && csvAt < jsonAt) {
 		t.Errorf("Add Record and export buttons are out of order:\n%s", body)
 	}
-	if !strings.Contains(body, `>Add Record</button>`) {
-		t.Error("the button text should be Add Record")
+	if !strings.Contains(body, `>Add Record</a>`) {
+		t.Error("the action text should be Add Record")
 	}
 
 	// The grid fragment refreshes the export links out of band.

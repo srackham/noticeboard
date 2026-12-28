@@ -391,12 +391,19 @@ table.zones th a:focus {
 }
 
 .actions button,
+.actions .button,
 .panel-head button,
-.form-actions button {
+.panel-head .button,
+.form-actions button,
+.form-actions .button {
   font: inherit;
   padding: 0.3rem 0.6rem;
   margin-right: 0.25rem;
   cursor: pointer;
+}
+
+.table-export-links .button {
+  margin-right: 0;
 }
 
 button:disabled {
@@ -415,10 +422,6 @@ button:disabled {
   border-radius: 4px;
 }
 
-.zone-form h3 {
-  margin: 0;
-}
-
 .zone-form .field {
   display: grid;
   gap: 0.25rem;
@@ -428,6 +431,11 @@ button:disabled {
 .zone-form select {
   font: inherit;
   padding: 0.4rem;
+}
+
+.zone-form input[readonly] {
+  color: #444;
+  background: #f4f4f4;
 }
 
 .zone-form .hint {
@@ -627,10 +635,11 @@ body.admin.sidebar-hidden .admin-sidebar {
   gap: 0.75rem;
 }
 
-/* Export links look like the panel's buttons. */
+/* Action links look like the panel's buttons. */
+.actions .button,
+.panel-head .button,
+.form-actions .button,
 .table-export-links .button {
-  font: inherit;
-  padding: 0.3rem 0.6rem;
   white-space: nowrap;
   color: #000;
   text-decoration: none;
@@ -638,7 +647,6 @@ body.admin.sidebar-hidden .admin-sidebar {
   border: 1px solid #767676;
   border-radius: 2px;
   box-sizing: border-box;
-  cursor: pointer;
 }
 
 .table-search {

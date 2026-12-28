@@ -65,7 +65,8 @@ func TestTablePageShowsRawColumns(t *testing.T) {
 		"<th>Actions</th>",
 		"Showing 1–9 of 9 records.",
 		"Page 1 of 1",
-		`hx-get="` + clocksPath + `/new"`,
+		`href="` + clocksPath + `/new?page=1"`,
+		`>Open</a>`,
 		`href="/settings"`,
 		`data-idle-timeout="900"`,
 	} {
@@ -87,9 +88,10 @@ func TestTablePageShowsRawColumns(t *testing.T) {
 	if !strings.Contains(body, row) {
 		t.Errorf("raw UTC row %q missing:\n%s", row, body)
 	}
-	// Only Edit and Delete are offered per row.
-	if strings.Contains(body, ">Up<") || strings.Contains(body, ">Disable<") || strings.Contains(body, ">Enable<") {
-		t.Error("row actions should be Edit and Delete only")
+	// Only Open and Delete are offered per row.
+	if strings.Contains(body, ">Edit</button>") || strings.Contains(body, ">Up<") ||
+		strings.Contains(body, ">Disable<") || strings.Contains(body, ">Enable<") {
+		t.Error("row actions should be Open and Delete only")
 	}
 	if !strings.Contains(body, `hx-confirm="Delete record 1?"`) {
 		t.Error("Delete should confirm by record ID")
@@ -184,7 +186,7 @@ func TestTablePageEmpty(t *testing.T) {
 	if strings.Contains(body, `data-testid="pager"`) {
 		t.Error("empty table should show no pager")
 	}
-	if !strings.Contains(tableFullPage(t, h, c, clocksPath), `hx-get="`+clocksPath+`/new"`) {
+	if !strings.Contains(tableFullPage(t, h, c, clocksPath), `href="`+clocksPath+`/new?page=1"`) {
 		t.Error("Add record should still be offered")
 	}
 }
@@ -194,9 +196,9 @@ func TestTableNewFormDefaults(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	body := tableBody(t, h, c, clocksPath+"/new")
+	body := tableFullPage(t, h, c, clocksPath+"/new")
 	for _, want := range []string{
-		`hx-post="` + clocksPath + `"`,
+		`hx-post="` + clocksPath + `?page=1"`,
 		`name="label"`,
 		`name="timezone"`,
 		`name="enabled" type="text" value="1"`,
@@ -205,6 +207,56 @@ func TestTableNewFormDefaults(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("new form missing %q:\n%s", want, body)
 		}
+	}
+}
+
+func TestTableRecordPageDetails(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+	id := clockID(t, sqlDB, "UTC")
+
+	newBody := tableFullPage(t, h, c, clocksPath+"/new?page=2&q=Asia&sort=label")
+	for _, want := range []string{
+		`<title>New clocks record · Noticeboard</title>`,
+		`<h1>clocks</h1>`,
+		`id="field-id" type="text" value="" placeholder="Assigned on save" readonly>`,
+		`<p class="hint">Assigned when the record is saved</p>`,
+		`hx-post="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label"`,
+		`<a class="button" href="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label">Close</a>`,
+	} {
+		if !strings.Contains(newBody, want) {
+			t.Errorf("new record page missing %q:\n%s", want, newBody)
+		}
+	}
+	if strings.Contains(newBody, "<h3>") {
+		t.Error("the record form must not have an h3 heading")
+	}
+	if strings.Index(newBody, `for="field-id"`) > strings.Index(newBody, `for="field-label"`) {
+		t.Error("Record ID should be the first form field")
+	}
+	if strings.Contains(newBody, `name="id"`) {
+		t.Error("Record ID must not be submitted with the form")
+	}
+
+	recordBody := tableFullPage(t, h, c, clocksPath+"/"+id+"?page=2&q=Asia&sort=label")
+	for _, want := range []string{
+		`<title>clocks record ` + id + ` · Noticeboard</title>`,
+		`<h1>clocks</h1>`,
+		`id="field-id" type="text" value="` + id + `" readonly>`,
+		`<p class="hint">Unique record identifier</p>`,
+		`hx-post="` + clocksPath + `/` + id + `?page=2&amp;q=Asia&amp;sort=label"`,
+		`<a class="button" href="` + clocksPath + `?page=2&amp;q=Asia&amp;sort=label">Close</a>`,
+	} {
+		if !strings.Contains(recordBody, want) {
+			t.Errorf("record page missing %q:\n%s", want, recordBody)
+		}
+	}
+	if strings.Contains(recordBody, "<h3>") {
+		t.Error("the record form must not have an h3 heading")
+	}
+	if strings.Index(recordBody, `for="field-id"`) > strings.Index(recordBody, `for="field-label"`) {
+		t.Error("Record ID should be the first form field")
 	}
 }
 
@@ -220,13 +272,13 @@ func TestTableCreate(t *testing.T) {
 		"sort":     {"42"},
 	}
 	rec := serve(h, adminRequest(http.MethodPost, clocksPath, form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
-	body := rec.Body.String()
-	if !strings.Contains(body, `hx-swap-oob="true"`) || !strings.Contains(body, `id="table-grid"`) {
-		t.Errorf("response should refresh the grid out of band:\n%s", body)
+	if got := rec.Header().Get("HX-Redirect"); got != clocksPath+"?page=1" {
+		t.Fatalf("HX-Redirect = %q, want %q", got, clocksPath+"?page=1")
 	}
+	body := tableBody(t, h, c, rec.Header().Get("HX-Redirect"))
 	if !strings.Contains(body, "<td>42</td>") || !strings.Contains(body, "Honolulu") {
 		t.Errorf("new raw record missing from the refreshed grid:\n%s", body)
 	}
@@ -247,9 +299,16 @@ func TestTableCreateShowsLastPage(t *testing.T) {
 	setPageSize(t, h, c, "5")
 
 	form := url.Values{"label": {"Honolulu"}, "timezone": {"Pacific/Honolulu"}, "enabled": {"0"}, "sort": {"99"}}
-	body := serve(h, adminRequest(http.MethodPost, clocksPath, form, c)).Body.String()
+	rec := serve(h, adminRequest(http.MethodPost, clocksPath, form, c))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", rec.Code)
+	}
+	if got := rec.Header().Get("HX-Redirect"); got != clocksPath+"?page=2" {
+		t.Fatalf("HX-Redirect = %q, want %q", got, clocksPath+"?page=2")
+	}
+	body := tableBody(t, h, c, rec.Header().Get("HX-Redirect"))
 	if !strings.Contains(body, "Page 2 of 2") || !strings.Contains(body, "Honolulu") {
-		t.Errorf("create should show the last page with the new record:\n%s", body)
+		t.Errorf("create should redirect to the last page with the new record:\n%s", body)
 	}
 }
 
@@ -332,9 +391,10 @@ func TestTableEditFormShowsAllEditableFields(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	id := clockID(t, sqlDB, "Australia/Sydney")
 
-	body := tableBody(t, h, c, clocksPath+"/"+id+"/edit?page=1")
+	body := tableFullPage(t, h, c, clocksPath+"/"+id+"?page=1")
 	for _, want := range []string{
 		`hx-post="` + clocksPath + `/` + id + `?page=1"`,
+		`id="field-id" type="text" value="` + id + `" readonly`,
 		`value="Melbourne/Sydney"`,
 		`<option value="Australia/Sydney" selected>Australia/Sydney</option>`,
 		`name="enabled" type="text" value="1"`,
@@ -356,11 +416,14 @@ func TestTableUpdate(t *testing.T) {
 	exec(t, sqlDB, `UPDATE clocks SET enabled = 0 WHERE timezone = 'Europe/Moscow'`)
 	form := url.Values{"label": {"Delhi"}, "timezone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"77"}}
 	rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+id+"?page=1", form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "Delhi") {
-		t.Errorf("updated label missing from the grid:\n%s", rec.Body.String())
+	if got := rec.Header().Get("HX-Redirect"); got != clocksPath+"?page=1" {
+		t.Fatalf("HX-Redirect = %q, want %q", got, clocksPath+"?page=1")
+	}
+	if body := tableBody(t, h, c, rec.Header().Get("HX-Redirect")); !strings.Contains(body, "Delhi") {
+		t.Errorf("updated label missing from the grid:\n%s", body)
 	}
 
 	var label string
@@ -380,8 +443,8 @@ func TestTableUpdateCanDisableARecord(t *testing.T) {
 	id := clockID(t, sqlDB, "Europe/Moscow")
 
 	form := url.Values{"label": {"Russia"}, "timezone": {"Europe/Moscow"}, "enabled": {"0"}, "sort": {"8"}}
-	if rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+id+"?page=1", form, c)); rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
+	if rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+id+"?page=1", form, c)); rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", rec.Code)
 	}
 	var enabled int
 	sqlDB.QueryRow(`SELECT enabled FROM clocks WHERE id = ?`, id).Scan(&enabled)
@@ -408,6 +471,9 @@ func TestTableUpdateValidation(t *testing.T) {
 	if !strings.Contains(body, `hx-post="`+clocksPath+`/`+id+`?page=1"`) {
 		t.Errorf("form should keep its action and page:\n%s", body)
 	}
+	if !strings.Contains(body, `id="field-id" type="text" value="`+id+`" readonly`) {
+		t.Errorf("failed update should keep the Record ID:\n%s", body)
+	}
 }
 
 func TestTableUpdateRefusedWhenNineEnabled(t *testing.T) {
@@ -418,11 +484,11 @@ func TestTableUpdateRefusedWhenNineEnabled(t *testing.T) {
 	// disabled clock cannot be turned on.
 	utc := clockID(t, sqlDB, "UTC")
 	form := url.Values{"label": {"UTC"}, "timezone": {"UTC"}, "enabled": {"0"}, "sort": {"1"}}
-	if rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+utc+"?page=1", form, c)); rec.Code != http.StatusOK {
+	if rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+utc+"?page=1", form, c)); rec.Code != http.StatusNoContent {
 		t.Fatalf("disable UTC: status = %d", rec.Code)
 	}
 	create := url.Values{"label": {"Honolulu"}, "timezone": {"Pacific/Honolulu"}, "enabled": {"1"}, "sort": {"42"}}
-	if rec := serve(h, adminRequest(http.MethodPost, clocksPath, create, c)); rec.Code != http.StatusOK {
+	if rec := serve(h, adminRequest(http.MethodPost, clocksPath, create, c)); rec.Code != http.StatusNoContent {
 		t.Fatalf("create enabled clock: status = %d", rec.Code)
 	}
 
@@ -477,31 +543,43 @@ func TestTableUnknownRecord(t *testing.T) {
 	c := adminSession(t, h, sqlDB)
 	missing := clocksPath + "/999999"
 
+	// A stale save returns the message in the record form region, with Close.
 	form := url.Values{"label": {"X"}, "timezone": {"UTC"}, "enabled": {"1"}, "sort": {"99"}}
-	for _, req := range []*http.Request{
-		adminRequest(http.MethodPost, missing+"?page=1", form, c),
-		adminRequest(http.MethodDelete, missing+"?page=1", nil, c),
-	} {
-		rec := serve(h, req)
-		if rec.Code != http.StatusNotFound {
-			t.Errorf("%s: status = %d, want 404", req.Method, rec.Code)
-			continue
-		}
-		body := rec.Body.String()
-		if !strings.Contains(body, "That record no longer exists.") {
-			t.Errorf("%s: message missing:\n%s", req.Method, body)
-		}
-		if !strings.Contains(body, `id="table-grid"`) {
-			t.Errorf("%s: the grid should be refreshed:\n%s", req.Method, body)
-		}
+	rec := serve(h, adminRequest(http.MethodPost, missing+"?page=1", form, c))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("POST: status = %d, want 404", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "That record no longer exists.") {
+		t.Errorf("POST: message missing:\n%s", body)
+	}
+	if !strings.Contains(body, `id="table-form"`) || strings.Contains(body, `id="table-grid"`) {
+		t.Errorf("POST: message should be the record form region only:\n%s", body)
+	}
+	if !strings.Contains(body, `href="`+clocksPath+`?page=1"`) {
+		t.Errorf("POST: Close link missing:\n%s", body)
 	}
 
-	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, missing+"/edit", nil), c))
+	// A stale delete refreshes the grid and shows the message in the grid page.
+	rec = serve(h, adminRequest(http.MethodDelete, missing+"?page=1", nil, c))
 	if rec.Code != http.StatusNotFound {
-		t.Errorf("edit status = %d, want 404", rec.Code)
+		t.Errorf("DELETE: status = %d, want 404", rec.Code)
+	}
+	body = rec.Body.String()
+	if !strings.Contains(body, "That record no longer exists.") {
+		t.Errorf("DELETE: message missing:\n%s", body)
+	}
+	if !strings.Contains(body, `id="table-grid"`) {
+		t.Errorf("DELETE: the grid should be refreshed:\n%s", body)
+	}
+
+	// The missing record page itself is a plain 404.
+	rec = serve(h, withCookie(httptest.NewRequest(http.MethodGet, missing, nil), c))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("record page status = %d, want 404", rec.Code)
 	}
 	if strings.Contains(rec.Body.String(), "That record no longer exists.") {
-		t.Error("the edit form 404 should be plain text, not a fragment")
+		t.Error("the record page 404 should be plain text, not a fragment")
 	}
 }
 
@@ -578,18 +656,34 @@ func TestTablePageIsPublic(t *testing.T) {
 	}
 }
 
-func TestTableFormsNeedSession(t *testing.T) {
+func TestTableRecordPagesArePublic(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
 
-	for _, path := range []string{clocksPath + "/new", clocksPath + "/1/edit"} {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req.Header.Set("HX-Request", "true")
-		rec := serve(h, req)
-		if rec.Code != http.StatusUnauthorized || rec.Header().Get("HX-Redirect") != "/login" {
-			t.Errorf("GET %s without session: status = %d, HX-Redirect = %q; want 401 and /login",
-				path, rec.Code, rec.Header().Get("HX-Redirect"))
+	for _, path := range []string{clocksPath + "/new", clocksPath + "/1"} {
+		rec := serve(h, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("GET %s without session: status = %d, want 200", path, rec.Code)
 		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "<!DOCTYPE html>") || !strings.Contains(body, `data-testid="table-form"`) {
+			t.Errorf("GET %s should be a full record page", path)
+		}
+		if !strings.Contains(body, `data-testid="login"`) {
+			t.Errorf("GET %s should offer Log in when logged out", path)
+		}
+		if strings.Contains(body, "data-idle-timeout") {
+			t.Errorf("GET %s should not set an idle timeout when logged out", path)
+		}
+	}
+
+	// Old edit URLs redirect to the record page, keeping the query string.
+	rec := serve(h, httptest.NewRequest(http.MethodGet, clocksPath+"/1/edit?page=2&q=Asia&sort=label", nil))
+	if rec.Code != http.StatusFound {
+		t.Fatalf("old edit URL status = %d, want 302", rec.Code)
+	}
+	if got := rec.Header().Get("Location"); got != clocksPath+"/1?page=2&q=Asia&sort=label" {
+		t.Errorf("old edit redirect = %q, want the record URL with its query", got)
 	}
 }
 
@@ -655,8 +749,8 @@ func TestTableChangesAreAudited(t *testing.T) {
 		t.Fatalf("audit lines = %d, want 3:\n%s", len(lines), strings.Join(lines, "\n"))
 	}
 	for i, want := range []string{
-		"POST " + clocksPath + " 200 created clocks",
-		"POST " + clocksPath + "/" + id + " 200 updated clocks id=" + id,
+		"POST " + clocksPath + " 204 created clocks",
+		"POST " + clocksPath + "/" + id + " 204 updated clocks id=" + id,
 		"DELETE " + clocksPath + "/" + id + " 200 deleted clocks id=" + id,
 	} {
 		if !strings.Contains(lines[i], want) {
@@ -745,8 +839,8 @@ func TestTableLayerIsGeneric(t *testing.T) {
 		t.Errorf("field error missing:\n%s", rec.Body.String())
 	}
 
-	if rec := serve(h, adminRequest(http.MethodPost, "/tables/notebook", url.Values{"text": {"second"}}, c)); rec.Code != http.StatusOK {
-		t.Fatalf("create: status = %d, want 200", rec.Code)
+	if rec := serve(h, adminRequest(http.MethodPost, "/tables/notebook", url.Values{"text": {"second"}}, c)); rec.Code != http.StatusNoContent {
+		t.Fatalf("create: status = %d, want 204", rec.Code)
 	}
 	if len(notebook.entries) != 2 || notebook.entries[1] != "second" {
 		t.Errorf("entries = %v, want the new one appended", notebook.entries)
@@ -837,8 +931,8 @@ func TestTableSearchPreservedInLinks(t *testing.T) {
 	if !strings.Contains(body, "?page=2&amp;q=a") && !strings.Contains(body, "?page=2&q=a") {
 		t.Errorf("next-page URL should keep the search:\n%s", body)
 	}
-	if !strings.Contains(body, "/edit?page=1&amp;q=a") && !strings.Contains(body, "/edit?page=1&q=a") {
-		t.Errorf("edit URL should keep the search:\n%s", body)
+	if !strings.Contains(body, clocksPath+"/2?page=1&amp;q=a") && !strings.Contains(body, clocksPath+"/2?page=1&q=a") {
+		t.Errorf("record URL should keep the search:\n%s", body)
 	}
 
 	second := tableBody(t, h, c, clocksPath+"?q=a&page=2")

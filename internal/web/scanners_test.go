@@ -69,8 +69,8 @@ func TestScannersTableCRUD(t *testing.T) {
 		"client_ip":    {"198.51.100.10"},
 	}
 	rec := serve(h, adminRequest(http.MethodPost, scannersPath, form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("create status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("create status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
 	var id int64
 	if err := sqlDB.QueryRow(`SELECT id FROM scanners WHERE scanner_ip = '192.0.2.10'`).Scan(&id); err != nil {
@@ -80,8 +80,8 @@ func TestScannersTableCRUD(t *testing.T) {
 	form.Set("client_name", "Office")
 	form.Set("client_ip", "198.51.100.11")
 	rec = serve(h, adminRequest(http.MethodPost, scannersPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("update status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("update status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
 	var name, ip string
 	if err := sqlDB.QueryRow(`SELECT client_name, client_ip FROM scanners WHERE id = ?`, id).Scan(&name, &ip); err != nil {

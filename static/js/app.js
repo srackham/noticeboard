@@ -103,8 +103,7 @@
     startIdleLogout(idleSeconds);
   }
 
-  // The Cancel button in a form empties its region. data-clear-form names the
-  // region ID.
+  // The login form's Cancel link goes back to the page it came from.
   document.body.addEventListener("click", function (evt) {
     var target = evt.target;
     var back = target && target.closest && target.closest("[data-history-back]");
@@ -113,32 +112,6 @@
         evt.preventDefault();
         window.history.back();
       }
-      return;
-    }
-    var trigger = target && target.closest && target.closest("[data-clear-form]");
-    if (trigger) {
-      var id = trigger.getAttribute("data-clear-form");
-      var region = id && document.getElementById(id);
-      if (region) {
-        region.innerHTML = "";
-      }
-    }
-  });
-  // Add Record and Edit fill the record form region. Put the keyboard focus in
-  // its first field, which also scrolls a long page down to the form. The form's
-  // own submits are left alone.
-  document.body.addEventListener("htmx:afterSettle", function (evt) {
-    var detail = evt.detail;
-    if (!detail || !detail.target || detail.target.id !== "table-form") {
-      return;
-    }
-    var trigger = detail.requestConfig && detail.requestConfig.elt;
-    if (!trigger || trigger.tagName !== "BUTTON") {
-      return;
-    }
-    var field = detail.target.querySelector("input, select");
-    if (field) {
-      field.focus();
     }
   });
 
@@ -153,11 +126,12 @@
     });
   }
   // A save attempted without a session is answered with 401 and HX-Redirect,
-  // so HTMX navigates to the login page. Keep the typed settings for the
-  // return, and skip the unsaved-changes warning: leaving is deliberate, not a
-  // mistake. The values are kept in sessionStorage, which is per tab and gone
-  // when the tab closes.
+  // so HTMX navigates to the login page. Keep the typed settings or record
+  // values for the return, and for settings skip the unsaved-changes warning:
+  // leaving is deliberate, not a mistake. The values are kept in sessionStorage,
+  // which is per tab and gone when the tab closes.
   var settingsStorageKey = "noticeboard.unsavedSettings";
+  var recordStorageKey = "noticeboard.unsavedRecord";
   var leavingForLogin = false;
 
   function stashSettings() {
@@ -200,14 +174,64 @@
     }
   }
 
+  function stashRecordForm() {
+    var form = document.getElementById("table-form");
+    if (!form) {
+      return;
+    }
+    try {
+      sessionStorage.setItem(recordStorageKey, JSON.stringify({
+        path: window.location.pathname + window.location.search,
+        values: new URLSearchParams(new FormData(form)).toString()
+      }));
+    } catch (err) {
+      // Storage may be unavailable; the login still works, without the values.
+    }
+  }
+
+  function restoreRecordForm() {
+    var form = document.getElementById("table-form");
+    if (!form) {
+      return;
+    }
+    var stored = null;
+    try {
+      stored = sessionStorage.getItem(recordStorageKey);
+      sessionStorage.removeItem(recordStorageKey);
+    } catch (err) {
+      return;
+    }
+    if (!stored) {
+      return;
+    }
+    var record = null;
+    try {
+      record = JSON.parse(stored);
+    } catch (err) {
+      return;
+    }
+    if (!record || record.path !== window.location.pathname + window.location.search) {
+      return;
+    }
+    new URLSearchParams(record.values).forEach(function (value, name) {
+      var field = form.elements.namedItem(name);
+      if (field) {
+        field.value = value;
+      }
+    });
+  }
+
   // HTMX fires this for every response, before it follows a redirect header.
   document.body.addEventListener("htmx:beforeOnLoad", function (evt) {
     var xhr = evt.detail && evt.detail.xhr;
     if (xhr && xhr.status === 401 && xhr.getResponseHeader("HX-Redirect")) {
       leavingForLogin = true;
       stashSettings();
+      stashRecordForm();
     }
   });
+
+  restoreRecordForm();
 
   // Warn before leaving the settings page when the settings form has been edited
   // since the last successful save. A 200 response means the settings were

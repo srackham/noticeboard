@@ -27,14 +27,40 @@
                    placeholder="Search" aria-label="Search records">
           </form>
           <div class="table-actions">
-            <button type="button" hx-get="/tables/{{.Slug}}/new" hx-target="#table-form" hx-swap="innerHTML"
-                    hx-sync="#table-grid:replace" data-testid="add-record">Add Record</button>
+            <a class="button" href="{{.Grid.NewURL}}" data-testid="add-record">Add Record</a>
             {{template "table-export-links" .Grid}}
           </div>
         </div>
       </div>
       {{template "table-grid" .Grid}}
-      <div id="table-form" data-testid="table-form"></div>
+      <div id="table-message" data-testid="table-message"></div>
+    </section>
+  </main>
+</body>
+</html>
+{{end}}
+
+{{define "table-record-page"}}<!DOCTYPE html>
+<html lang="en" class="admin">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · Noticeboard</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/htmx.min.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+</head>
+{{/* Idle log-out; the timeout is the settings form's Login timeout (app.js). */}}
+<body class="admin with-sidebar"{{if .IdleTimeout}} data-idle-timeout="{{.IdleTimeout}}"{{end}}>
+  {{template "admin-sidebar" .Sidebar}}
+  <main class="admin-main full">
+    <header class="admin-bar">
+      <h1>{{.Slug}}</h1>
+      {{template "admin-sidebar-toggle"}}
+    </header>
+
+    <section class="panel" data-testid="table-panel">
+      {{template "table-form" .Form}}
     </section>
   </main>
 </body>
@@ -81,7 +107,7 @@
     {{- range .Rows}}
     <tr data-testid="table-row" data-record-id="{{.ID}}">
       <td class="actions">
-        <button type="button" hx-get="{{.EditURL}}" hx-target="#table-form" hx-swap="innerHTML">Edit</button>
+        <a class="button" href="{{.RecordURL}}">Open</a>
         <button type="button" hx-delete="{{.DeleteURL}}" hx-confirm="{{.Confirm}}" hx-swap="none">Delete</button>
       </td>
       {{- range .Cells}}<td>{{.}}</td>{{end}}
@@ -103,9 +129,13 @@
 
 {{define "table-form"}}
 <form id="table-form" class="zone-form" data-testid="table-form"
-      hx-post="{{.Action}}" hx-target="#table-form" hx-swap="innerHTML">
-  <h3>{{.Heading}}</h3>
+      hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML">
   {{with .Error}}<p class="error" role="alert" data-testid="table-form-error">{{.}}</p>{{end}}
+  <div class="field">
+    <label for="field-id">Record ID</label>
+    <input id="field-id" type="text" value="{{.RecordID}}"{{with .RecordIDPlaceholder}} placeholder="{{.}}"{{end}} readonly>
+    <p class="hint">{{.RecordIDHint}}</p>
+  </div>
   {{- range .Fields}}
   <div class="field">
     <label for="field-{{.Name}}">{{.Label}}</label>
@@ -129,7 +159,16 @@
   {{- end}}
   <div class="form-actions">
     <button type="submit">Save</button>
-    <button type="button" data-clear-form="table-form">Cancel</button>
+    <a class="button" href="{{.CloseURL}}">Close</a>
+  </div>
+</form>
+{{end}}
+
+{{define "table-form-missing"}}
+<form id="table-form" class="zone-form" data-testid="table-form">
+  <p class="error" role="alert" data-testid="table-message">That record no longer exists.</p>
+  <div class="form-actions">
+    <a class="button" href="{{.CloseURL}}">Close</a>
   </div>
 </form>
 {{end}}
@@ -141,10 +180,10 @@
 
 {{define "table-grid-oob"}}
 {{template "table-grid-element" .}}
-<div id="table-form" hx-swap-oob="true"></div>
+<div id="table-message" data-testid="table-message" hx-swap-oob="true"></div>
 {{end}}
 
 {{define "table-missing-oob"}}
 {{template "table-grid-element" .GridView}}
-<div id="table-form" hx-swap-oob="true"><p class="error" role="alert" data-testid="table-message">That record no longer exists.</p></div>
+<div id="table-message" data-testid="table-message" hx-swap-oob="true"><p class="error" role="alert">That record no longer exists.</p></div>
 {{end}}

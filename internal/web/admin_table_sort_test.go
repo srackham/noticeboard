@@ -96,7 +96,7 @@ func TestTableSortSurvivesPaging(t *testing.T) {
 	for _, want := range []string{
 		`hx-get="` + clocksPath + `?page=2&amp;sort=label"`,
 		`hx-delete="` + clocksPath + `/2?page=1&amp;sort=label"`,
-		`/edit?page=1&amp;sort=label"`,
+		`href="` + clocksPath + `/6?page=1&amp;sort=label"`,
 		`/export?format=csv&amp;sort=label"`,
 		`/export?format=json&amp;sort=label"`,
 	} {
@@ -116,11 +116,17 @@ func TestTableSortSurvivesUpdate(t *testing.T) {
 
 	form := url.Values{"label": {"India"}, "timezone": {"Asia/Kolkata"}, "enabled": {"1"}, "sort": {"30"}}
 	rec := serve(h, adminRequest(http.MethodPost, clocksPath+"/"+id+"?page=1&sort=label&dir=desc", form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), `aria-sort="descending"`) {
-		t.Errorf("refreshed grid lost the ordering:\n%s", rec.Body.String())
+	location := rec.Header().Get("HX-Redirect")
+	for _, want := range []string{"sort=label", "dir=desc"} {
+		if !strings.Contains(location, want) {
+			t.Errorf("HX-Redirect = %q, want it to contain %q", location, want)
+		}
+	}
+	if body := tableBody(t, h, c, location); !strings.Contains(body, `aria-sort="descending"`) {
+		t.Errorf("refreshed grid lost the ordering:\n%s", body)
 	}
 }
 

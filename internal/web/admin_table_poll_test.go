@@ -3,7 +3,6 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -140,15 +139,10 @@ func TestTableGridPollAttributes(t *testing.T) {
 		}
 	}
 
-	form := url.Values{
-		"label":    {"Honolulu"},
-		"timezone": {"Pacific/Honolulu"},
-		"enabled":  {"0"},
-		"sort":     {"42"},
-	}
-	rec := serve(h, adminRequest(http.MethodPost, clocksPath, form, c))
+	// A delete refreshes the grid out of band, so check those attributes too.
+	rec := serve(h, adminRequest(http.MethodDelete, clocksPath+"/1?page=1", nil, c))
 	if rec.Code != http.StatusOK {
-		t.Fatalf("create: status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+		t.Fatalf("delete: status = %d, want 200:\n%s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
 	if !strings.Contains(body, `hx-swap-oob="true"`) || !strings.Contains(body, `hx-trigger="every 5s"`) {
@@ -168,7 +162,6 @@ func TestTablePollUserActionsAbortPolls(t *testing.T) {
 	body := tableFullPage(t, h, c, clocksPath)
 	for _, want := range []string{
 		`<form id="table-search"`,
-		`data-testid="add-record"`,
 		`class="sort"`,
 		`>Previous</button>`,
 		`>Next</button>`,
@@ -219,7 +212,7 @@ func TestTablePollURLsStayClean(t *testing.T) {
 	for _, want := range []string{
 		`hx-get="` + clocksPath + `?page=2"`,
 		`/export?format=csv"`,
-		`/edit?page=1"`,
+		`href="` + clocksPath + `/1?page=1"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q:\n%s", want, body)

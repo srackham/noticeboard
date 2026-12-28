@@ -70,15 +70,15 @@ func TestScansTableCRUD(t *testing.T) {
 		"data":       {"PICKUP-3"},
 	}
 	rec := serve(h, adminRequest(http.MethodPost, scansPath, form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("create status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("create status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
 	var id int64
 	if err := sqlDB.QueryRow(`SELECT id FROM scans WHERE data = 'PICKUP-3'`).Scan(&id); err != nil {
 		t.Fatalf("read created scan: %v", err)
 	}
 
-	editForm := tableBody(t, h, c, scansPath+"/"+strconv.FormatInt(id, 10)+"/edit")
+	editForm := tableBody(t, h, c, scansPath+"/"+strconv.FormatInt(id, 10))
 	if !strings.Contains(editForm, `<option value="pickup_count" selected>pickup_count</option>`) {
 		t.Errorf("edit form does not select the stored type:\n%s", editForm)
 	}
@@ -87,8 +87,8 @@ func TestScansTableCRUD(t *testing.T) {
 	form.Set("type", "vehicle")
 	form.Set("data", "VEHICLE-7")
 	rec = serve(h, adminRequest(http.MethodPost, scansPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("update status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("update status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
 	var consumed int
 	var typ, data string
@@ -101,8 +101,8 @@ func TestScansTableCRUD(t *testing.T) {
 
 	form.Set("data", "")
 	rec = serve(h, adminRequest(http.MethodPost, scansPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("blank data update status = %d, want 200:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("blank data update status = %d, want 204:\n%s", rec.Code, rec.Body.String())
 	}
 	if err := sqlDB.QueryRow(`SELECT data FROM scans WHERE id = ?`, id).Scan(&data); err != nil {
 		t.Fatalf("read blank updated scan: %v", err)

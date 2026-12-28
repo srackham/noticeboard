@@ -51,6 +51,7 @@ type tableView struct {
 
 	ExportCSVURL  string
 	ExportJSONURL string
+	NewURL        string // the New-record page, carrying the grid state
 
 	PollURL     string // the grid's own URL, carrying the content version
 	PollSeconds int    // how often the grid polls
@@ -70,18 +71,30 @@ type tableHeader struct {
 type tableRow struct {
 	ID        int64
 	Cells     []string // one raw value per column
-	EditURL   string
+	RecordURL string
 	DeleteURL string
 	Confirm   string // the hx-confirm text for Delete
 }
 
 // tableFormView is the data for the record form.
 type tableFormView struct {
-	Slug    string
-	Heading string
-	Action  string // the URL the form posts to
-	Fields  []tableFormField
-	Error   string // a message for the whole form, such as the clock limit
+	Slug                string
+	Action              string // the URL the form posts to
+	CloseURL            string // the grid page the Close link returns to
+	RecordID            string // empty for a new record
+	RecordIDPlaceholder string
+	RecordIDHint        string
+	Fields              []tableFormField
+	Error               string // a message for the whole form, such as the clock limit
+}
+
+// tableRecordPageView is the data for the New-record and record pages.
+type tableRecordPageView struct {
+	Slug        string
+	Title       string
+	Form        tableFormView
+	Sidebar     sidebarView
+	IdleTimeout int // seconds without user activity; 0 when not logged in
 }
 
 // tableFormField is one input in the record form.
@@ -97,9 +110,14 @@ type tableFormField struct {
 	Error     string
 }
 
-// tableMissingView is the data for the 404 answer to a stale mutation.
+// tableMissingView is the data for the 404 answer to a stale delete.
 type tableMissingView struct {
 	GridView tableView
+}
+
+// tableMissingFormView is the data for the 404 answer to a stale save.
+type tableMissingFormView struct {
+	CloseURL string
 }
 
 // tableFor finds the table named by the {table} path value. An unknown slug
@@ -224,9 +242,14 @@ func recordURL(slug string, id int64, q tableQuery) string {
 	return "/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "?" + q.gridQuery()
 }
 
-// recordEditURL is the URL of a record's edit form, with the grid state.
-func recordEditURL(slug string, id int64, q tableQuery) string {
-	return "/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "/edit?" + q.gridQuery()
+// recordPageURL is the URL of a record's page, with the grid state.
+func recordPageURL(slug string, id int64, q tableQuery) string {
+	return "/tables/" + slug + "/" + strconv.FormatInt(id, 10) + "?" + q.gridQuery()
+}
+
+// recordNewURL is the URL of the New-record page, with the grid state.
+func recordNewURL(slug string, q tableQuery) string {
+	return "/tables/" + slug + "/new?" + q.gridQuery()
 }
 
 // gridQuery is the encoded query string for the grid state.
@@ -236,13 +259,10 @@ func (q tableQuery) gridQuery() string {
 	return v.Encode()
 }
 
-// tableAction is the create route's URL, with the search and ordering so the
-// refreshed grid keeps them.
+// tableAction is the create route's URL, carrying the grid state so Close and
+// a rejected save return to the same grid page.
 func tableAction(slug string, q tableQuery) string {
-	if v := q.stateValues(); len(v) > 0 {
-		return "/tables/" + slug + "?" + v.Encode()
-	}
-	return "/tables/" + slug
+	return q.gridURL(slug)
 }
 
 // sortURL is the URL that orders the grid by column, toggling the direction
@@ -282,6 +302,7 @@ func newTableView(slug string, p admintable.Page, q tableQuery, columns []string
 
 		ExportCSVURL:  tableExportURL(slug, "csv", q),
 		ExportJSONURL: tableExportURL(slug, "json", q),
+		NewURL:        recordNewURL(slug, q),
 	}
 	view.Headers = append(view.Headers, tableHeader{Label: "Actions"})
 	for _, column := range columns {
@@ -300,7 +321,7 @@ func newTableView(slug string, p admintable.Page, q tableQuery, columns []string
 		view.Rows[i] = tableRow{
 			ID:        row.ID,
 			Cells:     row.Cells,
-			EditURL:   recordEditURL(slug, row.ID, q),
+			RecordURL: recordPageURL(slug, row.ID, q),
 			DeleteURL: recordURL(slug, row.ID, q),
 			Confirm:   "Delete record " + strconv.FormatInt(row.ID, 10) + "?",
 		}
@@ -361,9 +382,25 @@ func pollURL(slug string, q tableQuery, version string) string {
 // newTableFormView builds the form data, with the values as typed and any field
 // errors. values may be nil for an empty form. Stored hints override the
 // field's hint, and a field with no stored hint falls back to its name.
-func newTableFormView(t admintable.Table, heading, action string, values admintable.Values, errs admintable.FieldErrors, message string, storedHints map[string]string) tableFormView {
+func newTableFormView(t admintable.Table, id int64, action, closeURL string, values admintable.Values, errs admintable.FieldErrors, message string, storedHints map[string]string) tableFormView {
 	fields := t.Fields()
-	view := tableFormView{Slug: t.Slug(), Heading: heading, Action: action, Error: message}
+	recordID := ""
+	placeholder := "Assigned on save"
+	idHint := "Assigned when the record is saved"
+	if id != 0 {
+		recordID = strconv.FormatInt(id, 10)
+		placeholder = ""
+		idHint = "Unique record identifier"
+	}
+	view := tableFormView{
+		Slug:                t.Slug(),
+		Action:              action,
+		CloseURL:            closeURL,
+		RecordID:            recordID,
+		RecordIDPlaceholder: placeholder,
+		RecordIDHint:        idHint,
+		Error:               message,
+	}
 	for _, f := range fields {
 		value := values[f.Name]
 		hint := f.Name
@@ -547,7 +584,35 @@ func writeDownload(w http.ResponseWriter, filename, contentType string, body []b
 	w.Write(body)
 }
 
-// handleTableNew serves the new-record form, filled with the adapter's defaults.
+// renderTableRecordPage serves the full New-record or existing-record page.
+func (s *Server) renderTableRecordPage(w http.ResponseWriter, r *http.Request, t admintable.Table, id int64, form tableFormView) {
+	st, err := settings.Get(r.Context(), s.db)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	loggedIn, err := s.hasSession(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	title := "New " + t.Slug() + " record"
+	if id != 0 {
+		title = t.Slug() + " record " + strconv.FormatInt(id, 10)
+	}
+	view := tableRecordPageView{
+		Slug:    t.Slug(),
+		Title:   title,
+		Form:    form,
+		Sidebar: sidebarView{Active: t.Slug(), LoggedIn: loggedIn},
+	}
+	if loggedIn {
+		view.IdleTimeout = st.LoginTimeoutSeconds()
+	}
+	s.execute(w, r, "table-record-page", view, http.StatusOK)
+}
+
+// handleTableNew serves the New-record page, filled with the adapter's defaults.
 func (s *Server) handleTableNew(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.tableFor(r)
 	if !ok {
@@ -569,12 +634,13 @@ func (s *Server) handleTableNew(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	view := newTableFormView(t, "New record", tableAction(t.Slug(), q), defaults, nil, "", storedHints)
-	s.execute(w, r, "table-form", view, http.StatusOK)
+	closeURL := q.gridURL(t.Slug())
+	form := newTableFormView(t, 0, tableAction(t.Slug(), q), closeURL, defaults, nil, "", storedHints)
+	s.renderTableRecordPage(w, r, t, 0, form)
 }
 
-// handleTableEdit serves the form for an existing record.
-func (s *Server) handleTableEdit(w http.ResponseWriter, r *http.Request) {
+// handleTableRecord serves the full page for an existing record.
+func (s *Server) handleTableRecord(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.tableFor(r)
 	if !ok {
 		http.NotFound(w, r)
@@ -599,17 +665,37 @@ func (s *Server) handleTableEdit(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	action := recordURL(t.Slug(), id, q)
 	storedHints, err := s.hintsFor(r.Context(), t.Slug())
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.execute(w, r, "table-form", newTableFormView(t, "Edit record", action, values, nil, "", storedHints), http.StatusOK)
+	closeURL := q.gridURL(t.Slug())
+	form := newTableFormView(t, id, recordURL(t.Slug(), id, q), closeURL, values, nil, "", storedHints)
+	s.renderTableRecordPage(w, r, t, id, form)
 }
 
-// handleTableCreate adds a record at the end of the table and shows the last
-// page, where the new record appears.
+// handleTableEditRedirect sends old record edit URLs to the record page.
+func (s *Server) handleTableEditRedirect(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.tableFor(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	id, ok := pathRecordID(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	target := "/tables/" + t.Slug() + "/" + strconv.FormatInt(id, 10)
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, target, http.StatusFound)
+}
+
+// handleTableCreate adds a record and sends the browser to the last page of the
+// grid, where the new record appears.
 func (s *Server) handleTableCreate(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.tableFor(r)
 	if !ok {
@@ -626,16 +712,18 @@ func (s *Server) handleTableCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	values := formValues(r, t)
+	closeURL := q.gridURL(t.Slug())
+	action := tableAction(t.Slug(), q)
 	if err := t.Create(r.Context(), values); err != nil {
-		s.tableFormFailure(w, r, t, err, "New record", tableAction(t.Slug(), q), values)
+		s.tableFormFailure(w, r, t, err, 0, action, closeURL, values)
 		return
 	}
 	setAuditDetail(r, "created "+t.Slug())
-	s.renderTableChange(w, r, t, q.withPage(paging.LastPage))
+	s.redirectTableGrid(w, r, t, q.withPage(paging.LastPage))
 }
 
-// handleTableUpdate changes a record's fields and re-renders the page the user
-// was on.
+// handleTableUpdate changes a record's fields and sends the browser back to the
+// grid page the user came from.
 func (s *Server) handleTableUpdate(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.tableFor(r)
 	if !ok {
@@ -657,12 +745,14 @@ func (s *Server) handleTableUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	values := formValues(r, t)
+	action := recordURL(t.Slug(), id, q)
+	closeURL := q.gridURL(t.Slug())
 	if err := t.Update(r.Context(), id, values); err != nil {
-		s.tableFormFailure(w, r, t, err, "Edit record", recordURL(t.Slug(), id, q), values)
+		s.tableFormFailure(w, r, t, err, id, action, closeURL, values)
 		return
 	}
 	setAuditDetail(r, fmt.Sprintf("updated %s id=%d", t.Slug(), id))
-	s.renderTableChange(w, r, t, q)
+	s.redirectTableGrid(w, r, t, q)
 }
 
 // handleTableDelete removes a record.
@@ -693,8 +783,20 @@ func (s *Server) handleTableDelete(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// renderTableChange answers a successful change with the refreshed grid and an
-// empty form region.
+// redirectTableGrid sends an HTMX save to the grid, with the page clamped to
+// the actual last page when necessary.
+func (s *Server) redirectTableGrid(w http.ResponseWriter, r *http.Request, t admintable.Table, q tableQuery) {
+	grid, err := s.loadGrid(r, t, q)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	w.Header().Set("HX-Redirect", q.withPage(grid.Number).gridURL(t.Slug()))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// renderTableChange answers a successful delete with the refreshed grid and an
+// empty message region.
 func (s *Server) renderTableChange(w http.ResponseWriter, r *http.Request, t admintable.Table, q tableQuery) {
 	grid, _, err := s.loadLiveGrid(r, t, q)
 	if err != nil {
@@ -704,8 +806,7 @@ func (s *Server) renderTableChange(w http.ResponseWriter, r *http.Request, t adm
 	s.execute(w, r, "table-grid-oob", grid, http.StatusOK)
 }
 
-// tableMissing answers a stale record with 404, the refreshed grid and a
-// message in the form region.
+// tableMissing answers a stale delete with 404, the refreshed grid and a message.
 func (s *Server) tableMissing(w http.ResponseWriter, r *http.Request, t admintable.Table, q tableQuery) {
 	grid, _, err := s.loadLiveGrid(r, t, q)
 	if err != nil {
@@ -717,8 +818,8 @@ func (s *Server) tableMissing(w http.ResponseWriter, r *http.Request, t admintab
 
 // tableFormFailure re-renders the form with the reason a save failed. Field
 // errors and a refusal both give 422 and keep the form in its own region. A
-// record that vanished gives the stale-record answer.
-func (s *Server) tableFormFailure(w http.ResponseWriter, r *http.Request, t admintable.Table, err error, heading, action string, values admintable.Values) {
+// record that vanished gives a 404 message with a Close link.
+func (s *Server) tableFormFailure(w http.ResponseWriter, r *http.Request, t admintable.Table, err error, id int64, action, closeURL string, values admintable.Values) {
 	var fieldErrs admintable.FieldErrors
 	var refused admintable.Refused
 	storedHints, herr := s.hintsFor(r.Context(), t.Slug())
@@ -728,16 +829,11 @@ func (s *Server) tableFormFailure(w http.ResponseWriter, r *http.Request, t admi
 	}
 	switch {
 	case errors.As(err, &fieldErrs):
-		s.execute(w, r, "table-form", newTableFormView(t, heading, action, values, fieldErrs, "", storedHints), http.StatusUnprocessableEntity)
+		s.execute(w, r, "table-form", newTableFormView(t, id, action, closeURL, values, fieldErrs, "", storedHints), http.StatusUnprocessableEntity)
 	case errors.As(err, &refused):
-		s.execute(w, r, "table-form", newTableFormView(t, heading, action, values, nil, refused.Message, storedHints), http.StatusUnprocessableEntity)
+		s.execute(w, r, "table-form", newTableFormView(t, id, action, closeURL, values, nil, refused.Message, storedHints), http.StatusUnprocessableEntity)
 	case errors.Is(err, admintable.ErrNotFound):
-		q, qerr := s.tableQueryFor(r, t)
-		if qerr != nil {
-			s.tableQueryError(w, r, qerr)
-			return
-		}
-		s.tableMissing(w, r, t, q)
+		s.execute(w, r, "table-form-missing", tableMissingFormView{CloseURL: closeURL}, http.StatusNotFound)
 	default:
 		s.serverError(w, r, err)
 	}

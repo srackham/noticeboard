@@ -92,14 +92,15 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /settings", s.requireSession(requireHTMX(http.HandlerFunc(s.handleSettings))))
 
 	// Table pages. They are generic: {table} is a registered slug, and an
-	// unknown one gives 404. The grid and the export are public; the record
-	// forms and every change need a session. The grid shows the table's columns;
-	// the form edits all but the ID.
+	// unknown one gives 404. The grid, export and record pages are public; every
+	// change needs a session. The grid shows the table's columns; the record form
+	// edits all but the ID, which is shown read-only.
 	mux.Handle("GET /tables/{table}", http.HandlerFunc(s.handleTablePage))
 	mux.Handle("GET /tables/{table}/export", http.HandlerFunc(s.handleTableExport))
-	mux.Handle("GET /tables/{table}/new", s.requireSession(http.HandlerFunc(s.handleTableNew)))
+	mux.Handle("GET /tables/{table}/new", http.HandlerFunc(s.handleTableNew))
 	mux.Handle("POST /tables/{table}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableCreate))))
-	mux.Handle("GET /tables/{table}/{id}/edit", s.requireSession(http.HandlerFunc(s.handleTableEdit)))
+	mux.Handle("GET /tables/{table}/{id}/edit", http.HandlerFunc(s.handleTableEditRedirect))
+	mux.Handle("GET /tables/{table}/{id}", http.HandlerFunc(s.handleTableRecord))
 	mux.Handle("POST /tables/{table}/{id}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableUpdate))))
 	mux.Handle("DELETE /tables/{table}/{id}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableDelete))))
 
