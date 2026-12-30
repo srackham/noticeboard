@@ -52,9 +52,6 @@ func browserContext(t *testing.T) context.Context {
 // browser, for tests that have to wait for a slow timer.
 func browserContextTimeout(t *testing.T, timeout time.Duration) context.Context {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("browser test skipped with -short")
-	}
 	found := false
 	for _, name := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"} {
 		if _, err := osexec.LookPath(name); err == nil {

@@ -191,8 +191,6 @@ Run `mise tasks` to list them.
 
 - `mise run build` builds the `./noticeboard` development binary without CGO. It first runs `tidy` and `test`.
 - `mise run test` runs `go vet ./...` and then `go test ./...`, which includes the browser tests. They skip when Chrome or Chromium is not installed.
-- `mise run test-short` runs `go vet ./...` and then `go test -short ./...`, which skips the browser tests and takes a few seconds.
-- `mise run test-browser` runs only the browser tests (`go test ./internal/web -run InBrowser -count=1 -v`), which drive headless Chrome with `chromedp`.
 - `mise run fmt` formats the Go source.
 - `mise run tidy` verifies and tidies the Go modules.
 - `mise run dist <version>` builds the Linux and Windows (amd64) binaries and their checksum file into `dist/`. The working directory must be clean and the local tag `<version>` must point at `HEAD`; an existing build of the same version is not overwritten.
