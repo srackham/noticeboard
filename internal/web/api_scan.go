@@ -49,12 +49,12 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	var resp scanResponse
 	if err != nil {
-		log.Printf("scan: read request body: %v", err)
-		resp = scanResponse{Code: "INVALID_JSON", CodeValue: string(body)}
+		log.Printf("scan: error: invalid JSON: %v", err)
+		resp = scanResponse{Code: "ERROR: Invalid JSON", CodeValue: string(body)}
 	} else {
 		var req scanRequest
 		if err := json.Unmarshal(body, &req); err != nil {
-			resp = scanResponse{Code: "INVALID_JSON", CodeValue: string(body)}
+			resp = scanResponse{Code: "ERROR: Invalid JSON", CodeValue: string(body)}
 		} else {
 			resp = s.processScan(r.Context(), strings.TrimSpace(req.Code), clientIP(r))
 		}
@@ -78,8 +78,8 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	if respIP == "" {
 		respIP = "unknown"
 	}
-	log.Printf("%s scan webhook request: %s", reqIP, body)
-	log.Printf("%s scan webhook response: %s", respIP, out)
+	log.Printf("%s scan: request: %s", reqIP, body)
+	log.Printf("%s scan: response: %s", respIP, out)
 }
 
 // processScan parses a scanned code, records the scan and returns its reply.
@@ -94,14 +94,14 @@ func (s *Server) processScan(ctx context.Context, code, reqIP string) scanRespon
 	case !slices.Contains(scans.Types, typ):
 		kind = scanKindInvalid
 		log.Printf("scan: invalid code type: %s", code)
-		resp.Code = "INVALID_CODE_TYPE"
+		resp.Code = "ERROR: Invalid code type"
 		scanType = scans.TypeInvalid
 		scanData = code
 	case typ == scans.TypeFXStart:
 		if !isIPv4(data) {
 			kind = scanKindInvalid
 			log.Printf("scan: invalid code format: %s", code)
-			resp.Code = "INVALID_CODE_FORMAT"
+			resp.Code = "ERROR: Invalid code format"
 			scanType = scans.TypeInvalid
 			scanData = code
 		} else {
@@ -119,15 +119,15 @@ func (s *Server) processScan(ctx context.Context, code, reqIP string) scanRespon
 	case scanKindInvalid:
 		// Response and scan log are set above.
 	case scanKindFXStart, scanKindOther:
-		log.Printf("scan: %s", code)
-		resp.Code = "SCANNED"
+		log.Printf("scan: QR code: %s", code)
+		resp.Code = "Scan code"
 	}
 	return resp
 }
 
 func parseScanCode(code string) (typ, data string) {
-	if i := strings.IndexByte(code, ':'); i >= 0 {
-		return code[:i], code[i+1:]
+	if before, after, ok := strings.Cut(code, ":"); ok {
+		return before, after
 	}
 	return code, ""
 }
