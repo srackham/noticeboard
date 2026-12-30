@@ -11,6 +11,7 @@ import (
 // TestTableRecordPageNavigationInBrowser checks the grid's Open and Add Record
 // links, the Close link's grid state, and saving a record back to the grid.
 func TestTableRecordPageNavigationInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)
@@ -114,6 +115,7 @@ func TestTableRecordPageNavigationInBrowser(t *testing.T) {
 // anonymous Save goes to the login page and the typed record values return
 // after logging in.
 func TestTableRecordSavePreservesValuesAfterLoginInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)

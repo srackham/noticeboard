@@ -10,6 +10,7 @@ import (
 // TestLoginCancelReturnsToPreviousPageInBrowser checks that Cancel goes back to
 // the page the login form was opened from, not always to /apps/clocks.
 func TestLoginCancelReturnsToPreviousPageInBrowser(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestServer(t)
 	ts := httptest.NewServer(h)
 	defer ts.Close()

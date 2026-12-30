@@ -11,6 +11,7 @@ import (
 // TestTableToolbarAlignmentInBrowser checks that the search input spans the
 // Add Record/Export button row.
 func TestTableToolbarAlignmentInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)

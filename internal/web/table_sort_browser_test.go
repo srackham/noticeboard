@@ -11,6 +11,7 @@ import (
 // TestTableSortInBrowser checks that clicking a column heading sorts the grid,
 // and clicking it again reverses the order.
 func TestTableSortInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)

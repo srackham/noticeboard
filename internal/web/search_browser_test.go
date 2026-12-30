@@ -10,6 +10,7 @@ import (
 // TestTableSearchClearReloadsInBrowser checks that clearing the search box with
 // its own clear button reloads the unfiltered grid.
 func TestTableSearchClearReloadsInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)

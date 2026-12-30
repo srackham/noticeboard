@@ -15,6 +15,7 @@ import (
 // TestShipsUpdateNowInBrowser presses the settings page's Ships Update Now button,
 // then opens the ships table page to check that the downloaded ships are shown.
 func TestShipsUpdateNowInBrowser(t *testing.T) {
+	t.Parallel()
 	srv, sqlDB := newServer(t, nil)
 	seedAdmin(t, sqlDB)
 	fake := fakeShipsServer(t, http.StatusOK, fakeShipsFeed)

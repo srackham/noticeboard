@@ -13,6 +13,7 @@ import (
 // live update: a poll that finds no change leaves the grid element in place, and
 // a change made behind the page's back appears without a reload.
 func TestTablePagePollsInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	exec(t, sqlDB, `UPDATE settings SET table_poll_seconds = 1`)
 	polled := make(chan struct{}, 1)

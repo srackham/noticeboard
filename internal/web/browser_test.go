@@ -102,6 +102,7 @@ func browserContextTimeout(t *testing.T, timeout time.Duration) context.Context 
 // page: the document title, the nine tiles with their times, and the colours the
 // stylesheet derives from the settings' CSS custom properties.
 func TestClocksPageRendersInBrowser(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestServer(t)
 	ts := httptest.NewServer(h)
 	defer ts.Close()
@@ -168,6 +169,7 @@ func TestClocksPageRendersInBrowser(t *testing.T) {
 // TestClocksPagePollsInBrowser checks that the HTMX poll keeps the page current:
 // a settings change made while the page is open appears without a reload.
 func TestClocksPagePollsInBrowser(t *testing.T) {
+	t.Parallel()
 	srv, sqlDB := newServer(t, nil)
 	exec(t, sqlDB, `UPDATE settings SET refresh_seconds = 1`)
 	ts := httptest.NewServer(srv.Handler())
@@ -250,6 +252,7 @@ func loginInBrowser(t *testing.T, ctx context.Context, baseURL string) {
 
 // TestAdminLoginInBrowser logs in through the login page's Log in button.
 func TestAdminLoginInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)
@@ -273,6 +276,7 @@ func TestAdminLoginInBrowser(t *testing.T) {
 // TestAdminLoginReturnsToPreviousPage clicks Log in from a table page and
 // checks that the login returns to that page, not to the settings page.
 func TestAdminLoginReturnsToPreviousPage(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)
@@ -305,6 +309,7 @@ func TestAdminLoginReturnsToPreviousPage(t *testing.T) {
 // TestAdminLogoutInBrowser logs in, then logs out through the admin menu's
 // Log out button, and checks that the session is gone.
 func TestAdminLogoutInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)
@@ -383,6 +388,7 @@ func saveSettings(t *testing.T, ctx context.Context) {
 // green "Settings saved" after a valid save, and a red "Failed to save settings"
 // with the field error after a rejected one.
 func TestAdminSettingsStatusInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)
@@ -429,6 +435,7 @@ func TestAdminSettingsStatusInBrowser(t *testing.T) {
 // TestAdminMenuNavigationInBrowser follows the sidebar links to the clocks
 // table page and back, checking the current-page marker on the way.
 func TestAdminMenuNavigationInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)
@@ -466,6 +473,7 @@ func TestAdminMenuNavigationInBrowser(t *testing.T) {
 // TestAdminSettingsReachClocksInBrowser saves a new title on the settings page, then
 // loads the clocks page and checks that the same settings row is used there.
 func TestAdminSettingsReachClocksInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)
@@ -493,6 +501,7 @@ func TestAdminSettingsReachClocksInBrowser(t *testing.T) {
 // minutes (6 seconds), but rewrites the page's timer value to 3 seconds so the
 // test runs quickly while still checking the rendered timeout and logout flow.
 func TestAdminIdleLogoutInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	exec(t, sqlDB, `UPDATE settings SET login_timeout = 0.1`)

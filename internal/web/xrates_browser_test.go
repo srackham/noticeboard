@@ -17,6 +17,7 @@ import (
 // TestUpdateNowInBrowser presses the settings page's Update Now button, then opens
 // the exchange rates page to check that the fetched rates are shown.
 func TestUpdateNowInBrowser(t *testing.T) {
+	t.Parallel()
 	srv, sqlDB := newServer(t, nil)
 	seedAdmin(t, sqlDB)
 	if err := settings.SetRatesKey(t.Context(), sqlDB, "test-app"); err != nil {
@@ -62,6 +63,7 @@ func TestUpdateNowInBrowser(t *testing.T) {
 // TestXratesStatusUpdatesInBrowser triggers the page's HTMX request after
 // changing updated_at and checks that the out-of-band status swaps in.
 func TestXratesStatusUpdatesInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedRates(t, sqlDB)
 	ts := httptest.NewServer(h)

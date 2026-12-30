@@ -10,6 +10,7 @@ import (
 // TestAdminSidebarToggleInBrowser hides the menu with the link, checks that the
 // choice survives navigation, shows it again, and checks the hint-like style.
 func TestAdminSidebarToggleInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)

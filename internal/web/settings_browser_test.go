@@ -10,6 +10,7 @@ import (
 // TestSettingsUnsavedChangesWarningInBrowser checks that an edited settings
 // form cancels beforeunload, and that a successful save clears the warning.
 func TestSettingsUnsavedChangesWarningInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)
@@ -55,6 +56,7 @@ func TestSettingsUnsavedChangesWarningInBrowser(t *testing.T) {
 // unsaved-changes dialog blocking it, the typed values come back afterwards,
 // and they can then be saved.
 func TestSettingsSaveWhileLoggedOutInBrowser(t *testing.T) {
+	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	ts := httptest.NewServer(h)
@@ -148,6 +150,7 @@ func TestSettingsSaveWhileLoggedOutInBrowser(t *testing.T) {
 // values of a save attempted without a session is only announced when they
 // differ from the stored settings.
 func TestSettingsRestoreMessageOnlyForChangesInBrowser(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestServer(t)
 	ts := httptest.NewServer(h)
 	defer ts.Close()
