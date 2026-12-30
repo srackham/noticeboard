@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http/httptest"
+	"os"
 	osexec "os/exec"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +16,27 @@ import (
 
 	"noticeboard/internal/settings"
 )
+
+var (
+	sharedBrowserOnce   sync.Once
+	sharedBrowserCtx    context.Context
+	sharedBrowserCancel context.CancelFunc
+	sharedAllocCancel   context.CancelFunc
+	sharedBrowserErr    error
+)
+
+// TestMain starts nothing eagerly; the shared Chrome process is launched only if
+// a browser test actually runs, then closed once all tests finish.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if sharedBrowserCancel != nil {
+		sharedBrowserCancel()
+	}
+	if sharedAllocCancel != nil {
+		sharedAllocCancel()
+	}
+	os.Exit(code)
+}
 
 // browserContext returns a context for a headless Chrome browser. The test is
 // skipped when Chrome or Chromium is not installed, or with -short, so the rest
@@ -41,13 +64,32 @@ func browserContextTimeout(t *testing.T, timeout time.Duration) context.Context 
 		t.Skip("Chrome or Chromium not found")
 	}
 
-	opts := append(chromedp.DefaultExecAllocatorOptions[:],
-		// The sandbox needs user namespaces, which are not available everywhere.
-		chromedp.Flag("no-sandbox", true),
-	)
-	allocCtx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
-	t.Cleanup(cancelAlloc)
-	ctx, cancelBrowser := chromedp.NewContext(allocCtx)
+	sharedBrowserOnce.Do(func() {
+		opts := append(chromedp.DefaultExecAllocatorOptions[:],
+			// The sandbox needs user namespaces, which are not available everywhere.
+			chromedp.Flag("no-sandbox", true),
+		)
+		allocCtx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
+		rootCtx, cancelBrowser := chromedp.NewContext(allocCtx)
+		// The first call starts the browser process and makes rootCtx usable as
+		// a parent for isolated tabs.
+		if err := chromedp.Do(rootCtx); err != nil {
+			sharedBrowserErr = err
+			cancelBrowser()
+			cancelAlloc()
+			return
+		}
+		sharedAllocCancel = cancelAlloc
+		sharedBrowserCtx = rootCtx
+		sharedBrowserCancel = cancelBrowser
+	})
+	if sharedBrowserErr != nil {
+		t.Fatalf("start browser: %v", sharedBrowserErr)
+	}
+
+	// Each test gets its own browser context, so cookies and storage do not
+	// leak between tests while sharing the one Chrome process.
+	ctx, cancelBrowser := chromedp.NewContext(sharedBrowserCtx, chromedp.WithNewBrowserContext())
 	t.Cleanup(cancelBrowser)
 	ctx, cancelTimeout := context.WithTimeout(ctx, timeout)
 	t.Cleanup(cancelTimeout)
