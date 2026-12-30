@@ -1,9 +1,11 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	osexec "os/exec"
@@ -488,24 +490,43 @@ func TestAdminSettingsReachClocksInBrowser(t *testing.T) {
 }
 
 // TestAdminIdleLogoutInBrowser uses the shortest supported login timeout, 0.1
-// minutes (6 seconds), so it takes about ten seconds.
+// minutes (6 seconds), but rewrites the page's timer value to 3 seconds so the
+// test runs quickly while still checking the rendered timeout and logout flow.
 func TestAdminIdleLogoutInBrowser(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 	exec(t, sqlDB, `UPDATE settings SET login_timeout = 0.1`)
-	ts := httptest.NewServer(h)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		body := rec.Body.Bytes()
+		if r.Method == http.MethodGet && r.URL.Path == settingsPath {
+			const want = `data-idle-timeout="6"`
+			if !bytes.Contains(body, []byte(want)) {
+				t.Errorf("settings page missing %s", want)
+			}
+			body = bytes.ReplaceAll(body, []byte(want), []byte(`data-idle-timeout="3"`))
+		}
+		for k, vals := range rec.Header() {
+			for _, v := range vals {
+				w.Header().Add(k, v)
+			}
+		}
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write(body)
+	}))
 	defer ts.Close()
 	ctx := browserContext(t)
 
 	loginInBrowser(t, ctx, ts.URL)
 
 	// Activity before the timeout is due must keep the session alive.
-	time.Sleep(2 * time.Second)
+	time.Sleep(1 * time.Second)
 	if _, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
 		`document.dispatchEvent(new MouseEvent("mousemove")), true`)); err != nil {
 		t.Fatalf("dispatch activity: %v", err)
 	}
-	time.Sleep(4 * time.Second) // 6 s after loading, the original deadline
+	time.Sleep(2 * time.Second) // 3 s after loading, the original deadline
 	ok, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`location.pathname === "/settings"`))
 	if err != nil {
 		t.Fatalf("read the location: %v", err)
@@ -514,10 +535,10 @@ func TestAdminIdleLogoutInBrowser(t *testing.T) {
 		t.Fatal("the session ended even though there was activity")
 	}
 
-	// With no further activity the idle log-out fires about 6 s later.
+	// With no further activity the idle log-out fires about 3 s after the activity.
 	if err := waitForTimeout(ctx,
 		`location.pathname === "/login" && document.querySelector("#login-form") !== null`,
-		20*time.Second); err != nil {
+		10*time.Second); err != nil {
 		t.Fatalf("the idle log-out did not happen: %v", err)
 	}
 	if n := countRows(t, sqlDB, "sessions"); n != 0 {

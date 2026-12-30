@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -13,7 +14,29 @@ import (
 // a change made behind the page's back appears without a reload.
 func TestTablePagePollsInBrowser(t *testing.T) {
 	h, sqlDB := newTestServer(t)
-	ts := httptest.NewServer(h)
+	exec(t, sqlDB, `UPDATE settings SET table_poll_seconds = 1`)
+	polled := make(chan struct{}, 1)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isHTMX(r) && r.URL.Query().Get("v") != "" {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, r)
+			if rec.Code == http.StatusNoContent {
+				select {
+				case polled <- struct{}{}:
+				default:
+				}
+			}
+			for k, vals := range rec.Header() {
+				for _, v := range vals {
+					w.Header().Add(k, v)
+				}
+			}
+			w.WriteHeader(rec.Code)
+			_, _ = w.Write(rec.Body.Bytes())
+			return
+		}
+		h.ServeHTTP(w, r)
+	}))
 	defer ts.Close()
 	ctx := browserContext(t)
 
@@ -30,7 +53,11 @@ func TestTablePagePollsInBrowser(t *testing.T) {
 	}
 
 	// An unchanged poll must answer 204, so htmx leaves the element alone.
-	time.Sleep(6 * time.Second) // one poll interval, plus room for the answer
+	select {
+	case <-polled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no unchanged poll answered 204")
+	}
 	same, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
 		`document.querySelector('#table-grid') === window.__grid`))
 	if err != nil {
