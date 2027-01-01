@@ -80,6 +80,7 @@ func (s *Server) processScan(ctx context.Context, code, reqIP string) scanRespon
 	scanType, scanData := parseScanCode(code)
 	clientIP := ""
 	userID := int64(0)
+	visitorID := int64(0)
 	resp := scanResponse{CodeValue: code}
 
 	switch {
@@ -104,9 +105,18 @@ func (s *Server) processScan(ctx context.Context, code, reqIP string) scanRespon
 		} else {
 			userID = id
 		}
+	case scanType == scans.TypeVisitor:
+		id, ok := s.visitorID(ctx, scanData)
+		if !ok {
+			log.Printf("scan: invalid visitor code: %s", code)
+			resp.Code = "ERROR: Invalid or unknown visitor code"
+			scanType, scanData = scans.TypeInvalid, code
+		} else {
+			visitorID = id
+		}
 	}
 
-	s.recordWebhookScan(ctx, reqIP, scanType, scanData, clientIP, userID)
+	s.recordWebhookScan(ctx, reqIP, scanType, scanData, clientIP, userID, visitorID)
 
 	if scanType != scans.TypeInvalid {
 		log.Printf("scan: QR code: %s", code)
@@ -118,13 +128,25 @@ func (s *Server) processScan(ctx context.Context, code, reqIP string) scanRespon
 // userID returns the numeric user ID at the start of data when it has a row in
 // the users table.
 func (s *Server) userID(ctx context.Context, data string) (int64, bool) {
+	return s.recordID(ctx, "users", data)
+}
+
+// visitorID returns the numeric visitor ID at the start of data when it has a
+// row in the visitors table.
+func (s *Server) visitorID(ctx context.Context, data string) (int64, bool) {
+	return s.recordID(ctx, "visitors", data)
+}
+
+// recordID returns the numeric ID at the start of data when it has a row in the
+// named table.
+func (s *Server) recordID(ctx context.Context, table, data string) (int64, bool) {
 	idPart, _, _ := strings.Cut(data, ":")
 	id, err := strconv.ParseInt(idPart, 10, 64)
 	if err != nil || id <= 0 {
 		return 0, false
 	}
 	var one int
-	err = s.db.QueryRowContext(ctx, `SELECT 1 FROM users WHERE id = ?`, id).Scan(&one)
+	err = s.db.QueryRowContext(ctx, `SELECT 1 FROM `+table+` WHERE id = ?`, id).Scan(&one)
 	switch {
 	case err == nil:
 		return id, true
@@ -149,7 +171,7 @@ func isIPv4(s string) bool {
 }
 
 // recordWebhookScan writes the scan, and maintains the scanners table.
-func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanData, clientIP string, userID int64) string {
+func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanData, clientIP string, userID, visitorID int64) string {
 	ts := s.scanTimestamp(ctx)
 
 	if scanType == scans.TypeFXStart {
@@ -197,6 +219,15 @@ func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanDat
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO logins (timestamp, user_id) VALUES (?, ?)`,
 			ts[:len(localtime.Layout)], userID); err != nil {
+			log.Printf("scan: database error: %v", err)
+			return clientIP
+		}
+		consumed = 1
+	}
+	if visitorID > 0 {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO visits (timestamp, visitor_id) VALUES (?, ?)`,
+			ts[:len(localtime.Layout)], visitorID); err != nil {
 			log.Printf("scan: database error: %v", err)
 			return clientIP
 		}

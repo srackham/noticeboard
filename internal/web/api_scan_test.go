@@ -57,13 +57,13 @@ func TestScanWebhookRecordsOtherType(t *testing.T) {
 		return []string{"scanner.lan.", "second.lan."}, nil
 	}
 
-	body := `{"code":"visitor:ABC-123"}`
+	body := `{"code":"vehicle:ABC-123"}`
 	rec, resp := postScan(t, h, "192.0.2.10", body)
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want application/json", got)
 	}
-	if resp.Code != "Scan code" || resp.CodeValue != "visitor:ABC-123" {
-		t.Errorf("response = %+v, want Scan code and visitor:ABC-123", resp)
+	if resp.Code != "Scan code" || resp.CodeValue != "vehicle:ABC-123" {
+		t.Errorf("response = %+v, want Scan code and vehicle:ABC-123", resp)
 	}
 
 	var timestamp, scannerIP, clientIP, typ, data string
@@ -75,7 +75,7 @@ func TestScanWebhookRecordsOtherType(t *testing.T) {
 	if want := localtime.FormatSecondsIn(fixedNow, time.Local); timestamp != want {
 		t.Errorf("timestamp = %q, want %q", timestamp, want)
 	}
-	if consumed != 0 || scannerIP != "192.0.2.10" || clientIP != "" || typ != "visitor" || data != "ABC-123" {
+	if consumed != 0 || scannerIP != "192.0.2.10" || clientIP != "" || typ != "vehicle" || data != "ABC-123" {
 		t.Errorf("stored scan = consumed %d, %q, %q, %q, %q", consumed, scannerIP, clientIP, typ, data)
 	}
 	if looked != "192.0.2.10" {
@@ -98,7 +98,7 @@ func TestScanWebhookRecordsOtherType(t *testing.T) {
 	if !strings.Contains(logged, "192.0.2.141 scan: response: "+rec.Body.String()) {
 		t.Errorf("console missing response with the response IP: %q", logged)
 	}
-	if !strings.Contains(logged, "scan: QR code: visitor:ABC-123") {
+	if !strings.Contains(logged, "scan: QR code: vehicle:ABC-123") {
 		t.Errorf("console missing scan line: %q", logged)
 	}
 }
@@ -272,6 +272,87 @@ func TestScanWebhookInvalidOrUnknownUser(t *testing.T) {
 	}
 	if n != 3 {
 		t.Errorf("invalid scans = %d, want 3", n)
+	}
+}
+
+func TestScanWebhookValidVisitorRecordsVisit(t *testing.T) {
+	h, sqlDB := newTestServer(t)
+	console := captureLog(t)
+	exec(t, sqlDB, `INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip)
+		VALUES ('Front', '192.0.2.30', 'Desk', '198.51.100.30')`)
+	exec(t, sqlDB, `INSERT INTO visitors (id, name) VALUES (7, 'Jane Doe')`)
+
+	_, resp := postScan(t, h, "192.0.2.30", `{"code":"  visitor:7:Jane Doe  "}`)
+	if resp.Code != "Scan code" || resp.CodeValue != "visitor:7:Jane Doe" {
+		t.Errorf("response = %+v, want Scan code and visitor:7:Jane Doe", resp)
+	}
+	var consumed int
+	var typ, data, clientIP string
+	if err := sqlDB.QueryRow(`SELECT consumed, type, data, client_ip FROM scans`).
+		Scan(&consumed, &typ, &data, &clientIP); err != nil {
+		t.Fatalf("read scan: %v", err)
+	}
+	if consumed != 1 || typ != "visitor" || data != "7:Jane Doe" || clientIP != "198.51.100.30" {
+		t.Errorf("stored scan = %d/%q/%q/%q", consumed, typ, data, clientIP)
+	}
+	var visitTS string
+	var visitorID int64
+	if err := sqlDB.QueryRow(`SELECT timestamp, visitor_id FROM visits`).Scan(&visitTS, &visitorID); err != nil {
+		t.Fatalf("read visit: %v", err)
+	}
+	if want := localtime.FormatIn(fixedNow, time.Local); visitTS != want || visitorID != 7 {
+		t.Errorf("visit = %q/%d, want %q/7", visitTS, visitorID, want)
+	}
+	if !strings.Contains(console.String(), "scan: QR code: visitor:7:Jane Doe") {
+		t.Errorf("console missing scan line: %q", console.String())
+	}
+}
+
+func TestScanWebhookInvalidOrUnknownVisitor(t *testing.T) {
+	h, sqlDB := newTestServer(t)
+	console := captureLog(t)
+	exec(t, sqlDB, `INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip)
+		VALUES ('Front', '192.0.2.31', 'Desk', '198.51.100.31')`)
+	exec(t, sqlDB, `INSERT INTO visitors (id, name) VALUES (1, 'Jane Doe')`)
+
+	for _, tc := range []struct {
+		body string
+		code string
+	}{
+		{`{"code":"visitor:abc:Bad ID"}`, "visitor:abc:Bad ID"},
+		{`{"code":"visitor:999:Unknown Visitor"}`, "visitor:999:Unknown Visitor"},
+		{`{"code":"visitor::Blank ID"}`, "visitor::Blank ID"},
+	} {
+		_, resp := postScan(t, h, "192.0.2.31", tc.body)
+		if resp.Code != "ERROR: Invalid or unknown visitor code" || resp.CodeValue != tc.code {
+			t.Errorf("code %q: response = %+v, want ERROR: Invalid or unknown visitor code", tc.code, resp)
+		}
+	}
+	if !strings.Contains(console.String(), "scan: invalid visitor code: visitor:abc:Bad ID") {
+		t.Errorf("console missing invalid visitor code line: %q", console.String())
+	}
+	rows, err := sqlDB.Query(`SELECT type, data, consumed, client_ip FROM scans ORDER BY id`)
+	if err != nil {
+		t.Fatalf("query scans: %v", err)
+	}
+	defer rows.Close()
+	i := 0
+	for rows.Next() {
+		var typ, data, clientIP string
+		var consumed int
+		if err := rows.Scan(&typ, &data, &consumed, &clientIP); err != nil {
+			t.Fatalf("scan row: %v", err)
+		}
+		if typ != "invalid" || consumed != 0 || clientIP != "198.51.100.31" {
+			t.Errorf("scan row %d = %q/%q/%d/%q, want invalid with scanner client IP", i, typ, data, consumed, clientIP)
+		}
+		i++
+	}
+	if i != 3 {
+		t.Errorf("scan rows = %d, want 3", i)
+	}
+	if n := countRows(t, sqlDB, "visits"); n != 0 {
+		t.Errorf("visits rows = %d, want 0 for invalid visitor codes", n)
 	}
 }
 
@@ -460,8 +541,8 @@ func TestScanWebhookDatabaseErrorOnlyLogs(t *testing.T) {
 	exec(t, sqlDB, `INSERT INTO scanners (scanner_ip) VALUES ('192.0.2.25')`)
 	exec(t, sqlDB, `DROP TABLE scans`)
 
-	_, resp := postScan(t, h, "192.0.2.25", `{"code":"visitor:DB-FAIL"}`)
-	if resp.Code != "Scan code" || resp.CodeValue != "visitor:DB-FAIL" {
+	_, resp := postScan(t, h, "192.0.2.25", `{"code":"vehicle:DB-FAIL"}`)
+	if resp.Code != "Scan code" || resp.CodeValue != "vehicle:DB-FAIL" {
 		t.Errorf("response = %+v, want normal reply despite database error", resp)
 	}
 	if !strings.Contains(console.String(), "scan: database error:") {
