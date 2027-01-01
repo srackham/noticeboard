@@ -29,9 +29,9 @@ func (t *Logins) Slug() string { return "logins" }
 // Title is the page heading.
 func (t *Logins) Title() string { return "Logins" }
 
-// Columns are the table's columns, in schema order.
+// Columns are the table's columns, including the derived user_name.
 func (t *Logins) Columns() []string {
-	return []string{"id", "timestamp", "user_id"}
+	return []string{"id", "timestamp", "user_id", "user_name"}
 }
 
 // Fields are the editable columns: every column except the ID.
@@ -73,6 +73,7 @@ func (t *Logins) List(ctx context.Context, pg Paging, search string, order Order
 				strconv.FormatInt(l.ID, 10),
 				l.Timestamp,
 				strconv.FormatInt(l.UserID, 10),
+				l.UserName,
 			},
 		}
 	}

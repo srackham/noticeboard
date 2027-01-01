@@ -19,6 +19,7 @@ type Login struct {
 	ID        int64
 	Timestamp string
 	UserID    int64
+	UserName  string // derived from the users table; read-only
 }
 
 // Values are a login's editable column values.
@@ -93,7 +94,7 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order str
 	defer tx.Rollback()
 
 	var total int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM logins`+where, args...).Scan(&total); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*)`+fromLogins+where, args...).Scan(&total); err != nil {
 		return Page{}, fmt.Errorf("count logins: %w", err)
 	}
 	number, pages := paging.Clamp(page, total, size)
@@ -103,7 +104,7 @@ func ListPage(ctx context.Context, db *sql.DB, page, size int, search, order str
 	offset := (number - 1) * size
 
 	args = append(args, size, offset)
-	rows, err := tx.QueryContext(ctx, `SELECT `+columns+` FROM logins`+where+
+	rows, err := tx.QueryContext(ctx, `SELECT `+columns+fromLogins+where+
 		orderClause(order, desc)+` LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return Page{}, fmt.Errorf("list logins: %w", err)
@@ -133,18 +134,23 @@ func orderClause(column string, desc bool) string {
 	}
 	switch column {
 	case "id", "timestamp", "user_id":
-		return " ORDER BY " + column + direction + ", id"
+		return " ORDER BY logins." + column + direction + ", logins.id"
+	case "user_name":
+		return " ORDER BY user_name" + direction + ", logins.id"
 	}
-	return " ORDER BY timestamp DESC, id"
+	return " ORDER BY logins.timestamp DESC, logins.id"
 }
 
-// columns are the table's columns, in schema order.
-const columns = `id, timestamp, user_id`
+// fromLogins joins each login to its user so user_name can be read and searched.
+const fromLogins = ` FROM logins LEFT JOIN users ON users.id = logins.user_id`
+
+// columns are the table's columns, including the derived user_name.
+const columns = `logins.id, logins.timestamp, logins.user_id, COALESCE(users.first_name || ' ' || users.last_name, '') AS user_name`
 
 // scanLogin reads one login from a row of columns.
 func scanLogin(rows *sql.Rows) (Login, error) {
 	var l Login
-	err := rows.Scan(&l.ID, &l.Timestamp, &l.UserID)
+	err := rows.Scan(&l.ID, &l.Timestamp, &l.UserID, &l.UserName)
 	if err != nil {
 		return Login{}, fmt.Errorf("read login: %w", err)
 	}
@@ -153,9 +159,9 @@ func scanLogin(rows *sql.Rows) (Login, error) {
 
 // Get returns the login with the given ID, or ErrNotFound.
 func Get(ctx context.Context, db *sql.DB, id int64) (Login, error) {
-	row := db.QueryRowContext(ctx, `SELECT `+columns+` FROM logins WHERE id = ?`, id)
+	row := db.QueryRowContext(ctx, `SELECT `+columns+fromLogins+` WHERE logins.id = ?`, id)
 	var l Login
-	err := row.Scan(&l.ID, &l.Timestamp, &l.UserID)
+	err := row.Scan(&l.ID, &l.Timestamp, &l.UserID, &l.UserName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Login{}, ErrNotFound
 	}
@@ -241,10 +247,11 @@ func searchFilter(search string) (string, []any) {
 		return "", nil
 	}
 	pattern := "%" + escapeLike(search) + "%"
-	where := ` WHERE (CAST(id AS TEXT) LIKE ? ESCAPE '\'
-		OR timestamp LIKE ? ESCAPE '\'
-		OR CAST(user_id AS TEXT) LIKE ? ESCAPE '\')`
-	args := []any{pattern, pattern, pattern}
+	where := ` WHERE (CAST(logins.id AS TEXT) LIKE ? ESCAPE '\'
+		OR logins.timestamp LIKE ? ESCAPE '\'
+		OR CAST(logins.user_id AS TEXT) LIKE ? ESCAPE '\'
+		OR (users.first_name || ' ' || users.last_name) LIKE ? ESCAPE '\')`
+	args := []any{pattern, pattern, pattern, pattern}
 	return where, args
 }
 

@@ -1,9 +1,11 @@
 package web
 
 import (
+	"encoding/csv"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -137,7 +139,7 @@ func TestLoginsTablePageAndCRUD(t *testing.T) {
 	}
 
 	body = tableFullPage(t, h, c, loginsPath)
-	for _, want := range []string{">timestamp <span", ">user_id</a>", "2026-12-09 01:05", strconv.FormatInt(userID, 10)} {
+	for _, want := range []string{">timestamp <span", ">user_id</a>", ">user_name</a>", "2026-12-09 01:05", strconv.FormatInt(userID, 10), "Ada Lovelace"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("logins grid missing %q:\n%s", want, body)
 		}
@@ -160,6 +162,57 @@ func TestLoginsTablePageAndCRUD(t *testing.T) {
 	}
 	if n := countRows(t, sqlDB, "logins"); n != 0 {
 		t.Errorf("logins rows = %d after delete, want 0", n)
+	}
+}
+
+func TestLoginsUserNameSearchOrderAndExport(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+	exec(t, sqlDB, `INSERT INTO users (pin, first_name, last_name) VALUES ('0123', 'Ada', 'Lovelace')`)
+	exec(t, sqlDB, `INSERT INTO users (pin, first_name, last_name) VALUES ('0456', 'Grace', 'Hopper')`)
+	exec(t, sqlDB, `INSERT INTO logins (timestamp, user_id) VALUES ('2026-12-09 01:05', 1)`)
+	exec(t, sqlDB, `INSERT INTO logins (timestamp, user_id) VALUES ('2026-12-09 02:05', 2)`)
+
+	// Search matches the derived full name.
+	body := tableBody(t, h, c, loginsPath+"?q=Lovelace")
+	if n := strings.Count(body, `data-testid="table-row"`); n != 1 {
+		t.Fatalf("rows matching Lovelace = %d, want 1:\n%s", n, body)
+	}
+	if !strings.Contains(body, "Ada Lovelace") || strings.Contains(body, "Grace Hopper") {
+		t.Errorf("search by user_name returned the wrong rows:\n%s", body)
+	}
+
+	// The user_name heading sorts the grid.
+	body = tableBody(t, h, c, loginsPath+"?sort=user_name&dir=desc")
+	graceAt := strings.Index(body, "Grace Hopper")
+	adaAt := strings.Index(body, "Ada Lovelace")
+	if graceAt < 0 || adaAt < 0 || graceAt > adaAt {
+		t.Errorf("sort=user_name&dir=desc did not put Grace before Ada:\n%s", body)
+	}
+
+	// A user rename appears without changing the login row.
+	exec(t, sqlDB, `UPDATE users SET first_name = 'Augusta' WHERE id = 1`)
+	body = tableBody(t, h, c, loginsPath)
+	if !strings.Contains(body, "Augusta Lovelace") || strings.Contains(body, "Ada Lovelace") {
+		t.Errorf("renamed user not shown in logins grid:\n%s", body)
+	}
+
+	// The export has the derived column and its value.
+	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet,
+		loginsPath+"/export?format=csv&q=Augusta", nil), c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("export status = %d, want 200", rec.Code)
+	}
+	rows, err := csv.NewReader(strings.NewReader(rec.Body.String())).ReadAll()
+	if err != nil {
+		t.Fatalf("read CSV: %v", err)
+	}
+	if got, want := rows[0], []string{"id", "timestamp", "user_id", "user_name"}; !slices.Equal(got, want) {
+		t.Errorf("CSV header = %v, want %v", got, want)
+	}
+	if len(rows) != 2 || rows[1][3] != "Augusta Lovelace" {
+		t.Errorf("filtered CSV rows = %v, want one row with Augusta Lovelace", rows)
 	}
 }
 
