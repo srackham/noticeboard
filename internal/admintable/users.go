@@ -45,7 +45,7 @@ func (t *Users) Fields() []Field {
 
 // DefaultOrder returns the grid's default ordering.
 func (t *Users) DefaultOrder() Order {
-	return Order{Column: "id"}
+	return Order{Column: "first_name"}
 }
 
 // Defaults returns a new record's values.
