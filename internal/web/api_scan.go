@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -88,6 +89,7 @@ func (s *Server) processScan(ctx context.Context, code, reqIP string) scanRespon
 	kind := scanKindOther
 	scanType, scanData := typ, data
 	clientIP := ""
+	userID := int64(0)
 	resp := scanResponse{CodeValue: code}
 
 	switch {
@@ -108,12 +110,23 @@ func (s *Server) processScan(ctx context.Context, code, reqIP string) scanRespon
 			kind = scanKindFXStart
 			clientIP = data
 		}
+	case typ == scans.TypeUser:
+		id, ok := s.userID(ctx, data)
+		if !ok {
+			kind = scanKindInvalid
+			log.Printf("scan: invalid user code: %s", code)
+			resp.Code = "ERROR: Invalid or unknown user"
+			scanType = scans.TypeInvalid
+			scanData = code
+		} else {
+			userID = id
+		}
 	default:
 		scanType = typ
 		scanData = data
 	}
 
-	s.recordWebhookScan(ctx, reqIP, scanType, scanData, clientIP, kind)
+	s.recordWebhookScan(ctx, reqIP, scanType, scanData, clientIP, kind, userID)
 
 	switch kind {
 	case scanKindInvalid:
@@ -123,6 +136,27 @@ func (s *Server) processScan(ctx context.Context, code, reqIP string) scanRespon
 		resp.Code = "Scan code"
 	}
 	return resp
+}
+
+// userID returns the numeric user ID at the start of data when it has a row in
+// the users table.
+func (s *Server) userID(ctx context.Context, data string) (int64, bool) {
+	idPart, _, _ := strings.Cut(data, ":")
+	id, err := strconv.ParseInt(idPart, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	var one int
+	err = s.db.QueryRowContext(ctx, `SELECT 1 FROM users WHERE id = ?`, id).Scan(&one)
+	switch {
+	case err == nil:
+		return id, true
+	case errors.Is(err, sql.ErrNoRows):
+		return 0, false
+	default:
+		log.Printf("scan: database error: %v", err)
+		return 0, false
+	}
 }
 
 func parseScanCode(code string) (typ, data string) {
@@ -140,7 +174,7 @@ func isIPv4(s string) bool {
 // recordWebhookScan writes the scan, and maintains the scanners table for
 // fx_start and unknown non-fx scanners. Database errors are logged and leave
 // the reply unchanged.
-func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanData, clientIP string, kind scanKind) string {
+func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanData, clientIP string, kind scanKind, userID int64) string {
 	ts := s.scanTimestamp(ctx)
 
 	if kind == scanKindFXStart {
@@ -150,21 +184,21 @@ func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanDat
 
 	scannerExists := true
 	scannerName := ""
-	if kind == scanKindOther {
-		err := s.db.QueryRowContext(ctx,
-			`SELECT COALESCE(client_ip, '') FROM scanners WHERE scanner_ip = ?`, reqIP).Scan(&clientIP)
-		switch {
-		case err == nil:
-		case errors.Is(err, sql.ErrNoRows):
-			scannerExists = false
-			clientIP = ""
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(client_ip, '') FROM scanners WHERE scanner_ip = ?`, reqIP).Scan(&clientIP)
+	switch {
+	case err == nil:
+	case errors.Is(err, sql.ErrNoRows):
+		scannerExists = false
+		clientIP = ""
+		if kind == scanKindOther {
 			dnsCtx, cancel := context.WithTimeout(ctx, dnsLookupTimeout)
 			scannerName = s.reverseLookup(dnsCtx, reqIP)
 			cancel()
-		default:
-			log.Printf("scan: database error: %v", err)
-			clientIP = ""
 		}
+	default:
+		log.Printf("scan: database error: %v", err)
+		clientIP = ""
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -183,7 +217,18 @@ func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanDat
 		}
 	}
 
-	if err := insertScan(ctx, tx, ts, reqIP, clientIP, scanType, scanData); err != nil {
+	consumed := 0
+	if userID > 0 {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO logins (timestamp, user_id) VALUES (?, ?)`,
+			ts[:len(localtime.Layout)], userID); err != nil {
+			log.Printf("scan: database error: %v", err)
+			return clientIP
+		}
+		consumed = 1
+	}
+
+	if err := insertScan(ctx, tx, ts, reqIP, clientIP, scanType, scanData, consumed); err != nil {
 		log.Printf("scan: database error: %v", err)
 		return clientIP
 	}
@@ -241,7 +286,7 @@ func (s *Server) recordFXStart(ctx context.Context, ts, scannerIP, clientIP, sca
 		return
 	}
 
-	if err := insertScan(ctx, tx, ts, scannerIP, clientIP, scanType, scanData); err != nil {
+	if err := insertScan(ctx, tx, ts, scannerIP, clientIP, scanType, scanData, 0); err != nil {
 		log.Printf("scan: database error: %v", err)
 		return
 	}
@@ -250,11 +295,11 @@ func (s *Server) recordFXStart(ctx context.Context, ts, scannerIP, clientIP, sca
 	}
 }
 
-func insertScan(ctx context.Context, tx *sql.Tx, ts, scannerIP, clientIP, scanType, scanData string) error {
+func insertScan(ctx context.Context, tx *sql.Tx, ts, scannerIP, clientIP, scanType, scanData string, consumed int) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO scans (timestamp, consumed, scanner_ip, client_ip, type, data)
-		VALUES (?, 0, ?, ?, ?, ?)`,
-		ts, scannerIP, clientIP, scanType, scanData)
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		ts, consumed, scannerIP, clientIP, scanType, scanData)
 	if err != nil {
 		return fmt.Errorf("insert scan: %w", err)
 	}

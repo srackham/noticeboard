@@ -191,25 +191,87 @@ func TestScanWebhookInvalidFXFormat(t *testing.T) {
 	}
 }
 
+func TestScanWebhookInvalidScanKeepsScannerClientIP(t *testing.T) {
+	h, sqlDB := newTestServer(t)
+	console := captureLog(t)
+	exec(t, sqlDB, `INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip)
+		VALUES ('Front', '192.0.2.16', 'Desk', '198.51.100.16')`)
+
+	_, resp := postScan(t, h, "192.0.2.16", `{"code":"order:123"}`)
+	if resp.Code != "ERROR: Invalid code type" {
+		t.Errorf("response = %+v, want ERROR: Invalid code type", resp)
+	}
+	var typ, data, clientIP string
+	if err := sqlDB.QueryRow(`SELECT type, data, client_ip FROM scans`).Scan(&typ, &data, &clientIP); err != nil {
+		t.Fatalf("read scan: %v", err)
+	}
+	if typ != "invalid" || data != "order:123" || clientIP != "198.51.100.16" {
+		t.Errorf("stored scan = %q/%q/%q, want invalid/order:123/198.51.100.16", typ, data, clientIP)
+	}
+	if !strings.Contains(console.String(), "scan: invalid code type: order:123") {
+		t.Errorf("console missing invalid code type line: %q", console.String())
+	}
+}
+
 func TestScanWebhookOtherTypeUsesScannerClientIP(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	console := captureLog(t)
 	exec(t, sqlDB, `INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip)
 		VALUES ('Front', '192.0.2.13', 'Desk', '198.51.100.13')`)
+	exec(t, sqlDB, `INSERT INTO users (id, first_name, last_name, pin)
+		VALUES (42, 'Stuart', 'Rackham', '1234')`)
 
 	_, resp := postScan(t, h, "192.0.2.13", `{"code":"  user:42:Stuart Rackham  "}`)
 	if resp.Code != "Scan code" || resp.CodeValue != "user:42:Stuart Rackham" {
 		t.Errorf("response = %+v", resp)
 	}
 	var typ, data, clientIP string
-	if err := sqlDB.QueryRow(`SELECT type, data, client_ip FROM scans`).Scan(&typ, &data, &clientIP); err != nil {
+	var consumed int
+	if err := sqlDB.QueryRow(`SELECT consumed, type, data, client_ip FROM scans`).Scan(&consumed, &typ, &data, &clientIP); err != nil {
 		t.Fatalf("read scan: %v", err)
 	}
-	if typ != "user" || data != "42:Stuart Rackham" || clientIP != "198.51.100.13" {
-		t.Errorf("stored scan = %q/%q/%q", typ, data, clientIP)
+	if consumed != 1 || typ != "user" || data != "42:Stuart Rackham" || clientIP != "198.51.100.13" {
+		t.Errorf("stored scan = %d/%q/%q/%q", consumed, typ, data, clientIP)
+	}
+	var loginTS string
+	var loginUserID int64
+	if err := sqlDB.QueryRow(`SELECT timestamp, user_id FROM logins`).Scan(&loginTS, &loginUserID); err != nil {
+		t.Fatalf("read login: %v", err)
+	}
+	if want := localtime.FormatIn(fixedNow, time.Local); loginTS != want || loginUserID != 42 {
+		t.Errorf("login = %q/%d, want %q/42", loginTS, loginUserID, want)
 	}
 	if !strings.Contains(console.String(), "scan: QR code: user:42:Stuart Rackham") {
 		t.Errorf("console missing scan line: %q", console.String())
+	}
+}
+
+func TestScanWebhookInvalidOrUnknownUser(t *testing.T) {
+	h, sqlDB := newTestServer(t)
+	console := captureLog(t)
+
+	for _, tc := range []struct {
+		body string
+		code string
+	}{
+		{`{"code":"user:abc:Bad ID"}`, "user:abc:Bad ID"},
+		{`{"code":"user:999:Unknown User"}`, "user:999:Unknown User"},
+		{`{"code":"user::Blank ID"}`, "user::Blank ID"},
+	} {
+		_, resp := postScan(t, h, "192.0.2.15", tc.body)
+		if resp.Code != "ERROR: Invalid or unknown user" || resp.CodeValue != tc.code {
+			t.Errorf("code %q: response = %+v, want ERROR: Invalid or unknown user", tc.code, resp)
+		}
+	}
+	if !strings.Contains(console.String(), "scan: invalid user code: user:abc:Bad ID") {
+		t.Errorf("console missing invalid user code line: %q", console.String())
+	}
+	var n int
+	if err := sqlDB.QueryRow(`SELECT COUNT(*) FROM scans WHERE type = 'invalid'`).Scan(&n); err != nil {
+		t.Fatalf("count invalid scans: %v", err)
+	}
+	if n != 3 {
+		t.Errorf("invalid scans = %d, want 3", n)
 	}
 }
 
