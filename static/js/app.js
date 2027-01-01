@@ -103,6 +103,16 @@
     startIdleLogout(idleSeconds);
   }
 
+  // The ID card page's Print button opens the browser print dialog. It is a
+  // listener, not an inline onclick, because the CSP forbids inline scripts.
+  document.body.addEventListener("click", function (evt) {
+    var target = evt.target;
+    var print = target && target.closest && target.closest("[data-print]");
+    if (print) {
+      window.print();
+    }
+  });
+
   // The login form's Cancel link goes back to the page it came from.
   document.body.addEventListener("click", function (evt) {
     var target = evt.target;

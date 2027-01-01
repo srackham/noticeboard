@@ -48,6 +48,19 @@ type Table interface {
 	Delete(ctx context.Context, id int64) error
 }
 
+// IDCard is the content of a record's printable ID card.
+type IDCard struct {
+	Name   string
+	QRText string
+}
+
+// IDCardTable is implemented by tables whose records have an ID card page.
+type IDCardTable interface {
+	// IDCard returns the card content for the record with the given ID, or
+	// ErrNotFound.
+	IDCard(ctx context.Context, id int64) (IDCard, error)
+}
+
 // Paging is a page request. Page is 1-based. List returns the page actually
 // shown, which may differ after clamping.
 type Paging struct {

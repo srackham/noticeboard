@@ -67,6 +67,38 @@
 </html>
 {{end}}
 
+{{define "table-id-card-page"}}<!DOCTYPE html>
+<html lang="en" class="admin">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · Noticeboard</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body class="admin with-sidebar"{{if .IdleTimeout}} data-idle-timeout="{{.IdleTimeout}}"{{end}}>
+  {{template "admin-sidebar" .Sidebar}}
+  <main class="admin-main full">
+    <header class="admin-bar">
+      <h1>{{.Title}}</h1>
+      {{template "admin-sidebar-toggle"}}
+    </header>
+
+    <section class="panel id-card-panel" data-testid="id-card-panel">
+      <div class="id-card" data-testid="id-card">
+        <div class="id-card-name">{{.Name}}</div>
+        <img class="id-card-qr" src="{{.QRURL}}" width="120" height="120" alt="QR code for {{.Name}}">
+      </div>
+      <div class="id-card-actions no-print">
+        <button type="button" class="no-print" data-print>Print</button>
+        <a class="button no-print" href="{{.CloseURL}}">Close</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
+{{end}}
+
 {{/* The grid polls itself. outerHTML is required: the swapped fragment carries
      the next poll URL, with the content version it was rendered from. */}}
 {{define "table-grid"}}
@@ -108,6 +140,9 @@
     <tr data-testid="table-row" data-record-id="{{.ID}}">
       <td class="actions">
         <a class="button" href="{{.RecordURL}}">Open</a>
+        {{- if .IDCardURL}}
+        <a class="button" href="{{.IDCardURL}}">ID Card</a>
+        {{- end}}
         <button type="button" hx-delete="{{.DeleteURL}}" hx-confirm="{{.Confirm}}" hx-swap="none">Delete</button>
       </td>
       {{- range .Cells}}<td>{{.}}</td>{{end}}

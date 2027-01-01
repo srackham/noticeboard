@@ -694,3 +694,83 @@ body.admin.sidebar-hidden .admin-sidebar {
   padding: 0.3rem 0.7rem;
   cursor: pointer;
 }
+
+
+/* Printable ID card page. The card is standard ID-1 size (85.6 x 53.98 mm). */
+.id-card {
+  box-sizing: border-box;
+  width: 85.6mm;
+  height: 53.98mm;
+  padding: 4mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4mm;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #222;
+  border-radius: 3mm;
+}
+
+.id-card-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.id-card-qr {
+  flex: none;
+  width: 35mm;
+  height: 35mm;
+}
+
+.id-card-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.id-card-actions button,
+.id-card-actions .button {
+  font: inherit;
+  padding: 0.3rem 0.6rem;
+  color: #000;
+  text-decoration: none;
+  background: #efefef;
+  border: 1px solid #767676;
+  border-radius: 2px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+@media print {
+  .no-print,
+  .admin-sidebar,
+  .admin-bar {
+    display: none !important;
+  }
+
+  html.admin,
+  html.admin body {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+
+  body.admin.with-sidebar {
+    padding-left: 0;
+  }
+
+  body.admin.with-sidebar .admin-main {
+    margin: 0;
+    padding: 0;
+  }
+
+  .id-card-panel {
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: #fff;
+  }
+}

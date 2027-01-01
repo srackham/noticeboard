@@ -107,6 +107,19 @@ func (t *Users) Delete(ctx context.Context, id int64) error {
 	return mapUsersError(users.Delete(ctx, t.db, id))
 }
 
+// IDCard returns the user's name and the payload for their QR code.
+func (t *Users) IDCard(ctx context.Context, id int64) (IDCard, error) {
+	u, err := users.Get(ctx, t.db, id)
+	if err != nil {
+		return IDCard{}, mapUsersError(err)
+	}
+	name := u.FirstName + " " + u.LastName
+	return IDCard{
+		Name:   name,
+		QRText: fmt.Sprintf("user:%d:%s", u.ID, name),
+	}, nil
+}
+
 // parseUsersValues converts the form's text values.
 func parseUsersValues(v Values) users.Values {
 	return users.Values{

@@ -72,6 +72,7 @@ type tableRow struct {
 	ID        int64
 	Cells     []string // one raw value per column
 	RecordURL string
+	IDCardURL string // empty unless the table offers ID cards
 	DeleteURL string
 	Confirm   string // the hx-confirm text for Delete
 }
@@ -257,6 +258,14 @@ func (q tableQuery) gridQuery() string {
 	return v.Encode()
 }
 
+// idCardURL is the record's ID card page, or empty when the table has none.
+func idCardURL(slug string, id int64, hasIDCard bool) string {
+	if !hasIDCard {
+		return ""
+	}
+	return "/tables/" + slug + "/id-card/" + strconv.FormatInt(id, 10)
+}
+
 // tableAction is the create route's URL, carrying the grid state so Close and
 // a rejected save return to the same grid page.
 func tableAction(slug string, q tableQuery) string {
@@ -278,7 +287,7 @@ func sortURL(slug, column string, q tableQuery, order admintable.Order) string {
 
 // newTableView builds the grid data from a page of records, the grid state, the
 // table's columns whose headings sort the grid, and the table's default order.
-func newTableView(slug string, p admintable.Page, q tableQuery, columns []string, defaultOrder admintable.Order) tableView {
+func newTableView(slug string, p admintable.Page, q tableQuery, columns []string, defaultOrder admintable.Order, hasIDCard bool) tableView {
 	q = q.withPage(p.Number)
 	order := q.Order
 	if order.Column == "" {
@@ -320,6 +329,7 @@ func newTableView(slug string, p admintable.Page, q tableQuery, columns []string
 			ID:        row.ID,
 			Cells:     row.Cells,
 			RecordURL: recordPageURL(slug, row.ID, q),
+			IDCardURL: idCardURL(slug, row.ID, hasIDCard),
 			DeleteURL: recordURL(slug, row.ID, q),
 			Confirm:   "Delete record " + strconv.FormatInt(row.ID, 10) + "?",
 		}
@@ -333,7 +343,8 @@ func (s *Server) loadGrid(r *http.Request, t admintable.Table, q tableQuery) (ta
 	if err != nil {
 		return tableView{}, err
 	}
-	return newTableView(t.Slug(), p, q, t.Columns(), t.DefaultOrder()), nil
+	_, hasIDCard := t.(admintable.IDCardTable)
+	return newTableView(t.Slug(), p, q, t.Columns(), t.DefaultOrder(), hasIDCard), nil
 }
 
 // loadLiveGrid lists one page and adds the polling attributes. It also returns
@@ -665,6 +676,80 @@ func (s *Server) handleTableRecord(w http.ResponseWriter, r *http.Request) {
 	closeURL := q.gridURL(t.Slug())
 	form := newTableFormView(t, id, recordURL(t.Slug(), id, q), closeURL, values, nil, "", storedHints)
 	s.renderTableRecordPage(w, r, t, id, form)
+}
+
+// tableIDCardView is the data for a record's printable ID card page.
+type tableIDCardView struct {
+	Title       string
+	Name        string
+	QRURL       string
+	CloseURL    string
+	Sidebar     sidebarView
+	IdleTimeout int // seconds without user activity; 0 when not logged in
+}
+
+// handleTableSubroute serves the routes below /tables/{table}/{id}: the ID
+// card page and the old record edit redirect. One pattern avoids a ServeMux
+// conflict between the id-card literal and the edit literal.
+func (s *Server) handleTableSubroute(w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("id") == "id-card" {
+		s.handleTableIDCard(w, r, r.PathValue("action"))
+		return
+	}
+	if r.PathValue("action") == "edit" {
+		s.handleTableEditRedirect(w, r)
+		return
+	}
+	http.NotFound(w, r)
+}
+
+// handleTableIDCard serves the printable ID card for a record.
+func (s *Server) handleTableIDCard(w http.ResponseWriter, r *http.Request, idValue string) {
+	t, ok := s.tableFor(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	cardTable, ok := t.(admintable.IDCardTable)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	id, err := strconv.ParseInt(idValue, 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	card, err := cardTable.IDCard(r.Context(), id)
+	if errors.Is(err, admintable.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	st, err := settings.Get(r.Context(), s.db)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	loggedIn, err := s.hasSession(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	view := tableIDCardView{
+		Title:    "ID Card",
+		Name:     card.Name,
+		QRURL:    "/qr?t=" + url.QueryEscape(card.QRText),
+		CloseURL: "/tables/" + t.Slug(),
+		Sidebar:  sidebarView{Active: t.Slug()},
+	}
+	if loggedIn {
+		view.IdleTimeout = st.LoginTimeoutSeconds()
+	}
+	s.execute(w, r, "table-id-card-page", view, http.StatusOK)
 }
 
 // handleTableEditRedirect sends old record edit URLs to the record page.

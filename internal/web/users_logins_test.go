@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
@@ -159,5 +160,59 @@ func TestLoginsTablePageAndCRUD(t *testing.T) {
 	}
 	if n := countRows(t, sqlDB, "logins"); n != 0 {
 		t.Errorf("logins rows = %d after delete, want 0", n)
+	}
+}
+
+func TestUserIDCardPageAndQRCode(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+	exec(t, sqlDB, `INSERT INTO users (pin, first_name, last_name) VALUES ('0123', 'Ada', 'Lovelace')`)
+	var id int64
+	if err := sqlDB.QueryRow(`SELECT id FROM users`).Scan(&id); err != nil {
+		t.Fatalf("read user id: %v", err)
+	}
+	idText := strconv.FormatInt(id, 10)
+
+	grid := tableFullPage(t, h, c, usersPath)
+	for _, want := range []string{
+		`href="` + usersPath + `/id-card/` + idText + `"`,
+		`>ID Card</a>`,
+	} {
+		if !strings.Contains(grid, want) {
+			t.Errorf("users grid missing %q:\n%s", want, grid)
+		}
+	}
+
+	body := tableFullPage(t, h, c, usersPath+"/id-card/"+idText)
+	for _, want := range []string{
+		"Ada Lovelace",
+		`src="/qr?t=user%3A` + idText + `%3AAda&#43;Lovelace"`,
+		`class="no-print" data-print>Print</button>`,
+		`href="` + usersPath + `">Close</a>`,
+		`data-testid="id-card"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("ID card page missing %q:\n%s", want, body)
+		}
+	}
+
+	qrReq := httptest.NewRequest(http.MethodGet, "/qr?t="+url.QueryEscape("user:"+idText+":Ada Lovelace"), nil)
+	qr := serve(h, qrReq)
+	if qr.Code != http.StatusOK || qr.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("QR status = %d, Content-Type = %q", qr.Code, qr.Header().Get("Content-Type"))
+	}
+	if got := qr.Body.Bytes(); len(got) < 8 || string(got[:8]) != "\x89PNG\r\n\x1a\n" {
+		t.Errorf("QR response is not a PNG")
+	}
+
+	if rec := serve(h, httptest.NewRequest(http.MethodGet, "/qr", nil)); rec.Code != http.StatusNotFound {
+		t.Errorf("empty QR text status = %d, want 404", rec.Code)
+	}
+	if rec := serve(h, httptest.NewRequest(http.MethodGet, usersPath+"/id-card/999", nil)); rec.Code != http.StatusNotFound {
+		t.Errorf("missing user ID card status = %d, want 404", rec.Code)
+	}
+	if rec := serve(h, httptest.NewRequest(http.MethodGet, "/tables/clocks/id-card/1", nil)); rec.Code != http.StatusNotFound {
+		t.Errorf("table without ID cards status = %d, want 404", rec.Code)
 	}
 }

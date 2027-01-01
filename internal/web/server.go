@@ -83,6 +83,9 @@ func (s *Server) Handler() http.Handler {
 	// Administration. The login page and its POST are public. The settings page
 	// and the table pages are public to view; the forms that change data need a
 	// session.
+	// QR code images for ID cards, and the ID card page for a record.
+	mux.HandleFunc("GET /qr", s.handleQR)
+
 	mux.Handle("GET /login", http.HandlerFunc(s.handleLoginPage))
 	mux.Handle("POST /login", requireHTMX(http.HandlerFunc(s.handleLogin)))
 	mux.Handle("POST /logout", s.requireSession(requireHTMX(http.HandlerFunc(s.handleLogout))))
@@ -99,7 +102,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /tables/{table}/export", http.HandlerFunc(s.handleTableExport))
 	mux.Handle("GET /tables/{table}/new", http.HandlerFunc(s.handleTableNew))
 	mux.Handle("POST /tables/{table}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableCreate))))
-	mux.Handle("GET /tables/{table}/{id}/edit", http.HandlerFunc(s.handleTableEditRedirect))
+	mux.Handle("GET /tables/{table}/{id}/{action}", http.HandlerFunc(s.handleTableSubroute))
 	mux.Handle("GET /tables/{table}/{id}", http.HandlerFunc(s.handleTableRecord))
 	mux.Handle("POST /tables/{table}/{id}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableUpdate))))
 	mux.Handle("DELETE /tables/{table}/{id}", s.requireSession(requireHTMX(http.HandlerFunc(s.handleTableDelete))))
