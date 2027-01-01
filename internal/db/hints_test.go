@@ -49,8 +49,8 @@ func TestHintsSchemaAndSeed(t *testing.T) {
 	if err := sqlDB.QueryRow(`SELECT COUNT(*) FROM hints`).Scan(&total); err != nil {
 		t.Fatalf("count hints: %v", err)
 	}
-	if total != 45 {
-		t.Errorf("seeded hints = %d, want 45", total)
+	if total != 52 {
+		t.Errorf("seeded hints = %d, want 52", total)
 	}
 	var mismatch int
 	if err := sqlDB.QueryRow(`SELECT COUNT(*) FROM hints WHERE form <> 'settings' AND hint <> field`).Scan(&mismatch); err != nil {

@@ -41,8 +41,8 @@ func TestHintsListSearchAndCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if p.Total != 46 || len(p.Rows) != 20 {
-		t.Fatalf("list = %+v, want 45 seeded hints plus one on page 1", p)
+	if p.Total != 53 || len(p.Rows) != 20 {
+		t.Fatalf("list = %+v, want 52 seeded hints plus one on page 1", p)
 	}
 	found, err := tbl.List(ctx, Paging{Page: 1, Size: 20}, "Custom hint", Order{})
 	if err != nil || found.Total != 1 {

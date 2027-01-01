@@ -3,7 +3,7 @@
 {{/* admin-sidebar renders the administration menu. Its argument is a
      sidebarView: Active names the current item ("administration",
      "clocks-page", "clocks", "xrates", "ships", "scans", "scanners",
-     "hints", "users", "logins", "xrates-page", or "" for none). */}}
+     "hints", "users", "logins", "visitors", "visits", "xrates-page", or "" for none). */}}
 {{/* admin-enable renders the Enable Administration link that replaces Disable
      Administration after a logout, so the page stays where it is. */}}
 {{define "admin-enable"}}<a class="button" href="/login" data-testid="login">Enable Administration</a>{{end}}
@@ -37,6 +37,8 @@
           <li><a href="/tables/scanners" data-testid="menu-scanners-table"{{if eq .Active "scanners"}} aria-current="page"{{end}}>scanners</a></li>
           <li><a href="/tables/ships" data-testid="menu-ships-table"{{if eq .Active "ships"}} aria-current="page"{{end}}>ships</a></li>
           <li><a href="/tables/users" data-testid="menu-users-table"{{if eq .Active "users"}} aria-current="page"{{end}}>users</a></li>
+          <li><a href="/tables/visitors" data-testid="menu-visitors-table"{{if eq .Active "visitors"}} aria-current="page"{{end}}>visitors</a></li>
+          <li><a href="/tables/visits" data-testid="menu-visits-table"{{if eq .Active "visits"}} aria-current="page"{{end}}>visits</a></li>
           <li><a href="/tables/xrates" data-testid="menu-xrates-table"{{if eq .Active "xrates"}} aria-current="page"{{end}}>xrates</a></li>
         </ul>
       </li>
