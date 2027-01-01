@@ -697,7 +697,7 @@ func TestTableChangesNeedSessionAndHTMX(t *testing.T) {
 		}
 	}
 
-	c := sessionCookie(login(h, adminUsername, adminPassword))
+	c := sessionCookie(login(h, adminPassword))
 	if c == nil {
 		t.Fatal("login did not set a cookie")
 	}

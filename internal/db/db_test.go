@@ -69,8 +69,8 @@ func TestNewerSchemaIsRefused(t *testing.T) {
 	}
 }
 
-// TestAdminTableHasUsernameNotEmail checks the schema the application expects.
-func TestAdminTableHasUsernameNotEmail(t *testing.T) {
+// TestAdminTableHasPasswordOnly checks the schema the application expects.
+func TestAdminTableHasPasswordOnly(t *testing.T) {
 	sqlDB, err := Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
@@ -93,11 +93,68 @@ func TestAdminTableHasUsernameNotEmail(t *testing.T) {
 		}
 		columns[name] = true
 	}
-	if !columns["username"] || !columns["password_hash"] {
-		t.Errorf("admins columns = %v, want username and password_hash", columns)
+	if columns["username"] || columns["email"] {
+		t.Errorf("admins columns = %v, want no username or email column", columns)
 	}
-	if columns["email"] {
-		t.Error("admins still has an email column")
+	if !columns["password_hash"] {
+		t.Errorf("admins columns = %v, want password_hash", columns)
+	}
+}
+
+func TestAdminMigrationRemovesUsernameAndKeepsPassword(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatalf("sql.Open: %v", err)
+	}
+	migs, err := loadMigrations()
+	if err != nil {
+		t.Fatalf("loadMigrations: %v", err)
+	}
+	for _, m := range migs {
+		if m.version > 23 {
+			break
+		}
+		if _, err := raw.Exec(m.sql); err != nil {
+			t.Fatalf("apply %s: %v", m.name, err)
+		}
+	}
+	if _, err := raw.Exec(`
+		INSERT INTO admins (id, username, password_hash) VALUES (1, 'old-name', 'stored-hash');
+		PRAGMA user_version = 23;`); err != nil {
+		t.Fatalf("seed old data: %v", err)
+	}
+	raw.Close()
+
+	sqlDB, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer sqlDB.Close()
+
+	var hash string
+	if err := sqlDB.QueryRow(`SELECT password_hash FROM admins WHERE id = 1`).Scan(&hash); err != nil {
+		t.Fatalf("read migrated admin: %v", err)
+	}
+	if hash != "stored-hash" {
+		t.Errorf("migrated password_hash = %q, want stored-hash", hash)
+	}
+
+	rows, err := sqlDB.Query(`PRAGMA table_info(admins)`)
+	if err != nil {
+		t.Fatalf("table_info: %v", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, typ string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			t.Fatalf("scan column: %v", err)
+		}
+		if name == "username" {
+			t.Error("admins still has a username column after migration")
+		}
 	}
 }
 

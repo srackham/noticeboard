@@ -121,7 +121,6 @@ func TestSettingsSaveWhileLoggedOutInBrowser(t *testing.T) {
 	}
 	if err := chromedp.Do(ctx,
 		chromedp.WaitVisible(`#login-form`),
-		chromedp.SendKeys(`#username`, adminUsername),
 		chromedp.SendKeys(`#password`, adminPassword),
 		chromedp.Click(`#login-form button[type="submit"]`),
 	); err != nil {

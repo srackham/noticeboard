@@ -22,14 +22,12 @@
       hx-post="/login" hx-target="this" hx-swap="outerHTML">
   {{with .Error}}<p class="error" role="alert" data-testid="login-error">{{.}}</p>{{end}}
   <input type="hidden" name="next" value="{{.Next}}">
-  <label for="username">Username</label>
-  <input id="username" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" value="{{.Username}}" autofocus required>
   <label for="password">Password</label>
-  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
   <button type="submit">Log in</button>
   <a class="button" href="/apps/clocks" data-testid="login-cancel" data-history-back>Cancel</a>
-  {{if .NoAdmin}}<p class="hint" data-testid="admin-hint">No administrator account exists yet. Create one from the command line:
-    <code>noticeboard set admin USERNAME</code></p>{{end}}
+  {{if .NoAdmin}}<p class="hint" data-testid="admin-hint">No administrator password is set yet. Set one from the command line:
+    <code>noticeboard set admin</code></p>{{end}}
 </form>
 {{end}}
 
@@ -43,7 +41,7 @@
   <script src="/static/js/htmx.min.js" defer></script>
   <script src="/static/js/app.js" defer></script>
 </head>
-{{/* Idle log-out; the timeout is the settings form's Login timeout (app.js). */}}
+{{/* Idle log-out; the timeout is the settings form's Administration time-out (app.js). */}}
 <body class="admin with-sidebar"{{if .IdleTimeout}} data-idle-timeout="{{.IdleTimeout}}"{{end}}>
   {{template "admin-sidebar" .Sidebar}}
   <main class="admin-main wide">
@@ -85,7 +83,7 @@
   <fieldset class="settings-group">
     <legend>Administration</legend>
     <div class="field">
-      <label for="login_timeout">Login timeout</label>
+      <label for="login_timeout">Administration time-out</label>
       <input id="login_timeout" name="login_timeout" type="text" inputmode="decimal" value="{{.LoginTimeout}}">
       <p class="hint">{{index .Hints "login_timeout"}}</p>
       {{with index .Errors "login_timeout"}}<p class="field-error" data-testid="error-login_timeout">{{.}}</p>{{end}}

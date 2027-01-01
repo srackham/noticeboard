@@ -139,7 +139,6 @@ func TestTableRecordSavePreservesValuesAfterLoginInBrowser(t *testing.T) {
 		t.Fatalf("anonymous Save did not go to the login page: %v", err)
 	}
 	if err := chromedp.Do(ctx,
-		chromedp.SendKeys(`#username`, adminUsername),
 		chromedp.SendKeys(`#password`, adminPassword),
 		chromedp.Click(`#login-form button[type="submit"]`),
 	); err != nil {

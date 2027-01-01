@@ -58,8 +58,9 @@ func TestSettingsPageShowsForm(t *testing.T) {
 		`Polling interval in seconds (1..59)`,
 		`<legend>General</legend>`,
 		`<legend>Administration</legend>`,
+		`<label for="login_timeout">Administration time-out</label>`,
 		`name="login_timeout" type="text" inputmode="decimal" value="15"`,
-		`Login idle time-out in minutes`,
+		`Administration idle time-out in minutes`,
 		`>Disable Administration</button>`,
 		`data-testid="local-timezone"`,
 		`name="local_timezone"`,
@@ -218,7 +219,7 @@ func TestSettingsNeedSessionAndHTMX(t *testing.T) {
 		t.Errorf("without session: status = %d, want 401", rec.Code)
 	}
 
-	c := sessionCookie(login(h, adminUsername, adminPassword))
+	c := sessionCookie(login(h, adminPassword))
 	req = withCookie(httptest.NewRequest(http.MethodPost, "/settings", strings.NewReader(validSettingsForm().Encode())), c)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if rec := serve(h, req); rec.Code != http.StatusForbidden {

@@ -12,15 +12,14 @@ import (
 // sessionCookieName is the name of the admin session cookie (DESIGN.md section 4.2).
 const sessionCookieName = "noticeboard_session"
 
-// wrongCredentials is the message for a wrong username or password. The same text is used for both, so the response does not reveal which one was wrong.
-const wrongCredentials = "Username or password is incorrect."
+// wrongCredentials is the message for a wrong administrator password.
+const wrongCredentials = "Password is incorrect."
 
 // loginView is the data for the login page and its form fragment.
 type loginView struct {
-	Username string // as typed, so the user can correct a typo
-	Error    string
-	NoAdmin  bool   // no administrator exists yet, so show the command-line hint
-	Next     string // page to return to after a successful login
+	Error   string
+	NoAdmin bool   // no administrator password is set yet, so show the command-line hint
+	Next    string // page to return to after a successful login
 }
 
 // sidebarView is the data for the admin menu.
@@ -39,7 +38,7 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/settings", http.StatusSeeOther)
 		return
 	}
-	view, err := s.newLoginView(r, previousPage(r), "", "")
+	view, err := s.newLoginView(r, previousPage(r), "")
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -53,19 +52,16 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		formError(w, err)
 		return
 	}
-	typed := r.PostForm.Get("username")
-	username := auth.NormaliseUsername(typed)
 	ctx := r.Context()
-
-	ok, err := auth.Authenticate(ctx, s.db, username, r.PostForm.Get("password"))
+	ok, err := auth.Authenticate(ctx, s.db, r.PostForm.Get("password"))
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
 	next := returnPath(r, r.PostForm.Get("next"))
 	if !ok {
-		setAuditDetail(r, "login failed "+username)
-		view, err := s.newLoginView(r, next, typed, wrongCredentials)
+		setAuditDetail(r, "login failed")
+		view, err := s.newLoginView(r, next, wrongCredentials)
 		if err != nil {
 			s.serverError(w, r, err)
 			return
@@ -79,7 +75,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	setAuditDetail(r, "login ok "+username)
+	setAuditDetail(r, "login ok")
 	// MaxAge 0 makes it a browser-session cookie: the browser drops it when its
 	// session ends. The session itself ends on logout or when the server starts.
 	http.SetCookie(w, newSessionCookie(r, token, 0))
@@ -131,13 +127,13 @@ func (s *Server) hasSession(r *http.Request) (bool, error) {
 	return auth.ValidSession(r.Context(), s.db, sessionToken(r))
 }
 
-// newLoginView builds the login view. It reports whether an administrator account exists.
-func (s *Server) newLoginView(r *http.Request, next, username, msg string) (loginView, error) {
+// newLoginView builds the login view. It reports whether an administrator password exists.
+func (s *Server) newLoginView(r *http.Request, next, msg string) (loginView, error) {
 	exists, err := auth.AdminExists(r.Context(), s.db)
 	if err != nil {
 		return loginView{}, err
 	}
-	return loginView{Username: username, Error: msg, NoAdmin: !exists, Next: next}, nil
+	return loginView{Error: msg, NoAdmin: !exists, Next: next}, nil
 }
 
 // settingsPath is where a login goes when no page to return to is known.

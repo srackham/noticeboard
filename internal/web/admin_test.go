@@ -21,9 +21,8 @@ import (
 )
 
 const (
-	adminUsername = "Admin@Example.com"
 	adminPassword = "correct horse"
-	wrongMessage  = "Username or password is incorrect."
+	wrongMessage  = "Password is incorrect."
 )
 
 // localStamp converts an RFC3339 UTC test instant to the stored local wall time.
@@ -38,7 +37,7 @@ func localStamp(rfc3339 string) string {
 // seedAdmin creates the administrator account used by the tests.
 func seedAdmin(t *testing.T, sqlDB *sql.DB) {
 	t.Helper()
-	if err := auth.UpsertAdmin(context.Background(), sqlDB, adminUsername, adminPassword); err != nil {
+	if err := auth.UpsertAdmin(context.Background(), sqlDB, adminPassword); err != nil {
 		t.Fatalf("UpsertAdmin: %v", err)
 	}
 }
@@ -63,7 +62,7 @@ func formRequest(path string, form url.Values, hx bool) *http.Request {
 func adminSession(t *testing.T, h http.Handler, sqlDB *sql.DB) *http.Cookie {
 	t.Helper()
 	seedAdmin(t, sqlDB)
-	c := sessionCookie(login(h, adminUsername, adminPassword))
+	c := sessionCookie(login(h, adminPassword))
 	if c == nil {
 		t.Fatal("login did not set a session cookie")
 	}
@@ -94,8 +93,8 @@ func clockID(t *testing.T, sqlDB *sql.DB, zone string) string {
 }
 
 // login posts the login form as HTMX would.
-func login(h http.Handler, username, password string) *httptest.ResponseRecorder {
-	return serve(h, formRequest("/login", url.Values{"username": {username}, "password": {password}}, true))
+func login(h http.Handler, password string) *httptest.ResponseRecorder {
+	return serve(h, formRequest("/login", url.Values{"password": {password}}, true))
 }
 
 // sessionCookie returns the session cookie set by rec, or nil.
@@ -136,7 +135,7 @@ func TestLoginPageShowsForm(t *testing.T) {
 	for _, want := range []string{
 		`id="login-form"`,
 		`hx-post="/login"`,
-		`id="username" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" value="" autofocus required`,
+		`id="password" name="password" type="password" autocomplete="current-password" autofocus required`,
 		`name="password"`,
 		`type="password"`,
 		`<a class="button" href="/apps/clocks" data-testid="login-cancel" data-history-back>Cancel</a>`,
@@ -145,6 +144,9 @@ func TestLoginPageShowsForm(t *testing.T) {
 			t.Errorf("login page missing %q", want)
 		}
 	}
+	if strings.Contains(body, `name="username"`) {
+		t.Errorf("login page should not ask for a username:\n%s", body)
+	}
 }
 
 func TestLoginPageHintOnlyWithoutAdmin(t *testing.T) {
@@ -152,7 +154,7 @@ func TestLoginPageHintOnlyWithoutAdmin(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 
 	body := serve(h, httptest.NewRequest(http.MethodGet, "/login", nil)).Body.String()
-	if !strings.Contains(body, "noticeboard set admin USERNAME") {
+	if !strings.Contains(body, "noticeboard set admin") {
 		t.Errorf("hint missing with no admin:\n%s", body)
 	}
 
@@ -168,7 +170,7 @@ func TestLoginSucceeds(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	rec := login(h, "  ADMIN@example.com ", adminPassword)
+	rec := login(h, adminPassword)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204", rec.Code)
 	}
@@ -214,7 +216,7 @@ func TestLoginReturnsToPreviousPage(t *testing.T) {
 	}
 
 	// A failed login keeps the page, so the next attempt returns there too.
-	form := url.Values{"username": {adminUsername}, "password": {"wrong"}, "next": {"/tables/clocks?v=7"}}
+	form := url.Values{"password": {"wrong"}, "next": {"/tables/clocks?v=7"}}
 	rec := serve(h, formRequest("/login", form, true))
 	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `value="/tables/clocks?v=7"`) {
 		t.Errorf("failed login: status %d, previous page lost:\n%s", rec.Code, rec.Body.String())
@@ -241,7 +243,7 @@ func TestLoginPageWithoutPreviousPageGoesToSettings(t *testing.T) {
 	}
 
 	for _, next := range []string{"", "/login", "https://evil.example/x", "//evil.example/x", "tables/clocks"} {
-		form := url.Values{"username": {adminUsername}, "password": {adminPassword}, "next": {next}}
+		form := url.Values{"password": {adminPassword}, "next": {next}}
 		if got := serve(h, formRequest("/login", form, true)).Header().Get("HX-Redirect"); got != "/settings" {
 			t.Errorf("next %q: HX-Redirect = %q, want /settings", next, got)
 		}
@@ -253,7 +255,7 @@ func TestLoginCookieIsSecureOverTLS(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	req := formRequest("/login", url.Values{"username": {adminUsername}, "password": {adminPassword}}, true)
+	req := formRequest("/login", url.Values{"password": {adminPassword}}, true)
 	req.TLS = &tls.ConnectionState{}
 	c := sessionCookie(serve(h, req))
 	if c == nil || !c.Secure {
@@ -267,15 +269,14 @@ func TestLoginFailureIsGeneric(t *testing.T) {
 	seedAdmin(t, sqlDB)
 
 	tests := []struct {
-		name, username, password string
+		name, password string
 	}{
-		{name: "wrong password", username: adminUsername, password: "wrong"},
-		{name: "unknown username", username: "someone@example.com", password: adminPassword},
-		{name: "empty fields", username: "", password: ""},
+		{name: "wrong password", password: "wrong"},
+		{name: "empty password", password: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := login(h, tt.username, tt.password)
+			rec := login(h, tt.password)
 			if rec.Code != http.StatusUnprocessableEntity {
 				t.Fatalf("status = %d, want 422", rec.Code)
 			}
@@ -295,15 +296,12 @@ func TestLoginFailureIsGeneric(t *testing.T) {
 	}
 }
 
-func TestLoginFailureEchoesUsernameNotPassword(t *testing.T) {
+func TestLoginFailureDoesNotEchoPassword(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	body := login(h, "Typo@Example.com", "secret-password").Body.String()
-	if !strings.Contains(body, `value="Typo@Example.com"`) {
-		t.Errorf("username not kept in the form:\n%s", body)
-	}
+	body := login(h, "secret-password").Body.String()
 	if strings.Contains(body, "secret-password") {
 		t.Error("password echoed back into the form")
 	}
@@ -314,7 +312,7 @@ func TestLoginRequiresHTMXHeader(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
 
-	req := formRequest("/login", url.Values{"username": {adminUsername}, "password": {adminPassword}}, false)
+	req := formRequest("/login", url.Values{"password": {adminPassword}}, false)
 	rec := serve(h, req)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", rec.Code)
@@ -327,7 +325,7 @@ func TestLoginRequiresHTMXHeader(t *testing.T) {
 func TestLoginRejectsOversizedBody(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestServer(t)
-	big := url.Values{"username": {strings.Repeat("a", 70<<10)}}
+	big := url.Values{"password": {strings.Repeat("a", 70<<10)}}
 	rec := serve(h, formRequest("/login", big, true))
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("status = %d, want 413", rec.Code)
@@ -358,7 +356,7 @@ func TestLoginPageRedirectsWhenLoggedIn(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
-	c := sessionCookie(login(h, adminUsername, adminPassword))
+	c := sessionCookie(login(h, adminPassword))
 
 	rec := serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/login", nil), c))
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/settings" {
@@ -370,7 +368,7 @@ func TestLogoutEndsSession(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
-	c := sessionCookie(login(h, adminUsername, adminPassword))
+	c := sessionCookie(login(h, adminPassword))
 
 	req := withCookie(httptest.NewRequest(http.MethodPost, "/logout", nil), c)
 	req.Header.Set("HX-Request", "true")
@@ -411,7 +409,7 @@ func TestLogoutRequiresSessionAndHTMX(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
 	seedAdmin(t, sqlDB)
-	c := sessionCookie(login(h, adminUsername, adminPassword))
+	c := sessionCookie(login(h, adminPassword))
 
 	// Without HX-Request the logout is refused and the session survives.
 	if rec := serve(h, withCookie(httptest.NewRequest(http.MethodPost, "/logout", nil), c)); rec.Code != http.StatusForbidden {
@@ -483,8 +481,8 @@ func TestAuditLogRecordsLoginsAndAdminChanges(t *testing.T) {
 	serve(h, httptest.NewRequest(http.MethodGet, "/", nil))
 	serve(h, httptest.NewRequest(http.MethodGet, "/login", nil))
 
-	login(h, adminUsername, "wrong")
-	rec := login(h, adminUsername, adminPassword)
+	login(h, "wrong")
+	rec := login(h, adminPassword)
 	c := sessionCookie(rec)
 	serve(h, withCookie(formRequest("/logout", nil, true), c))
 
@@ -493,8 +491,8 @@ func TestAuditLogRecordsLoginsAndAdminChanges(t *testing.T) {
 		t.Fatalf("audit lines = %d, want 3:\n%s", len(lines), strings.Join(lines, "\n"))
 	}
 	wants := []string{
-		"192.0.2.1 POST /login 422 login failed admin@example.com",
-		"192.0.2.1 POST /login 204 login ok admin@example.com",
+		"192.0.2.1 POST /login 422 login failed",
+		"192.0.2.1 POST /login 204 login ok",
 		"192.0.2.1 POST /logout 200 logout ok",
 	}
 	for i, want := range wants {
@@ -558,7 +556,7 @@ func TestAuditLogRecordsRefusedMutation(t *testing.T) {
 	h := srv.Handler()
 	seedAdmin(t, sqlDB)
 
-	serve(h, formRequest("/login", url.Values{"username": {adminUsername}}, false))
+	serve(h, formRequest("/login", url.Values{"password": {"wrong"}}, false))
 
 	lines := auditLines(t, logPath)
 	if len(lines) != 1 || !strings.Contains(lines[0], "POST /login 403") {

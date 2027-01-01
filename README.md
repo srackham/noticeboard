@@ -43,13 +43,13 @@ Download `noticeboard-<release_tag>-windows-amd64.exe` executable from the [Gith
 
 ## Usage
 
-### Create the administrator account
+### Set the administrator password
 
 ```sh
-./noticeboard set admin USERNAME
+./noticeboard set admin
 ```
 
-The username must be one or more printable characters with no spaces. The password is requested twice. It is not echoed, and it is never taken from the command line. Running `set admin` replaces the existing account and ends all existing logins.
+The password is requested twice. It is not echoed, and it is never taken from the command line. Running `set admin` replaces the existing password and ends all existing logins.
 
 ### Set the Open Exchange Rates app ID
 
@@ -202,5 +202,5 @@ Run `mise tasks` to list them.
 - It has no TLS and no login throttling.
 - The settings and table pages are open to everyone to view, but changing data requires administrator login.
 - Admin sessions do not survive a restart: starting the server logs out any administrator who was signed in, so they must log in again.
-- While signed in, the admin pages also sign out a browser after a period without user activity (15 minutes by default, set by the Login timeout setting).
+- While signed in, the admin pages also sign out a browser after a period without user activity (15 minutes by default, set by the Administration time-out setting).
 - Run it on a trusted network, such as a VPN, and keep the listen address off public interfaces.

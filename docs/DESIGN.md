@@ -152,7 +152,7 @@ A singleton: exactly one row, enforced by `CHECK (id = 1)` and created by the in
 | `rates_key`          | TEXT    | `''`                  | Open Exchange Rates app ID; set only by `noticeboard set rates-key`                       |
 
 - `table_page_size` applies to every administration table page (section 5.3). It is edited on the settings page, in the settings form's "Tables" fieldset.
-- `login_timeout` is the idle log-out period of the signed-in admin pages (section 4.2). It is edited on the settings page, in the settings form's "Administration" fieldset, and may be fractional, such as `1.5` minutes. The pages receive it in whole seconds as `data-idle-timeout` while the visitor is signed in.
+- `login_timeout` is the idle log-out period of the signed-in admin pages (section 4.2). It is edited on the settings page as "Administration time-out", in the settings form's "Administration" fieldset, and may be fractional, such as `1.5` minutes. The pages receive it in whole seconds as `data-idle-timeout` while the visitor is signed in.
 - `local_timezone` is edited on the settings page, in the settings form's "General" fieldset, and is the zone of the stored `xrates` and `ships` date/time timestamps. Blank, the default, means the server's local zone. "Local" is not accepted because it is not a fixed zone. Changing it does not rewrite timestamps already stored; the audit log always uses the server's own zone.
 - `base_currency`, `currency_codes` and `xrates_schedule` are edited in the settings page's "Exchange Rates" fieldset. `rates_key` is never rendered and is changed only from the command line.
 - `ships_schedule` is edited in the settings page's "Ships" fieldset.
@@ -165,11 +165,10 @@ A singleton: exactly one row, enforced by `CHECK (id = 1)` and created by the in
 
 The single administrator account (section 4.1). `CHECK (id = 1)` limits the table to one row. It is created or replaced only by the `noticeboard set admin` command, never through the UI.
 
-| Field           | Type    | Constraints                                                                                                                            |
-| --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | INTEGER | always `1`                                                                                                                             |
-| `username`      | TEXT    | required; one or more printable characters with no white space; trimmed and lower-cased before storing and before lookup (section 4.1) |
-| `password_hash` | TEXT    | bcrypt hash; plaintext passwords are never stored                                                                                      |
+| Field           | Type    | Constraints                                                 |
+| --------------- | ------- | ----------------------------------------------------------- |
+| `id`            | INTEGER | always `1`                                                  |
+| `password_hash` | TEXT    | bcrypt hash; plaintext passwords are never stored           |
 
 ### 3.4 `sessions`
 
@@ -252,20 +251,18 @@ A cache of the Port of Tauranga shipping CSV feed at <http://www.port-tauranga.c
 
 ### 4.1 Admin account
 
-- The application has one administrator account, stored in the `admins` table (section 3.3). No account is seeded.
-- The operator creates or replaces it from the command line:
+- The application has one administrator password, stored in the `admins` table (section 3.3). No password is seeded.
+- The operator sets or replaces it from the command line:
 
   ```
-  noticeboard set admin USERNAME
+  noticeboard set admin
   ```
-
-  The username is the login identifier, and the operator chooses it. A valid username is a string of printable characters with no white space: one or more characters, each one printable, and none of them a space, tab, line break or other white-space character. Non-ASCII letters are allowed, and so is an email address such as `joe@example.com`. Surrounding white space is trimmed, and the username is lower-cased, before it is stored. The login form normalises input the same way, so usernames are not case-sensitive. `set admin` rejects an invalid username before it asks for the password.
 
 - `set admin` creates the database file and runs migrations if the file does not exist (section 8).
-- Replacing the account deletes all of its sessions, so existing logins end.
+- Replacing the password deletes all existing sessions, so existing logins end.
 - The command prompts for the password. Input is not echoed (`golang.org/x/term`), and the password must be entered twice to confirm. If the two entries differ, the command exits with status 1 and changes nothing. The password is never a command-line argument, so it does not appear in shell history.
 - The password must not be empty. It is hashed with bcrypt (`golang.org/x/crypto/bcrypt`) at `bcrypt.DefaultCost`. bcrypt uses only the first 72 bytes, so the command rejects passwords longer than 72 bytes (bytes, not characters).
-- While no admin exists, the login page shows a hint with this command.
+- While no administrator password is set, the login page shows a hint with this command.
 
 **Consequences:**
 
@@ -274,11 +271,11 @@ A cache of the Port of Tauranga shipping CSV feed at <http://www.port-tauranga.c
 
 ### 4.2 Login and session
 
-1. `GET /login` renders the form (username and password) with a Cancel link beneath Log in that returns to the previously displayed page using browser history, falling back to `/apps/clocks` when there is no previous page. Like all admin forms, it is an HTMX form (see CSRF below). The form carries a hidden `next` field: the page the browser came from, taken from the request's `Referer` header and kept only when it is a path on this site (the scheme and host must match the request, the path must start with `/`, and `/login` is refused). Without one it holds `/settings`.
-2. `POST /login` normalises the username (section 4.1), looks up the admin and checks the password with `bcrypt.CompareHashAndPassword`. If the username does not match, the server still runs the comparison against a dummy bcrypt hash, so the response time does not reveal which usernames exist. A failure returns HTTP 422 with the message "Username or password is incorrect.", for both a wrong username and a wrong password. A username that contains white space cannot match, so it gets the same message.
+1. `GET /login` renders the password form with a Cancel link beneath Log in that returns to the previously displayed page using browser history, falling back to `/apps/clocks` when there is no previous page. Like all admin forms, it is an HTMX form (see CSRF below). The form carries a hidden `next` field: the page the browser came from, taken from the request's `Referer` header and kept only when it is a path on this site (the scheme and host must match the request, the path must start with `/`, and `/login` is refused). Without one it holds `/settings`.
+2. `POST /login` checks the password against the stored administrator hash with `bcrypt.CompareHashAndPassword`. A failure returns HTTP 422 with the message "Password is incorrect.".
 3. On success the server generates 32 random bytes (`crypto/rand`) and sends them base64url-encoded in a cookie named `noticeboard_session`. It stores the hex SHA-256 of the token in `sessions`. The cookie has no `Max-Age`, so the browser drops it when its session ends; it has `HttpOnly`, `SameSite=Strict` and `Path=/`, and `Secure` when the request arrived over TLS (`r.TLS != nil`). The response carries `HX-Redirect` to the form's `next` page, so the browser returns to the page the login was started from; when there is no previous page, or it is not a page on this site, that is `/settings`. A failed login re-renders the form with the same `next` value, so a retry still returns there. Several sessions may be active at once.
 4. `POST /logout` deletes the session row, expires the cookie (`MaxAge=-1`) and responds `200` with the settings page's `Enable Administration` link. The `Disable Administration` button swaps itself for that link (`hx-target="this"`, `hx-swap="outerHTML"`), so the page stays put: logging out does not redirect.
-5. Sessions have no server-side expiry. A session ends on logout (point 4), when the admin account is replaced, and when the server starts, which deletes every session row so a restart requires a fresh login.
+5. Sessions have no server-side expiry. A session ends on logout (point 4), when the administrator password is replaced, and when the server starts, which deletes every session row so a restart requires a fresh login.
 6. While signed in, the admin pages sign out a browser after a period without user activity. The period is the `login_timeout` setting in minutes (default 15, section 3.2), passed to both pages in whole seconds as the `data-idle-timeout` attribute on their `<body>`; `app.js` then sends `POST /logout` with `HX-Request` and opens `/login`. The pages omit the attribute when the visitor is not signed in, so reading a public page does not start an idle log-out. The server session is ended first because `/login` redirects a signed-in visitor to `/settings`, so a plain redirect would not log anyone out. An idle log-out does redirect; only the `Disable Administration` button keeps the page. A successful logout answers the `htmx:afterRequest` event, which clears the idle timer, so the page left on screen does not open `/login` later on.
 
 **Public pages and protected actions:** the settings page (`GET /settings`), the grid page (`GET /tables/{table}`), its export, and the full record pages (`GET /tables/{table}/new` and `GET /tables/{table}/{id}`) are public. Reading them needs no session. The settings page's Administration fieldset shows an Enable Administration link to `/login` when the visitor is not signed in, and a Disable Administration button when they are. A session is required for every change: the settings `POST`, and the table `POST` and `DELETE` requests. The old `GET /tables/{table}/{id}/edit` route redirects to `GET /tables/{table}/{id}` with its query string. The login and logout routes keep their own rules (the login page is public; logout needs a session).
@@ -305,7 +302,7 @@ The application runs on a VPN, so the design relies on the network for protectio
 - `internal/auditlog` appends to the file given by `serve --log` (default `./noticeboard.log`).
 - One line is written for each login attempt, successful or not; each `POST` or `DELETE` request under `/login`, `/logout`, `/settings` or `/tables/...`, including failed ones; and each `GET /tables/{table}/export` download. Other `GET` requests are not logged. Passwords are never logged.
 - Each audit line has the form `<server-local time, yyyy-mm-dd hh:mm> <client IP> <METHOD> <path> <status> [detail]`. The client IP is the host part of `r.RemoteAddr`; proxy headers are not trusted.
-- A completed action carries a detail: `login ok <username>` or `login failed <username>`, `logout ok`, `settings saved` (with `; rates updated` or `; ships updated` after a successful Update Now), `created <table>`, `updated <table> id=<id>`, `deleted <table> id=<id>`, or `exported <table>.<format> (<n> rows)`.
+- A completed action carries a detail: `login ok` or `login failed`, `logout ok`, `settings saved` (with `; rates updated` or `; ships updated` after a successful Update Now), `created <table>`, `updated <table> id=<id>`, `deleted <table> id=<id>`, or `exported <table>.<format> (<n> rows)`.
 - Audit records are written with the same standard-library `log` mechanism as the application's own messages (`auditlog.Logger.SetOutput`), so both go to stderr and the file through one output.
 - The application's own `log` messages (scheduler failures, unreadable CSV rows, request errors) carry Go's `yyyy/mm/dd hh:mm:ss` prefix instead of the audit fields, so the two kinds of line are easy to tell apart.
 - The file holds at most 1000 lines, audit lines and application lines together. When a new line would exceed that, the oldest lines are removed.
@@ -444,7 +441,7 @@ The clock display, exchange rates, ship schedule and table settings are configur
 | `serve --log`             | `./noticeboard.log` | Audit and application log file (section 4.4)                                                            |
 | `serve --launch`          | off                 | Open the board in an app-mode window (section 9)                                                        |
 | `open --addr ADDR`        | `127.0.0.1:8080`    | Open an already-running board in an app-mode window; does not start a server (section 9)                |
-| `set admin USERNAME`      | —                   | Create or replace the admin account; prompts for password (section 4.1)                                 |
+| `set admin`               | —                   | Create or replace the administrator password; prompts for password (section 4.1)                        |
 | `set admin --db`          | `./noticeboard.db`  | Same file as `serve --db`; created and migrated if absent                                               |
 | `set rates-key RATES_KEY` | —                   | Set the Open Exchange Rates app ID; an empty value clears it                                            |
 | `set rates-key --db`      | `./noticeboard.db`  | Same file as `serve --db`                                                                               |
@@ -452,7 +449,7 @@ The clock display, exchange rates, ship schedule and table settings are configur
 **Usage and exit codes**
 
 - `--help` at the top level or on any subcommand prints usage and exits with status 0.
-- No subcommand, an unknown subcommand, a missing argument (such as the username or the `open` address), or an unknown or invalid flag prints usage to stderr and exits with status 2.
+- No subcommand, an unknown subcommand, a missing argument (such as the `open` address), an unexpected argument (such as a username on `set admin`), or an unknown or invalid flag prints usage to stderr and exits with status 2.
 - Runtime failures (such as a port in use, a database error, or mismatched passwords) print a message to stderr and exit with status 1.
 - A normal `serve` shutdown exits with status 0 (section 2.2).
 
@@ -509,7 +506,7 @@ Per the project guidelines. Every test builds its own database and server, so th
   - `internal/paging`: `Clamp` at the ends, beyond the last page, the `LastPage` sentinel and an empty table.
   - `internal/admintable`: region grouping, and the clocks, xrates and ships adapters' columns, defaults, raw cells, `Load`, create/update values and error mapping.
   - `internal/db`: migrations apply in order, once, and are idempotent; a newer `user_version` is refused.
-  - `internal/auth`: password hashing, username validation and normalisation, and session storage.
+  - `internal/auth`: password hashing, administrator password validation, and session storage.
   - `internal/auditlog`: the 1000-line cap removes the oldest lines.
 - **Integration tests** use `httptest` against the routes, with a temporary SQLite file (`t.TempDir()`) and the real migrations applied.
   - Login (including the generic 422), the return to the previous page and its `/settings` fallback (which also rejects a `next` page on another site), logout (the session ends and the response is the Enable Administration link, with no redirect), the session middleware, and the HTMX `401` + `HX-Redirect` path.
@@ -529,7 +526,7 @@ Per the project guidelines. Every test builds its own database and server, so th
 3. **`internal/clock`:** time formatting and colour-class logic, test-first.
 4. **`internal/settings`:** read, validate and update the singleton, with tests.
 5. **Clocks page:** layout, clock grid fragment for polls, polling wrapper, CSS variables, font embedding, `app.js` (422 swap and stale indicator), `httptest` rendering tests.
-6. **Admin authentication:** `set admin` command with bcrypt and username validation and normalisation; login against `admins` with the dummy-hash comparison; `sessions` rows and cookie handling; HTMX forms and `HX-Redirect`; middleware; logout; `HX-Request` check; login hint when no admin exists; `internal/auditlog` and request logging; tests against a temporary database.
+6. **Admin authentication:** `set admin` command with bcrypt and password validation; login against `admins` with bcrypt; `sessions` rows and cookie handling; HTMX forms and `HX-Redirect`; middleware; logout; `HX-Request` check; login hint when no admin exists; `internal/auditlog` and request logging; tests against a temporary database.
 7. **Clock management:** `internal/clocks` repository and validation, and the `clocks` table adapter; add, edit, enable/disable, reorder and delete through the generic table page, with `hx-confirm` on delete; uniqueness, the nine-enabled limit, and validation messages.
 8. **Settings UI:** form with colour pickers, number inputs and validation messages.
 9. **Desktop mode:** `serve --launch` and `open [--addr ADDR]`.
@@ -545,11 +542,10 @@ Per the project guidelines. Every test builds its own database and server, so th
 | Database                   | SQLite via `database/sql` and `modernc.org/sqlite` (pure Go, no CGO); file `./noticeboard.db`, rollback journal (WAL disabled), 5 s busy timeout                                            |
 | Schema migrations          | Embedded SQL files, each in a transaction, applied in order; version in `PRAGMA user_version`; forward-only; newer database refused                                                         |
 | Time zone data             | Embedded with `time/tzdata`                                                                                                                                                                 |
-| Admin account              | Single row in `admins`; no seeded account; created with `noticeboard set admin USERNAME`, which creates the database if absent and deletes all sessions                                     |
-| Login identifier           | Admin username: one or more printable characters with no white space; trimmed and lower-cased; not case-sensitive                                                                           |
+| Admin password             | Single row in `admins`; no seeded password; set with `noticeboard set admin`, which creates the database if absent and deletes all sessions                                                |
 | Password storage           | bcrypt, `DefaultCost` (`golang.org/x/crypto/bcrypt`); non-empty, at most 72 bytes                                                                                                           |
 | Admin password entry       | Interactive no-echo prompt, entered twice (`golang.org/x/term`); never a command-line argument                                                                                              |
-| Login failure              | Dummy-hash comparison when the username is unknown; generic 422 message                                                                                                                     |
+| Login failure              | Generic 422 message                                                                                                              |
 | Session                    | Random 32-byte token (base64url in cookie); hex SHA-256 stored in `sessions`; no expiry, ends on logout, admin replacement, restart, or idle (the `login_timeout` setting); several allowed |
 | CSRF                       | `HX-Request` required on admin `POST`/`DELETE`; all admin forms are HTMX forms, including login and logout                                                                                  |
 | Lost session               | HTMX requests get `401` + `HX-Redirect`; others get `303` to login                                                                                                                          |

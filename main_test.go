@@ -39,12 +39,12 @@ func openDB(t *testing.T, path string) *sql.DB {
 
 func TestAdminInitCreatesAccount(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "noticeboard.db")
-	if err := adminInit(path, "Admin@Example.com", fakePrompt("pw one", "pw one")); err != nil {
+	if err := adminInit(path, fakePrompt("pw one", "pw one")); err != nil {
 		t.Fatalf("adminInit: %v", err)
 	}
 
 	sqlDB := openDB(t, path)
-	ok, err := auth.Authenticate(context.Background(), sqlDB, "admin@example.com", "pw one")
+	ok, err := auth.Authenticate(context.Background(), sqlDB, "pw one")
 	if err != nil || !ok {
 		t.Errorf("Authenticate = %v, %v; want true, nil", ok, err)
 	}
@@ -52,7 +52,7 @@ func TestAdminInitCreatesAccount(t *testing.T) {
 
 func TestAdminInitMismatchChangesNothing(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "noticeboard.db")
-	err := adminInit(path, "admin@example.com", fakePrompt("first", "second"))
+	err := adminInit(path, fakePrompt("first", "second"))
 	if err == nil {
 		t.Fatal("adminInit succeeded with mismatched passwords")
 	}
@@ -65,18 +65,17 @@ func TestAdminInitMismatchChangesNothing(t *testing.T) {
 
 func TestAdminInitRejectsBadInput(t *testing.T) {
 	tests := []struct {
-		name, username string
-		answers        []string
-		want           error
+		name    string
+		answers []string
+		want    error
 	}{
-		{name: "empty username", username: "   ", answers: nil, want: auth.ErrInvalidUsername},
-		{name: "empty password", username: "admin@example.com", answers: []string{"", ""}, want: auth.ErrEmptyPassword},
-		{name: "password too long", username: "admin@example.com", answers: []string{string(make([]byte, 73))}, want: auth.ErrPasswordTooLong},
+		{name: "empty password", answers: []string{"", ""}, want: auth.ErrEmptyPassword},
+		{name: "password too long", answers: []string{string(make([]byte, 73))}, want: auth.ErrPasswordTooLong},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "noticeboard.db")
-			err := adminInit(path, tt.username, fakePrompt(tt.answers...))
+			err := adminInit(path, fakePrompt(tt.answers...))
 			if !errors.Is(err, tt.want) {
 				t.Errorf("adminInit error = %v, want %v", err, tt.want)
 			}
@@ -87,7 +86,7 @@ func TestAdminInitRejectsBadInput(t *testing.T) {
 func TestAdminInitReplacesAccountAndEndsSessions(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "noticeboard.db")
-	if err := adminInit(path, "admin@example.com", fakePrompt("old pw", "old pw")); err != nil {
+	if err := adminInit(path, fakePrompt("old pw", "old pw")); err != nil {
 		t.Fatalf("first adminInit: %v", err)
 	}
 
@@ -97,17 +96,27 @@ func TestAdminInitReplacesAccountAndEndsSessions(t *testing.T) {
 		t.Fatalf("CreateSession: %v", err)
 	}
 
-	if err := adminInit(path, "admin@example.com", fakePrompt("new pw", "new pw")); err != nil {
+	if err := adminInit(path, fakePrompt("new pw", "new pw")); err != nil {
 		t.Fatalf("second adminInit: %v", err)
 	}
 	if ok, _ := auth.ValidSession(ctx, sqlDB, token); ok {
 		t.Error("session survived admin init")
 	}
-	if ok, _ := auth.Authenticate(ctx, sqlDB, "admin@example.com", "old pw"); ok {
+	if ok, _ := auth.Authenticate(ctx, sqlDB, "old pw"); ok {
 		t.Error("old password still works")
 	}
-	if ok, _ := auth.Authenticate(ctx, sqlDB, "admin@example.com", "new pw"); !ok {
+	if ok, _ := auth.Authenticate(ctx, sqlDB, "new pw"); !ok {
 		t.Error("new password does not work")
+	}
+}
+
+func TestSetAdminRejectsUsernameArgument(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"set", "admin", "someone", "--db", filepath.Join(t.TempDir(), "noticeboard.db")}, &stdout, &stderr); code != 2 {
+		t.Errorf("set admin with a username exited %d, want 2", code)
+	}
+	if !strings.Contains(stderr.String(), `unexpected argument "someone"`) {
+		t.Errorf("stderr = %q, want an unexpected argument error", stderr.String())
 	}
 }
 

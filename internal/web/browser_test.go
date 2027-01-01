@@ -234,7 +234,6 @@ func loginInBrowser(t *testing.T, ctx context.Context, baseURL string) {
 	}
 	if err := chromedp.Do(ctx,
 		chromedp.WaitVisible(`#login-form`),
-		chromedp.SendKeys(`#username`, adminUsername),
 		chromedp.SendKeys(`#password`, adminPassword),
 		chromedp.Click(`#login-form button[type="submit"]`),
 	); err != nil {
@@ -289,7 +288,6 @@ func TestAdminLoginReturnsToPreviousPage(t *testing.T) {
 	}
 	if err := chromedp.Do(ctx,
 		chromedp.WaitVisible(`#login-form`),
-		chromedp.SendKeys(`#username`, adminUsername),
 		chromedp.SendKeys(`#password`, adminPassword),
 		chromedp.Click(`#login-form button[type="submit"]`),
 	); err != nil {
@@ -362,7 +360,6 @@ func TestAdminEnableInBrowser(t *testing.T) {
 	}
 	if err := chromedp.Do(ctx,
 		chromedp.WaitVisible(`#login-form`),
-		chromedp.SendKeys(`#username`, adminUsername),
 		chromedp.SendKeys(`#password`, adminPassword),
 		chromedp.Click(`#login-form button[type="submit"]`),
 	); err != nil {

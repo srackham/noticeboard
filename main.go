@@ -42,7 +42,7 @@ const (
 const topUsage = `Usage:
   noticeboard serve [--addr ADDR] [--db FILE] [--log FILE] [--launch]
   noticeboard open [--addr ADDR]
-  noticeboard set admin USERNAME [--db FILE]
+  noticeboard set admin [--db FILE]
   noticeboard set rates-key RATES_KEY [--db FILE]
   noticeboard --help
 
@@ -78,7 +78,7 @@ Options:
 `
 
 const setUsage = `Usage:
-  noticeboard set admin USERNAME [--db FILE]
+  noticeboard set admin [--db FILE]
   noticeboard set rates-key RATES_KEY [--db FILE]
 
 Set configuration parameters.
@@ -92,7 +92,7 @@ Run 'noticeboard set <subcommand> --help' for subcommand options.
 `
 
 const setAdminUsage = `Usage:
-  noticeboard set admin USERNAME [--db FILE]
+  noticeboard set admin [--db FILE]
 
 Create or replace the administrator account. The password is prompted for
 without echo; it is never taken from the command line.
@@ -231,20 +231,16 @@ func runSetAdmin(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return code
 	}
-	switch {
-	case len(positional) == 0:
-		return usageFail(stderr, setAdminUsage, "missing USERNAME")
-	case len(positional) > 1:
-		return usageFail(stderr, setAdminUsage, fmt.Sprintf("unexpected argument %q", positional[1]))
+	if len(positional) > 0 {
+		return usageFail(stderr, setAdminUsage, fmt.Sprintf("unexpected argument %q", positional[0]))
 	}
 
 	prompt := func(p string) (string, error) { return promptPassword(stderr, p) }
-	if err := adminInit(*dbPath, positional[0], prompt); err != nil {
+	if err := adminInit(*dbPath, prompt); err != nil {
 		fmt.Fprintf(stderr, "noticeboard: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "noticeboard: administrator account saved for %s; existing sessions ended\n",
-		auth.NormaliseUsername(positional[0]))
+	fmt.Fprintln(stdout, "noticeboard: administrator password saved; existing sessions ended")
 	return 0
 }
 
@@ -291,14 +287,10 @@ func runSetRatesKey(args []string, stdout, stderr io.Writer) int {
 // promptFunc reads a line of secret input, for example without echo.
 type promptFunc func(prompt string) (string, error)
 
-// adminInit creates or replaces the administrator account. The password is
+// adminInit creates or replaces the administrator password. The password is
 // entered twice. If the entries differ, nothing is changed. The database is
 // opened only after the password is confirmed.
-func adminInit(dbPath, username string, prompt promptFunc) error {
-	// Check the username before the password is asked for.
-	if err := auth.ValidateUsername(auth.NormaliseUsername(username)); err != nil {
-		return err
-	}
+func adminInit(dbPath string, prompt promptFunc) error {
 	password, err := prompt("Password: ")
 	if err != nil {
 		return err
@@ -319,7 +311,7 @@ func adminInit(dbPath, username string, prompt promptFunc) error {
 		return err
 	}
 	defer sqlDB.Close()
-	return auth.UpsertAdmin(context.Background(), sqlDB, username, password)
+	return auth.UpsertAdmin(context.Background(), sqlDB, password)
 }
 
 // promptPassword reads one line from the terminal without echo. It refuses to

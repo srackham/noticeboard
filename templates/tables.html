@@ -8,7 +8,7 @@
   <script src="/static/js/htmx.min.js" defer></script>
   <script src="/static/js/app.js" defer></script>
 </head>
-{{/* Idle log-out; the timeout is the settings form's Login timeout (app.js). */}}
+{{/* Idle log-out; the timeout is the settings form's Administration time-out (app.js). */}}
 <body class="admin with-sidebar"{{if .IdleTimeout}} data-idle-timeout="{{.IdleTimeout}}"{{end}}>
   {{template "admin-sidebar" .Sidebar}}
   <main class="admin-main full">
@@ -50,7 +50,7 @@
   <script src="/static/js/htmx.min.js" defer></script>
   <script src="/static/js/app.js" defer></script>
 </head>
-{{/* Idle log-out; the timeout is the settings form's Login timeout (app.js). */}}
+{{/* Idle log-out; the timeout is the settings form's Administration time-out (app.js). */}}
 <body class="admin with-sidebar"{{if .IdleTimeout}} data-idle-timeout="{{.IdleTimeout}}"{{end}}>
   {{template "admin-sidebar" .Sidebar}}
   <main class="admin-main full">
