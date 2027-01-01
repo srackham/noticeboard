@@ -515,6 +515,12 @@ button:disabled {
   cursor: pointer;
 }
 
+/* The Disable Administration button has a red border while administration is enabled. */
+.settings-form .field > button.danger {
+  border-color: #b22222;
+  border-width: 2px;
+}
+
 /* The settings form's save outcome, rendered by the server after the status
    label. The two-class selector beats the hint colour on the same element. */
 .settings-form .hint.status-ok {

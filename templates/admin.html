@@ -91,7 +91,7 @@
 
     <div class="field">
       {{if .LoggedIn}}
-      <button type="button" data-testid="logout" hx-post="/logout" hx-target="this" hx-swap="outerHTML">Disable Administration</button>
+      <button type="button" class="danger" data-testid="logout" hx-post="/logout" hx-target="this" hx-swap="outerHTML">Disable Administration</button>
       {{else}}
       {{template "admin-enable"}}
       {{end}}
