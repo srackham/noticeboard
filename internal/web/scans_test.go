@@ -36,8 +36,8 @@ func TestScansTablePageAndSidebar(t *testing.T) {
 			t.Errorf("scans table page missing %q", want)
 		}
 	}
-	if strings.Index(body, `data-testid="menu-ships-table"`) > strings.Index(body, `data-testid="menu-scans-table"`) {
-		t.Error("scans menu item should be after ships")
+	if strings.Index(body, `data-testid="menu-scans-table"`) > strings.Index(body, `data-testid="menu-ships-table"`) {
+		t.Error("scans menu item should be before ships")
 	}
 }
 

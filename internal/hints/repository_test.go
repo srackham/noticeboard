@@ -30,8 +30,8 @@ func TestCreateGetUpdateDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPage: %v", err)
 	}
-	if p.Total != 39 || len(p.Hints) != 20 {
-		t.Fatalf("page = %+v, want 38 seeded hints plus one on page 1", p)
+	if p.Total != 46 || len(p.Hints) != 20 {
+		t.Fatalf("page = %+v, want 45 seeded hints plus one on page 1", p)
 	}
 	found, err := ListPage(ctx, sqlDB, 1, 20, "Custom hint", "", false)
 	if err != nil || found.Total != 1 {

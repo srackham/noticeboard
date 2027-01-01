@@ -1,0 +1,163 @@
+package web
+
+import (
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+const (
+	usersPath  = "/tables/users"
+	loginsPath = "/tables/logins"
+)
+
+func TestUsersTablePageAndCRUD(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+
+	body := tableFullPage(t, h, c, usersPath)
+	if !strings.Contains(body, `data-testid="menu-users-table" aria-current="page"`) {
+		t.Errorf("users table page missing current menu item")
+	}
+
+	newForm := tableBody(t, h, c, usersPath+"/new")
+	for _, want := range []string{
+		`id="field-pin" name="pin"`,
+		`id="field-first_name" name="first_name"`,
+		`id="field-last_name" name="last_name"`,
+		`id="field-phone" name="phone"`,
+		`id="field-email" name="email"`,
+	} {
+		if !strings.Contains(newForm, want) {
+			t.Errorf("new user form missing %q:\n%s", want, newForm)
+		}
+	}
+
+	form := url.Values{
+		"pin":        {"0123"},
+		"first_name": {"Ada"},
+		"last_name":  {"Lovelace"},
+		"phone":      {"555-0100"},
+		"email":      {"ada@example.com"},
+	}
+	rec := serve(h, adminRequest(http.MethodPost, usersPath, form, c))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("create status = %d, want 204:\n%s", rec.Code, rec.Body.String())
+	}
+	var id int64
+	if err := sqlDB.QueryRow(`SELECT id FROM users WHERE pin = '0123'`).Scan(&id); err != nil {
+		t.Fatalf("read created user: %v", err)
+	}
+	if n := countRows(t, sqlDB, "users"); n != 1 {
+		t.Errorf("users rows = %d, want 1", n)
+	}
+
+	body = tableFullPage(t, h, c, usersPath)
+	for _, want := range []string{">pin</a>", "0123", "Ada", "Lovelace", "555-0100", "ada@example.com"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("users grid missing %q:\n%s", want, body)
+		}
+	}
+
+	form.Set("last_name", "Byron")
+	form.Set("email", "")
+	if rec := serve(h, adminRequest(http.MethodPost, usersPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c)); rec.Code != http.StatusNoContent {
+		t.Fatalf("update status = %d, want 204:\n%s", rec.Code, rec.Body.String())
+	}
+	var lastName, email string
+	if err := sqlDB.QueryRow(`SELECT last_name, email FROM users WHERE id = ?`, id).Scan(&lastName, &email); err != nil {
+		t.Fatalf("read updated user: %v", err)
+	}
+	if lastName != "Byron" || email != "" {
+		t.Errorf("stored = %q, %q; want Byron, blank", lastName, email)
+	}
+
+	bad := url.Values{"pin": {"12"}, "first_name": {"Ada"}, "last_name": {"Lovelace"}}
+	rec = serve(h, adminRequest(http.MethodPost, usersPath, bad, c))
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "PIN must be 4 digits.") {
+		t.Errorf("bad pin create: status %d, body:\n%s", rec.Code, rec.Body.String())
+	}
+
+	// Deleting the user also deletes their logins.
+	if _, err := sqlDB.Exec(`INSERT INTO logins (timestamp, user_id) VALUES ('2026-12-09 01:05', ?)`, id); err != nil {
+		t.Fatalf("insert login: %v", err)
+	}
+	rec = serve(h, adminRequest(http.MethodDelete, usersPath+"/"+strconv.FormatInt(id, 10)+"?page=1", nil, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete status = %d, want 200", rec.Code)
+	}
+	if n := countRows(t, sqlDB, "users"); n != 0 {
+		t.Errorf("users rows = %d after delete, want 0", n)
+	}
+	if n := countRows(t, sqlDB, "logins"); n != 0 {
+		t.Errorf("logins rows = %d after deleting their user, want 0", n)
+	}
+}
+
+func TestLoginsTablePageAndCRUD(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	c := adminSession(t, h, sqlDB)
+	exec(t, sqlDB, `INSERT INTO users (pin, first_name, last_name) VALUES ('0123', 'Ada', 'Lovelace')`)
+	var userID int64
+	if err := sqlDB.QueryRow(`SELECT id FROM users`).Scan(&userID); err != nil {
+		t.Fatalf("read user id: %v", err)
+	}
+
+	body := tableFullPage(t, h, c, loginsPath)
+	if !strings.Contains(body, `data-testid="menu-logins-table" aria-current="page"`) {
+		t.Errorf("logins table page missing current menu item")
+	}
+
+	newForm := tableBody(t, h, c, loginsPath+"/new")
+	for _, want := range []string{
+		`id="field-timestamp" name="timestamp"`,
+		`id="field-user_id" name="user_id"`,
+	} {
+		if !strings.Contains(newForm, want) {
+			t.Errorf("new login form missing %q:\n%s", want, newForm)
+		}
+	}
+
+	form := url.Values{
+		"timestamp": {"2026-12-09 01:05"},
+		"user_id":   {strconv.FormatInt(userID, 10)},
+	}
+	rec := serve(h, adminRequest(http.MethodPost, loginsPath, form, c))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("create status = %d, want 204:\n%s", rec.Code, rec.Body.String())
+	}
+	var id int64
+	if err := sqlDB.QueryRow(`SELECT id FROM logins`).Scan(&id); err != nil {
+		t.Fatalf("read created login: %v", err)
+	}
+
+	body = tableFullPage(t, h, c, loginsPath)
+	for _, want := range []string{">timestamp <span", ">user_id</a>", "2026-12-09 01:05", strconv.FormatInt(userID, 10)} {
+		if !strings.Contains(body, want) {
+			t.Errorf("logins grid missing %q:\n%s", want, body)
+		}
+	}
+
+	form.Set("timestamp", "now")
+	if rec := serve(h, adminRequest(http.MethodPost, loginsPath+"/"+strconv.FormatInt(id, 10)+"?page=1", form, c)); rec.Code != http.StatusNoContent {
+		t.Fatalf("update status = %d, want 204:\n%s", rec.Code, rec.Body.String())
+	}
+
+	bad := url.Values{"timestamp": {"2026-12-09 01:05"}, "user_id": {"999999"}}
+	rec = serve(h, adminRequest(http.MethodPost, loginsPath, bad, c))
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "User ID must be an existing user.") {
+		t.Errorf("missing user create: status %d, body:\n%s", rec.Code, rec.Body.String())
+	}
+
+	rec = serve(h, adminRequest(http.MethodDelete, loginsPath+"/"+strconv.FormatInt(id, 10)+"?page=1", nil, c))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete status = %d, want 200", rec.Code)
+	}
+	if n := countRows(t, sqlDB, "logins"); n != 0 {
+		t.Errorf("logins rows = %d after delete, want 0", n)
+	}
+}
