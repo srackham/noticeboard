@@ -33,14 +33,6 @@ type scanResponse struct {
 	CodeValue string `json:"codevalue"`
 }
 
-type scanKind int
-
-const (
-	scanKindInvalid scanKind = iota
-	scanKindOther
-	scanKindFXStart
-)
-
 const dnsLookupTimeout = 2 * time.Second
 
 // handleScan serves the AllCodeRelay webhook. It records each scan and prints,
@@ -85,53 +77,38 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 
 // processScan parses a scanned code, records the scan and returns its reply.
 func (s *Server) processScan(ctx context.Context, code, reqIP string) scanResponse {
-	typ, data := parseScanCode(code)
-	kind := scanKindOther
-	scanType, scanData := typ, data
+	scanType, scanData := parseScanCode(code)
 	clientIP := ""
 	userID := int64(0)
 	resp := scanResponse{CodeValue: code}
 
 	switch {
-	case !slices.Contains(scans.Types, typ):
-		kind = scanKindInvalid
+	case !slices.Contains(scans.Types, scanType):
 		log.Printf("scan: invalid code type: %s", code)
 		resp.Code = "ERROR: Invalid code type"
-		scanType = scans.TypeInvalid
-		scanData = code
-	case typ == scans.TypeFXStart:
-		if !isIPv4(data) {
-			kind = scanKindInvalid
+		scanType, scanData = scans.TypeInvalid, code
+	case scanType == scans.TypeFXStart:
+		if !isIPv4(scanData) {
 			log.Printf("scan: invalid code format: %s", code)
 			resp.Code = "ERROR: Invalid code format"
-			scanType = scans.TypeInvalid
-			scanData = code
+			scanType, scanData = scans.TypeInvalid, code
 		} else {
-			kind = scanKindFXStart
-			clientIP = data
+			clientIP = scanData
 		}
-	case typ == scans.TypeUser:
-		id, ok := s.userID(ctx, data)
+	case scanType == scans.TypeUser:
+		id, ok := s.userID(ctx, scanData)
 		if !ok {
-			kind = scanKindInvalid
 			log.Printf("scan: invalid user code: %s", code)
 			resp.Code = "ERROR: Invalid or unknown user"
-			scanType = scans.TypeInvalid
-			scanData = code
+			scanType, scanData = scans.TypeInvalid, code
 		} else {
 			userID = id
 		}
-	default:
-		scanType = typ
-		scanData = data
 	}
 
-	s.recordWebhookScan(ctx, reqIP, scanType, scanData, clientIP, kind, userID)
+	s.recordWebhookScan(ctx, reqIP, scanType, scanData, clientIP, userID)
 
-	switch kind {
-	case scanKindInvalid:
-		// Response and scan log are set above.
-	case scanKindFXStart, scanKindOther:
+	if scanType != scans.TypeInvalid {
 		log.Printf("scan: QR code: %s", code)
 		resp.Code = "Scan code"
 	}
@@ -171,13 +148,11 @@ func isIPv4(s string) bool {
 	return err == nil && addr.Is4()
 }
 
-// recordWebhookScan writes the scan, and maintains the scanners table for
-// fx_start and unknown non-fx scanners. Database errors are logged and leave
-// the reply unchanged.
-func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanData, clientIP string, kind scanKind, userID int64) string {
+// recordWebhookScan writes the scan, and maintains the scanners table.
+func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanData, clientIP string, userID int64) string {
 	ts := s.scanTimestamp(ctx)
 
-	if kind == scanKindFXStart {
+	if scanType == scans.TypeFXStart {
 		s.recordFXStart(ctx, ts, reqIP, clientIP, scanType, scanData)
 		return clientIP
 	}
@@ -191,7 +166,7 @@ func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanDat
 	case errors.Is(err, sql.ErrNoRows):
 		scannerExists = false
 		clientIP = ""
-		if kind == scanKindOther {
+		if scanType != scans.TypeInvalid {
 			dnsCtx, cancel := context.WithTimeout(ctx, dnsLookupTimeout)
 			scannerName = s.reverseLookup(dnsCtx, reqIP)
 			cancel()
@@ -208,7 +183,7 @@ func (s *Server) recordWebhookScan(ctx context.Context, reqIP, scanType, scanDat
 	}
 	defer tx.Rollback()
 
-	if kind == scanKindOther && !scannerExists {
+	if scanType != scans.TypeInvalid && !scannerExists {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO scanners (scanner_name, scanner_ip, client_name, client_ip) VALUES (?, ?, '', NULL)`,
 			scannerName, reqIP); err != nil {
