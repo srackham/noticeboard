@@ -640,11 +640,8 @@ func TestTablePageIsPublic(t *testing.T) {
 		}
 	}
 	body := serve(h, httptest.NewRequest(http.MethodGet, clocksPath, nil)).Body.String()
-	if !strings.Contains(body, `data-testid="login"`) {
-		t.Error("table page should offer a Log in link when not logged in")
-	}
-	if strings.Contains(body, `data-testid="logout"`) {
-		t.Error("table page should not offer Log out when not logged in")
+	if strings.Contains(body, `data-testid="login"`) || strings.Contains(body, `data-testid="logout"`) {
+		t.Error("table page should not offer Log in or Log out")
 	}
 	if strings.Contains(body, "data-idle-timeout") {
 		t.Error("table page should not set an idle timeout when not logged in")
@@ -664,8 +661,8 @@ func TestTableRecordPagesArePublic(t *testing.T) {
 		if !strings.Contains(body, "<!DOCTYPE html>") || !strings.Contains(body, `data-testid="table-form"`) {
 			t.Errorf("GET %s should be a full record page", path)
 		}
-		if !strings.Contains(body, `data-testid="login"`) {
-			t.Errorf("GET %s should offer Log in when logged out", path)
+		if strings.Contains(body, `data-testid="login"`) || strings.Contains(body, `data-testid="logout"`) {
+			t.Errorf("GET %s should not offer Log in or Log out", path)
 		}
 		if strings.Contains(body, "data-idle-timeout") {
 			t.Errorf("GET %s should not set an idle timeout when logged out", path)

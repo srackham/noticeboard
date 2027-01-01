@@ -499,6 +499,22 @@ button:disabled {
   cursor: pointer;
 }
 
+/* The administration toggle sits alone in its field, sized to its text. */
+.settings-form .field > button,
+.settings-form .field > .button {
+  justify-self: start;
+  font: inherit;
+  padding: 0.3rem 0.6rem;
+  white-space: nowrap;
+  color: #000;
+  text-decoration: none;
+  background: #efefef;
+  border: 1px solid #767676;
+  border-radius: 2px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
 /* The settings form's save outcome, rendered by the server after the status
    label. The two-class selector beats the hint colour on the same element. */
 .settings-form .hint.status-ok {

@@ -343,11 +343,11 @@ func TestSettingsPageIsPublic(t *testing.T) {
 		t.Fatalf("no session: status %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `data-testid="login"`) {
-		t.Error("settings page should offer a Log in link when not logged in")
+	if !strings.Contains(body, `data-testid="login"`) || !strings.Contains(body, "Enable Administration") {
+		t.Error("settings page should offer Enable Administration when not logged in")
 	}
 	if strings.Contains(body, `data-testid="logout"`) {
-		t.Error("settings page should not offer Log out when not logged in")
+		t.Error("settings page should not offer Disable Administration when not logged in")
 	}
 	if strings.Contains(body, "data-idle-timeout") {
 		t.Error("settings page should not set an idle timeout when not logged in")
@@ -378,13 +378,13 @@ func TestLogoutEndsSession(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
-	// The response replaces the menu's Log out item; it does not redirect.
+	// The response replaces the Disable Administration button; it does not redirect.
 	if got := rec.Header().Get("HX-Redirect"); got != "" {
 		t.Errorf("HX-Redirect = %q, want none", got)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `data-testid="login"`) || strings.Contains(body, `data-testid="logout"`) {
-		t.Errorf("logout body = %q, want the Log in menu item", body)
+	if !strings.Contains(body, "Enable Administration") || strings.Contains(body, "Disable Administration") {
+		t.Errorf("logout body = %q, want the Enable Administration link", body)
 	}
 	cleared := sessionCookie(rec)
 	if cleared == nil || cleared.MaxAge >= 0 || cleared.Path != "/" {
@@ -394,10 +394,10 @@ func TestLogoutEndsSession(t *testing.T) {
 		t.Errorf("sessions after logout = %d, want 0", n)
 	}
 	// The settings page is public, but the old cookie no longer signs in:
-	// it shows the Log in link and its changes are refused.
+	// it shows Enable Administration and its changes are refused.
 	rec = serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/settings", nil), c))
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `data-testid="login"`) {
-		t.Errorf("old cookie after logout: status %d, want the public page with Log in", rec.Code)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Enable Administration") {
+		t.Errorf("old cookie after logout: status %d, want the public page with Enable Administration", rec.Code)
 	}
 	req = withCookie(httptest.NewRequest(http.MethodPost, "/settings", strings.NewReader(validSettingsForm().Encode())), c)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

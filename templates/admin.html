@@ -66,13 +66,6 @@
   <fieldset class="settings-group">
     <legend>General</legend>
     <div class="field">
-      <label for="login_timeout">Login timeout</label>
-      <input id="login_timeout" name="login_timeout" type="text" inputmode="decimal" value="{{.LoginTimeout}}">
-      <p class="hint">{{index .Hints "login_timeout"}}</p>
-      {{with index .Errors "login_timeout"}}<p class="field-error" data-testid="error-login_timeout">{{.}}</p>{{end}}
-    </div>
-
-    <div class="field">
       <label for="local_timezone">Local time zone</label>
       <select id="local_timezone" name="local_timezone" data-testid="local-timezone">
         <option value=""{{if eq .LocalTimeZone ""}} selected{{end}}>Server local time</option>
@@ -86,6 +79,24 @@
       </select>
       <p class="hint">{{index .Hints "local_timezone"}}</p>
       {{with index .Errors "local_timezone"}}<p class="field-error" data-testid="error-local_timezone">{{.}}</p>{{end}}
+    </div>
+  </fieldset>
+
+  <fieldset class="settings-group">
+    <legend>Administration</legend>
+    <div class="field">
+      <label for="login_timeout">Login timeout</label>
+      <input id="login_timeout" name="login_timeout" type="text" inputmode="decimal" value="{{.LoginTimeout}}">
+      <p class="hint">{{index .Hints "login_timeout"}}</p>
+      {{with index .Errors "login_timeout"}}<p class="field-error" data-testid="error-login_timeout">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field">
+      {{if .LoggedIn}}
+      <button type="button" data-testid="logout" hx-post="/logout" hx-target="this" hx-swap="outerHTML">Disable Administration</button>
+      {{else}}
+      {{template "admin-enable"}}
+      {{end}}
     </div>
   </fieldset>
 

@@ -23,11 +23,9 @@ type loginView struct {
 	Next     string // page to return to after a successful login
 }
 
-// sidebarView is the data for the admin menu. LoggedIn chooses between a Log
-// out button and a Log in link.
+// sidebarView is the data for the admin menu.
 type sidebarView struct {
-	Active   string
-	LoggedIn bool
+	Active string
 }
 
 // handleLoginPage serves the login form. A user who is already logged in is sent to the settings page.
@@ -91,9 +89,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleLogout ends the session and clears the cookie. It answers with the Log
-// in menu item, which replaces the Log out item in place: the page the user
-// was on stays put instead of jumping to the login page.
+// handleLogout ends the session and clears the cookie. It answers with the
+// Enable Administration link, which replaces Disable Administration in place:
+// the page the user was on stays put instead of jumping to the login page.
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if err := auth.DeleteSession(r.Context(), s.db, sessionToken(r)); err != nil {
 		s.serverError(w, r, err)
@@ -102,7 +100,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	setAuditDetail(r, "logout ok")
 	// MaxAge -1 makes net/http write "Max-Age=0", which deletes the cookie.
 	http.SetCookie(w, newSessionCookie(r, "", -1))
-	s.execute(w, r, "admin-menu-login", nil, http.StatusOK)
+	s.execute(w, r, "admin-enable", nil, http.StatusOK)
 }
 
 // handleSettingsPage serves the settings page: the settings form.

@@ -41,10 +41,11 @@ type settingsFormView struct {
 	MaxTitleLength   int                // the HTML maxlength of the title field
 	Status           string             // the outcome of a save, shown in the status line
 	StatusClass      string             // the status line's colour class: "status-ok" or "status-error"
+	LoggedIn         bool               // the visitor has a session
 }
 
 // newSettingsView builds the form data from the typed values.
-func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool, hintMap map[string]string) settingsFormView {
+func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool, hintMap map[string]string, loggedIn bool) settingsFormView {
 	return settingsFormView{
 		Title:            in.Title,
 		RefreshSeconds:   in.RefreshSeconds,
@@ -65,6 +66,7 @@ func newSettingsView(in settings.Input, errs settings.Errors, hasRatesKey bool, 
 		Hints:            hintMap,
 		MaxTitleLength:   settings.MaxTitleLength,
 		Errors:           errs,
+		LoggedIn:         loggedIn,
 	}
 }
 
@@ -107,8 +109,8 @@ func (s *Server) renderSettingsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := settingsPageView{
-		Settings: newSettingsView(inputFrom(st), nil, st.RatesKey != "", hintMap),
-		Sidebar:  sidebarView{Active: "administration", LoggedIn: loggedIn},
+		Settings: newSettingsView(inputFrom(st), nil, st.RatesKey != "", hintMap, loggedIn),
+		Sidebar:  sidebarView{Active: "administration"},
 	}
 	if loggedIn {
 		view.IdleTimeout = st.LoginTimeoutSeconds()
@@ -153,7 +155,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		view := newSettingsView(in, errs, current.RatesKey != "", hintMap)
+		view := newSettingsView(in, errs, current.RatesKey != "", hintMap, true)
 		view.Status, view.StatusClass = "Failed to save settings", "status-error"
 		s.execute(w, r, "settings-form", view, http.StatusUnprocessableEntity)
 		return
@@ -173,7 +175,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	view := newSettingsView(inputFrom(stored), nil, stored.RatesKey != "", hintMap)
+	view := newSettingsView(inputFrom(stored), nil, stored.RatesKey != "", hintMap, true)
 	switch {
 	case r.PostForm.Get("update_rates") == "1":
 		updatedAt, err := s.rates.Update(r.Context())

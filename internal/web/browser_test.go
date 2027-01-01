@@ -270,8 +270,8 @@ func TestAdminLoginInBrowser(t *testing.T) {
 	}
 }
 
-// TestAdminLoginReturnsToPreviousPage clicks Log in from a table page and
-// checks that the login returns to that page, not to the settings page.
+// TestAdminLoginReturnsToPreviousPage opens the login page from a table page
+// and checks that the login returns to that page, not to the settings page.
 func TestAdminLoginReturnsToPreviousPage(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
@@ -283,8 +283,9 @@ func TestAdminLoginReturnsToPreviousPage(t *testing.T) {
 	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/tables/clocks")); err != nil {
 		t.Fatalf("navigate to the clocks table page: %v", err)
 	}
-	if err := chromedp.Do(ctx, chromedp.Click(`[data-testid="login"]`)); err != nil {
-		t.Fatalf("click Log in: %v", err)
+	if _, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
+		`window.location.assign("/login"), true`)); err != nil {
+		t.Fatalf("open the login page: %v", err)
 	}
 	if err := chromedp.Do(ctx,
 		chromedp.WaitVisible(`#login-form`),
@@ -295,7 +296,7 @@ func TestAdminLoginReturnsToPreviousPage(t *testing.T) {
 		t.Fatalf("log in: %v", err)
 	}
 	if err := waitFor(ctx, `location.pathname === "/tables/clocks" &&
-		document.querySelector('[data-testid="logout"]') !== null`); err != nil {
+		document.querySelector('#table-grid') !== null`); err != nil {
 		t.Fatalf("did not return to the table page after logging in: %v", err)
 	}
 	if n := countRows(t, sqlDB, "sessions"); n != 1 {
@@ -303,8 +304,8 @@ func TestAdminLoginReturnsToPreviousPage(t *testing.T) {
 	}
 }
 
-// TestAdminLogoutInBrowser logs in, then logs out through the admin menu's
-// Log out button, and checks that the session is gone.
+// TestAdminLogoutInBrowser logs in, then logs out through the settings page's
+// Disable Administration button, and checks that the session is gone.
 func TestAdminLogoutInBrowser(t *testing.T) {
 	t.Parallel()
 	h, sqlDB := newTestServer(t)
@@ -316,9 +317,9 @@ func TestAdminLogoutInBrowser(t *testing.T) {
 	loginInBrowser(t, ctx, ts.URL)
 
 	if err := chromedp.Do(ctx, chromedp.Click(`[data-testid="logout"]`)); err != nil {
-		t.Fatalf("click Log out: %v", err)
+		t.Fatalf("click Disable Administration: %v", err)
 	}
-	// The menu's Log out item is replaced by Log in, and the page stays put.
+	// Disable Administration is replaced by Enable Administration, and the page stays put.
 	if err := waitFor(ctx, `location.pathname === "/settings" &&
 		document.querySelector('[data-testid="login"]') !== null &&
 		document.querySelector('[data-testid="logout"]') === null`); err != nil {
@@ -326,7 +327,7 @@ func TestAdminLogoutInBrowser(t *testing.T) {
 	}
 
 	// The session is gone: a fresh request for the settings page is the public
-	// page, which offers Log in instead of Log out.
+	// page, which offers Enable Administration instead of Disable Administration.
 	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/settings")); err != nil {
 		t.Fatalf("navigate to the settings page: %v", err)
 	}
@@ -337,6 +338,43 @@ func TestAdminLogoutInBrowser(t *testing.T) {
 	}
 	if n := countRows(t, sqlDB, "sessions"); n != 0 {
 		t.Errorf("sessions rows = %d, want 0", n)
+	}
+}
+
+// TestAdminEnableInBrowser logs in through the settings page's Enable
+// Administration link and checks that the page returns with Disable Administration.
+func TestAdminEnableInBrowser(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+	seedAdmin(t, sqlDB)
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+	ctx := browserContext(t)
+
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(ts.URL+"/settings")); err != nil {
+		t.Fatalf("navigate to the settings page: %v", err)
+	}
+	if err := waitFor(ctx, `document.querySelector('[data-testid="login"]') !== null`); err != nil {
+		t.Fatalf("settings page did not offer Enable Administration: %v", err)
+	}
+	if err := chromedp.Do(ctx, chromedp.Click(`[data-testid="login"]`)); err != nil {
+		t.Fatalf("click Enable Administration: %v", err)
+	}
+	if err := chromedp.Do(ctx,
+		chromedp.WaitVisible(`#login-form`),
+		chromedp.SendKeys(`#username`, adminUsername),
+		chromedp.SendKeys(`#password`, adminPassword),
+		chromedp.Click(`#login-form button[type="submit"]`),
+	); err != nil {
+		t.Fatalf("log in: %v", err)
+	}
+	if err := waitFor(ctx, `location.pathname === "/settings" &&
+		document.querySelector('[data-testid="logout"]') !== null &&
+		document.querySelector('[data-testid="login"]') === null`); err != nil {
+		t.Fatalf("settings page did not show Disable Administration after logging in: %v", err)
+	}
+	if n := countRows(t, sqlDB, "sessions"); n != 1 {
+		t.Errorf("sessions rows = %d, want 1", n)
 	}
 }
 

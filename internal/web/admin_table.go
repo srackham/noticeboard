@@ -465,7 +465,7 @@ func (s *Server) handleTablePage(w http.ResponseWriter, r *http.Request) {
 		Slug:    t.Slug(),
 		Title:   t.Title(),
 		Grid:    grid,
-		Sidebar: sidebarView{Active: t.Slug(), LoggedIn: loggedIn},
+		Sidebar: sidebarView{Active: t.Slug()},
 	}
 	if loggedIn {
 		view.IdleTimeout = st.LoginTimeoutSeconds()
@@ -596,7 +596,7 @@ func (s *Server) renderTableRecordPage(w http.ResponseWriter, r *http.Request, t
 		Slug:    t.Slug(),
 		Title:   title,
 		Form:    form,
-		Sidebar: sidebarView{Active: t.Slug(), LoggedIn: loggedIn},
+		Sidebar: sidebarView{Active: t.Slug()},
 	}
 	if loggedIn {
 		view.IdleTimeout = st.LoginTimeoutSeconds()

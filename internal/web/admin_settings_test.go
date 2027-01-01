@@ -57,8 +57,10 @@ func TestSettingsPageShowsForm(t *testing.T) {
 		`Live updates polling interval`,
 		`Polling interval in seconds (1..59)`,
 		`<legend>General</legend>`,
+		`<legend>Administration</legend>`,
 		`name="login_timeout" type="text" inputmode="decimal" value="15"`,
 		`Login idle time-out in minutes`,
+		`>Disable Administration</button>`,
 		`data-testid="local-timezone"`,
 		`name="local_timezone"`,
 		`>Server local time</option>`,
@@ -251,7 +253,7 @@ func TestAdminMenuOrder(t *testing.T) {
 	h, sqlDB := newTestServer(t)
 	c := adminSession(t, h, sqlDB)
 
-	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "clocks", "xrates", "ships", "scans", "scanners", "hints", "Settings", "Log out"}
+	want := []string{"Applications", "Clocks", "Exchange Rates", "Tables", "clocks", "xrates", "ships", "scans", "scanners", "hints", "Settings"}
 	for _, page := range []string{"/settings", clocksPath} {
 		body := tableFullPage(t, h, c, page)
 		got := menuLinks(t, body)
@@ -262,6 +264,35 @@ func TestAdminMenuOrder(t *testing.T) {
 		if !strings.Contains(body, `aria-current="page"`) {
 			t.Errorf("%s: current page not marked", page)
 		}
+	}
+}
+
+func TestSettingsAdministrationToggle(t *testing.T) {
+	t.Parallel()
+	h, sqlDB := newTestServer(t)
+
+	// Logged out: the lock is an Enable Administration link to the login page.
+	body := serve(h, httptest.NewRequest(http.MethodGet, "/settings", nil)).Body.String()
+	if !strings.Contains(body, `<legend>Administration</legend>`) {
+		t.Error("Administration fieldset missing")
+	}
+	if !strings.Contains(body, `href="/login" data-testid="login">Enable Administration</a>`) {
+		t.Errorf("settings page should offer Enable Administration when logged out:\n%s", body)
+	}
+	if strings.Contains(body, `data-testid="logout"`) {
+		t.Error("settings page should not offer Disable Administration when logged out")
+	}
+
+	// Logged in: the link becomes a Disable Administration button that posts logout.
+	c := adminSession(t, h, sqlDB)
+	body = serve(h, withCookie(httptest.NewRequest(http.MethodGet, "/settings", nil), c)).Body.String()
+	if !strings.Contains(body, `hx-post="/logout"`) ||
+		!strings.Contains(body, `data-testid="logout"`) ||
+		!strings.Contains(body, `>Disable Administration</button>`) {
+		t.Errorf("settings page should offer Disable Administration when logged in:\n%s", body)
+	}
+	if strings.Contains(body, `data-testid="login"`) {
+		t.Error("settings page should not offer Enable Administration when logged in")
 	}
 }
 
